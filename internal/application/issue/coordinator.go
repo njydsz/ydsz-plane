@@ -651,19 +651,19 @@ func (s *Service) List(ctx context.Context, opts ListIssuesOptions) ([]Issue, in
 			       parent_id, depth, name, state_id, priority, NULL::int AS severity,
 			       category, point, start_date, target_date, progress, version,
 			       created_by, created_at, updated_at, project_id AS pid
-			FROM task WHERE workspace_id = $2 AND deleted = false
+			FROM task WHERE workspace_id = $1 AND deleted = false
 			UNION ALL
 			SELECT id, public_id, workspace_id, project_id, sequence_id, 'requirement'::text,
 			       parent_id, depth, name, state_id, priority, NULL::int,
 			       NULL::text, point, start_date, target_date, progress, version,
 			       created_by, created_at, updated_at, project_id
-			FROM requirement WHERE workspace_id = $2 AND deleted = false
+			FROM requirement WHERE workspace_id = $1 AND deleted = false
 			UNION ALL
 			SELECT id, public_id, workspace_id, project_id, sequence_id, 'defect'::text,
 			       parent_id, depth, name, state_id, priority, severity,
 			       NULL::text, point, start_date, target_date, progress, version,
 			       created_by, created_at, updated_at, project_id
-			FROM defect WHERE workspace_id = $2 AND deleted = false
+			FROM defect WHERE workspace_id = $1 AND deleted = false
 		) i
 		JOIN states s ON s.id = i.state_id
 		JOIN projects p ON p.id = i.pid

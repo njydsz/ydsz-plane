@@ -86,7 +86,9 @@ import (
 	"github.com/njydsz/ydsz-plane/internal/application/dlp"
 	"github.com/njydsz/ydsz-plane/internal/application/dlq"
 	"github.com/njydsz/ydsz-plane/internal/application/godmode"
+	"github.com/njydsz/ydsz-plane/internal/application/governance"
 	"github.com/njydsz/ydsz-plane/internal/application/grant"
+	"github.com/njydsz/ydsz-plane/internal/application/iam"
 	"github.com/njydsz/ydsz-plane/internal/application/importer"
 	"github.com/njydsz/ydsz-plane/internal/application/initiative"
 	"github.com/njydsz/ydsz-plane/internal/application/intake"
@@ -335,17 +337,27 @@ func run() error {
 		slog.Warn("marketplace seed failed", "err", err)
 	}
 
+	// ---------- 工作空间治理目录 ----------
+	governanceSvc := governance.NewService(pool.Pool)
+	governanceHandler := governance.NewHandler(&governance.HandlerDeps{Svc: governanceSvc})
+
+	// ---------- 权限审计 ----------
+	permissionAuditSvc := iam.NewAuditService(pool.Pool)
+	permissionAuditHandler := iam.NewHandler(&iam.HandlerDeps{Svc: permissionAuditSvc})
+
 	// ---------- DLP 敏感数据扫描 ----------
 	dlpSvc := dlp.NewService(pool.Pool)
 	dlpHandler := dlp.NewHandler(&dlp.HandlerDeps{Svc: dlpSvc})
 
+	hostname, _ := os.Hostname()
+
+	var sessionStore *cache.SessionStore
 	// ---------- CRDT 协同（含 Redis 跨节点广播） ----------
 	crdtStore := crdt.NewPGStore(pool.Pool)
 	crdtHub := crdt.NewHubWithStore(crdtStore, 0, 0) // 0 = 不限流（由网关层控制）
 	// 多节点部署时启用 Redis 广播：同一文档的更新会同步到其他节点
 	if cfg.Redis.Addr != "" {
 		if redisClient, rerr := cache.NewClient(context.Background(), cfg.Redis.Addr, cfg.Redis.Password, cfg.Redis.DB); rerr == nil {
-			hostname, _ := os.Hostname()
 			nodeID := fmt.Sprintf("%s-%d", hostname, cfg.Server.Port)
 			broadcaster := crdt.NewRedisBroadcaster(redisClient, nodeID)
 			crdtHub.WithRedisBroadcaster(broadcaster)
@@ -353,6 +365,23 @@ func run() error {
 			slog.Info("crdt redis broadcaster enabled", "node", nodeID)
 		} else {
 			slog.Warn("crdt redis broadcaster disabled", "err", rerr)
+		}
+
+		// 多节点会话共享（Redis）
+		if cfg.Redis.Addr != "" {
+			if redisClient, rerr := cache.NewClient(context.Background(), cfg.Redis.Addr, cfg.Redis.Password, cfg.Redis.DB); rerr == nil {
+				sessionStore = cache.NewSessionStore(redisClient)
+				go func() {
+					ticker := time.NewTicker(10 * time.Second)
+					defer ticker.Stop()
+					for range ticker.C {
+						_ = sessionStore.Heartbeat(context.Background(), hostname, fmt.Sprintf(":%d", cfg.Server.Port))
+					}
+				}()
+				slog.Info("session store (redis) enabled", "node", hostname)
+			} else {
+				slog.Warn("session store disabled", "err", rerr)
+			}
 		}
 	}
 
@@ -700,11 +729,14 @@ func run() error {
 
 	// 注册需求/任务/缺陷路由（必须在 NewEngine 之后）
 	httpapi.RegisterIssueRoutes(engine, &httpapi.Deps{
-		Auth:            authSvc,
-		PrincipalParser: parsePrincipal,
-		WorkspaceStore:  wsStore,
-		RBACStore:       rbacStore,
-		IssueHandler:    issueHandler,
+		Auth:               authSvc,
+		PrincipalParser:    parsePrincipal,
+		WorkspaceStore:     wsStore,
+		RBACStore:          rbacStore,
+		IssueHandler:       issueHandler,
+		LabelHandler:       labelHandler,
+		ModuleHandler:      moduleHandler,
+		EstimatePointHandler: estimatePointHandler,
 	})
 
 	// 注册迭代路由（独立于 Issue 路由）
@@ -773,6 +805,7 @@ func run() error {
 		Auth:             authSvc,
 		PrincipalParser:  parsePrincipal,
 		WorkspaceStore:   wsStore,
+		RBACStore:        rbacStore,
 		WorkbenchHandler: workbenchHandler,
 	})
 
@@ -974,17 +1007,21 @@ func run() error {
 
 	// 注册 AI Agent 路由
 	httpapi.RegisterAIAgentRoutes(engine, &httpapi.Deps{
-		Auth:               authSvc,
-		PrincipalParser:    parsePrincipal,
-		WorkspaceStore:     wsStore,
-		RBACStore:          rbacStore,
-		AIAgentHandler:     aiAgentHandler,
-		GodModeHandler:     godModeHandler,
-		GrantHandler:       grantHandler,
-		ImporterHandler:    importerHandler,
-		MarketplaceHandler: marketplaceHandler,
-		CRDTHub:            crdtHub,
-		DLPHandler:         dlpHandler,
+		Auth:                   authSvc,
+		PrincipalParser:        parsePrincipal,
+		WorkspaceStore:         wsStore,
+		RBACStore:              rbacStore,
+		AIAgentHandler:         aiAgentHandler,
+		GodModeHandler:         godModeHandler,
+		GrantHandler:           grantHandler,
+		ImporterHandler:        importerHandler,
+		MarketplaceHandler:     marketplaceHandler,
+		CRDTHub:                crdtHub,
+		DLPHandler:             dlpHandler,
+		PermissionAudit:        permissionAuditSvc,
+		PermissionAuditHandler: permissionAuditHandler,
+		GovernanceHandler:      governanceHandler,
+		SessionStore:           sessionStore,
 	})
 
 	// 注册 MCP Server 路由（AI 客户端通过标准 MCP 协议接入）
@@ -1086,6 +1123,33 @@ func run() error {
 		RBACStore:       rbacStore,
 		OAuthAppHandler: oauthAppHandler,
 		OAuthAppSvc:     oauthAppSvc,
+	})
+
+	// 注册应用商店路由
+	httpapi.RegisterMarketplaceRoutes(engine, &httpapi.Deps{
+		Auth:             authSvc,
+		PrincipalParser:  parsePrincipal,
+		WorkspaceStore:   wsStore,
+		RBACStore:        rbacStore,
+		MarketplaceHandler: marketplaceHandler,
+	})
+
+	// 注册条件授权（ABAC）路由
+	httpapi.RegisterGrantRoutes(engine, &httpapi.Deps{
+		Auth:            authSvc,
+		PrincipalParser: parsePrincipal,
+		WorkspaceStore:  wsStore,
+		RBACStore:       rbacStore,
+		GrantHandler:    grantHandler,
+	})
+
+	// 注册敏感数据扫描（DLP）路由
+	httpapi.RegisterDLPRoutes(engine, &httpapi.Deps{
+		Auth:            authSvc,
+		PrincipalParser: parsePrincipal,
+		WorkspaceStore:  wsStore,
+		RBACStore:       rbacStore,
+		DLPHandler:      dlpHandler,
 	})
 
 	errCh := make(chan error, 1)

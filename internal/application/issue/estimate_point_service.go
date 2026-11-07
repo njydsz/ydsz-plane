@@ -84,12 +84,12 @@ func (s *EstimatePointService) Create(ctx context.Context, in CreateInput) (*Est
 
 	var ep EstimatePoint
 	err := s.db.QueryRow(ctx, `
-		INSERT INTO estimate_points (id, workspace_id, project_id, name, description, points_config, is_default, status, created_by)
-		VALUES ($1,$2,$3,$4,$5,coalesce($6,'[]'::jsonb),$7,'active',$8)
+		INSERT INTO estimate_points (id, workspace_id, name, description, points_config, is_default, status, created_by)
+		VALUES ($1,$2,$3,$4,coalesce($5,'[]'::jsonb),$6,'active',$7)
 		RETURNING id, coalesce(code,''), name, workspace_id,
 		          coalesce(description,''), coalesce(points_config,'[]'::jsonb),
 		          is_default, status, created_by, created_at, updated_at`,
-		genLabelID(), in.WorkspaceID, in.ProjectID, name,
+		genLabelID(), in.WorkspaceID, name,
 		in.Description, in.Points, in.IsDefault, in.CreatedBy,
 	).Scan(&ep.ID, &ep.Code, &ep.Name, &ep.WorkspaceID,
 		&ep.Description, &ep.Points, &ep.IsDefault, &ep.Status,
@@ -128,10 +128,10 @@ func (s *EstimatePointService) List(ctx context.Context, f ListFilter) ([]Estima
 		       coalesce(description,''), coalesce(points_config,'[]'::jsonb),
 		       is_default, status, created_by, created_at, updated_at
 		FROM estimate_points
-		WHERE workspace_id=$1 AND project_id=$2 AND status<>'archived'`
-	args := []any{f.WorkspaceID, f.ProjectID}
+		WHERE workspace_id=$1 AND status<>'archived'`
+	args := []any{f.WorkspaceID}
 	if f.Status != "" {
-		query += ` AND status=$3`
+		query += ` AND status=$2`
 		args = append(args, f.Status)
 	}
 	query += ` ORDER BY is_default DESC, created_at ASC`

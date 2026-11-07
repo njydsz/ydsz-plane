@@ -85,12 +85,11 @@ func (s *ModuleService) CreateModule(ctx context.Context, in CreateModuleInput) 
 
 	var m Module
 	err := s.db.QueryRow(ctx, `
-		INSERT INTO modules (workspace_id, project_id, name, description, lead_id, start_date, target_date, sort_order, created_by)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+		INSERT INTO modules (workspace_id, project_id, name, description, lead_id, sort_order, created_by)
+		VALUES ($1,$2,$3,$4,$5,$6,$7)
 		RETURNING id, public_id, status, created_at, updated_at`,
 		in.WorkspaceID, in.ProjectID, in.Name, nullIf(in.Description, ""),
-		in.LeadID, in.StartDate, in.TargetDate,
-		defaultSortOrder(in.SortOrder), in.CreatedBy,
+		in.LeadID, defaultSortOrder(in.SortOrder), in.CreatedBy,
 	).Scan(&m.ID, &m.PublicID, &m.Status, &m.CreatedAt, &m.UpdatedAt)
 	if err != nil {
 		return nil, errs.ErrInternal.Wrap(err)
@@ -101,8 +100,6 @@ func (s *ModuleService) CreateModule(ctx context.Context, in CreateModuleInput) 
 	m.Name = in.Name
 	m.Description = in.Description
 	m.LeadID = in.LeadID
-	m.StartDate = in.StartDate
-	m.TargetDate = in.TargetDate
 	m.SortOrder = in.SortOrder
 	m.CreatedBy = in.CreatedBy
 	return &m, nil
@@ -113,11 +110,11 @@ func (s *ModuleService) GetModule(ctx context.Context, moduleID int64, wsID int6
 	var m Module
 	err := s.db.QueryRow(ctx, `
 		SELECT id, public_id, workspace_id, project_id, name, description, lead_id, status,
-		       COALESCE(workflow_status,'backlog'), start_date, target_date, sort_order, created_by, created_at, updated_at
+		       sort_order, created_by, created_at, updated_at
 		FROM modules WHERE id = $1 AND workspace_id = $2 AND deleted = false`,
 		moduleID, wsID,
 	).Scan(&m.ID, &m.PublicID, &m.WorkspaceID, &m.ProjectID, &m.Name,
-		&m.Description, &m.LeadID, &m.Status, &m.WorkflowStatus, &m.StartDate, &m.TargetDate,
+		&m.Description, &m.LeadID, &m.Status,
 		&m.SortOrder, &m.CreatedBy, &m.CreatedAt, &m.UpdatedAt)
 	if err != nil {
 		return nil, errs.ErrNotFound
@@ -139,7 +136,7 @@ func (s *ModuleService) ListModules(ctx context.Context, f ListModulesFilter) ([
 
 	rows, err := s.db.Query(ctx,
 		`SELECT id, public_id, workspace_id, project_id, name, description, lead_id, status,
-		        COALESCE(workflow_status,'backlog'), start_date, target_date, sort_order, created_by, created_at, updated_at
+		        sort_order, created_by, created_at, updated_at
 		 FROM modules WHERE `+strings.Join(conds, " AND ")+`
 		 ORDER BY sort_order ASC, id ASC`, args...)
 	if err != nil {
@@ -151,7 +148,7 @@ func (s *ModuleService) ListModules(ctx context.Context, f ListModulesFilter) ([
 	for rows.Next() {
 		var m Module
 		if err := rows.Scan(&m.ID, &m.PublicID, &m.WorkspaceID, &m.ProjectID, &m.Name,
-			&m.Description, &m.LeadID, &m.Status, &m.WorkflowStatus, &m.StartDate, &m.TargetDate,
+			&m.Description, &m.LeadID, &m.Status,
 			&m.SortOrder, &m.CreatedBy, &m.CreatedAt, &m.UpdatedAt); err != nil {
 			return nil, errs.ErrInternal.Wrap(err)
 		}
@@ -169,21 +166,16 @@ func (s *ModuleService) UpdateModule(ctx context.Context, in UpdateModuleInput) 
 			description = COALESCE($5, description),
 			lead_id = COALESCE($6, lead_id),
 			status = COALESCE($7, status),
-			workflow_status = COALESCE($8, workflow_status),
-			start_date = COALESCE($9, start_date),
-			target_date = COALESCE($10, target_date),
-			sort_order = COALESCE($11, sort_order),
+			sort_order = COALESCE($8, sort_order),
 			updated_at = now()
 		WHERE id = $1 AND workspace_id = $2 AND project_id = $3 AND deleted = false
 		RETURNING id, public_id, workspace_id, project_id, name, description, lead_id, status,
-		          COALESCE(workflow_status,'backlog'), start_date, target_date, sort_order,
-		          created_by, created_at, updated_at`,
+		          sort_order, created_by, created_at, updated_at`,
 		in.ID, in.WorkspaceID, in.ProjectID,
-		in.Name, in.Description, in.LeadID, in.Status, in.WorkflowStatus,
-		in.StartDate, in.TargetDate, in.SortOrder,
+		in.Name, in.Description, in.LeadID, in.Status, in.SortOrder,
 	).Scan(&m.ID, &m.PublicID, &m.WorkspaceID, &m.ProjectID, &m.Name,
-		&m.Description, &m.LeadID, &m.Status, &m.WorkflowStatus,
-		&m.StartDate, &m.TargetDate, &m.SortOrder, &m.CreatedBy, &m.CreatedAt, &m.UpdatedAt)
+		&m.Description, &m.LeadID, &m.Status,
+		&m.SortOrder, &m.CreatedBy, &m.CreatedAt, &m.UpdatedAt)
 	if err != nil {
 		return nil, errs.ErrNotFound
 	}

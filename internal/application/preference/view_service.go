@@ -32,10 +32,12 @@ type SavedView struct {
 	ProjectID   int64           `json:"project_id"`
 	Name        string          `json:"name"`
 	Type        ViewType        `json:"type"`
-	Scope       SavedViewScope  `json:"scope"`
-	Config      json.RawMessage `json:"config"`
-	OwnerID     int64           `json:"owner_id"`
+	Filters     json.RawMessage `json:"filters,omitempty"`
+	Columns     json.RawMessage `json:"columns,omitempty"`
+	Sort        json.RawMessage `json:"sort,omitempty"`
 	IsShared    bool            `json:"is_shared"`
+	UserID      int64           `json:"user_id"`
+	Status      string          `json:"status"`
 	CreatedAt   string          `json:"created_at"`
 	UpdatedAt   string          `json:"updated_at"`
 }
@@ -44,8 +46,9 @@ type SavedView struct {
 type CreateViewInput struct {
 	Name     string          `json:"name" binding:"required,max=128"`
 	Type     ViewType        `json:"type" binding:"required"`
-	Scope    SavedViewScope  `json:"scope"`
-	Config   json.RawMessage `json:"config"`
+	Filters  json.RawMessage `json:"filters"`
+	Columns  json.RawMessage `json:"columns"`
+	Sort     json.RawMessage `json:"sort"`
 	IsShared bool            `json:"is_shared"`
 }
 
@@ -53,8 +56,9 @@ type CreateViewInput struct {
 type UpdateViewInput struct {
 	Name     *string          `json:"name"`
 	Type     *ViewType        `json:"type"`
-	Scope    *SavedViewScope  `json:"scope"`
-	Config   *json.RawMessage `json:"config"`
+	Filters  *json.RawMessage `json:"filters"`
+	Columns  *json.RawMessage `json:"columns"`
+	Sort     *json.RawMessage `json:"sort"`
 	IsShared *bool            `json:"is_shared"`
 }
 
@@ -95,20 +99,19 @@ func (s *ViewService) Create(ctx context.Context, wsID, projectID, userID int64,
 	if input.Type == "" {
 		return nil, errs.ErrValidation.WithDetails(errs.FieldDetail{Field: "type", Reason: "必须指定视图类型"})
 	}
-	if input.Scope == "" {
-		input.Scope = ScopePersonal
-	}
-	config := defaultJSON(input.Config, "{}")
+	filters := defaultJSON(input.Filters, "{}")
+	columns := defaultJSON(input.Columns, "[]")
+	sort := defaultJSON(input.Sort, "{}")
 
 	var v SavedView
 	err := s.db.QueryRow(ctx, `
-		INSERT INTO saved_views (workspace_id, project_id, name, type, scope, config, owner_id, is_shared)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-		RETURNING id, workspace_id, project_id, name, type, scope, config, owner_id, is_shared, created_at::text, updated_at::text`,
-		wsID, projectID, input.Name, string(input.Type), string(input.Scope),
-		config, userID, input.IsShared).
-		Scan(&v.ID, &v.WorkspaceID, &v.ProjectID, &v.Name, &v.Type, &v.Scope,
-			&v.Config, &v.OwnerID, &v.IsShared, &v.CreatedAt, &v.UpdatedAt)
+		INSERT INTO saved_views (workspace_id, project_id, name, view_type, filters, columns, sort, is_shared, user_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+		RETURNING id, workspace_id, project_id, name, view_type, filters, columns, sort, is_shared, user_id, status, created_at::text, updated_at::text`,
+		wsID, projectID, input.Name, string(input.Type),
+		filters, columns, sort, input.IsShared, userID).
+		Scan(&v.ID, &v.WorkspaceID, &v.ProjectID, &v.Name, &v.Type, &v.Filters, &v.Columns, &v.Sort,
+			&v.IsShared, &v.UserID, &v.Status, &v.CreatedAt, &v.UpdatedAt)
 	if err != nil {
 		return nil, errs.ErrInternal.Wrap(err)
 	}
@@ -137,18 +140,23 @@ func (s *ViewService) Update(ctx context.Context, viewID, userID int64, input *U
 		argIdx++
 	}
 	if input.Type != nil {
-		setClauses = append(setClauses, "type = $"+strutil.FastItoa(argIdx))
+		setClauses = append(setClauses, "view_type = $"+strutil.FastItoa(argIdx))
 		args = append(args, string(*input.Type))
 		argIdx++
 	}
-	if input.Scope != nil {
-		setClauses = append(setClauses, "scope = $"+strutil.FastItoa(argIdx))
-		args = append(args, string(*input.Scope))
+	if input.Filters != nil {
+		setClauses = append(setClauses, "filters = $"+strutil.FastItoa(argIdx))
+		args = append(args, *input.Filters)
 		argIdx++
 	}
-	if input.Config != nil {
-		setClauses = append(setClauses, "config = $"+strutil.FastItoa(argIdx))
-		args = append(args, *input.Config)
+	if input.Columns != nil {
+		setClauses = append(setClauses, "columns = $"+strutil.FastItoa(argIdx))
+		args = append(args, *input.Columns)
+		argIdx++
+	}
+	if input.Sort != nil {
+		setClauses = append(setClauses, "sort = $"+strutil.FastItoa(argIdx))
+		args = append(args, *input.Sort)
 		argIdx++
 	}
 	if input.IsShared != nil {
@@ -164,12 +172,12 @@ func (s *ViewService) Update(ctx context.Context, viewID, userID int64, input *U
 
 	setClauses = append(setClauses, "updated_at = now()")
 	query := `UPDATE saved_views SET ` + joinStrings(setClauses, ", ") + ` WHERE id = $1
-		RETURNING id, workspace_id, project_id, name, type, scope, config, owner_id, is_shared, created_at::text, updated_at::text`
+		RETURNING id, workspace_id, project_id, name, view_type, filters, columns, sort, is_shared, user_id, status, created_at::text, updated_at::text`
 
 	var v SavedView
 	err = s.db.QueryRow(ctx, query, args...).
-		Scan(&v.ID, &v.WorkspaceID, &v.ProjectID, &v.Name, &v.Type, &v.Scope,
-			&v.Config, &v.OwnerID, &v.IsShared, &v.CreatedAt, &v.UpdatedAt)
+		Scan(&v.ID, &v.WorkspaceID, &v.ProjectID, &v.Name, &v.Type, &v.Filters, &v.Columns, &v.Sort,
+			&v.IsShared, &v.UserID, &v.Status, &v.CreatedAt, &v.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errs.ErrNotFound.WithDetails(errs.FieldDetail{Field: "view_id", Reason: "视图不存在"})
@@ -203,10 +211,10 @@ func (s *ViewService) Delete(ctx context.Context, viewID, userID int64) error {
 func (s *ViewService) Get(ctx context.Context, viewID int64) (*SavedView, error) {
 	var v SavedView
 	err := s.db.QueryRow(ctx, `
-		SELECT id, workspace_id, project_id, name, type, scope, config, owner_id, is_shared, created_at::text, updated_at::text
+		SELECT id, workspace_id, project_id, name, view_type, filters, columns, sort, is_shared, user_id, status, created_at::text, updated_at::text
 		FROM saved_views WHERE id = $1`, viewID).
-		Scan(&v.ID, &v.WorkspaceID, &v.ProjectID, &v.Name, &v.Type, &v.Scope,
-			&v.Config, &v.OwnerID, &v.IsShared, &v.CreatedAt, &v.UpdatedAt)
+		Scan(&v.ID, &v.WorkspaceID, &v.ProjectID, &v.Name, &v.Type, &v.Filters, &v.Columns, &v.Sort,
+			&v.IsShared, &v.UserID, &v.Status, &v.CreatedAt, &v.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errs.ErrNotFound.WithDetails(errs.FieldDetail{Field: "view_id", Reason: "视图不存在"})
@@ -225,16 +233,16 @@ func (s *ViewService) List(ctx context.Context, wsID, projectID, userID int64, s
 	switch scope {
 	case ScopePersonal:
 		rows, err = s.db.Query(ctx, `
-			SELECT id, workspace_id, project_id, name, type, scope, config, owner_id, is_shared, created_at::text, updated_at::text
+			SELECT id, workspace_id, project_id, name, view_type, filters, columns, sort, is_shared, user_id, status, created_at::text, updated_at::text
 			FROM saved_views
-			WHERE workspace_id = $1 AND project_id = $2 AND owner_id = $3
+			WHERE workspace_id = $1 AND project_id = $2 AND user_id = $3 AND deleted = false
 			ORDER BY updated_at DESC`,
 			wsID, projectID, userID)
 	case ScopeDefault:
 		rows, err = s.db.Query(ctx, `
-			SELECT id, workspace_id, project_id, name, type, scope, config, owner_id, is_shared, created_at::text, updated_at::text
+			SELECT id, workspace_id, project_id, name, view_type, filters, columns, sort, is_shared, user_id, status, created_at::text, updated_at::text
 			FROM saved_views
-			WHERE workspace_id = $1 AND project_id = $2 AND scope = 'default'
+			WHERE workspace_id = $1 AND project_id = $2 AND is_shared = true AND deleted = false
 			ORDER BY updated_at DESC`,
 			wsID, projectID)
 	case ScopeTeam:
@@ -242,14 +250,12 @@ func (s *ViewService) List(ctx context.Context, wsID, projectID, userID int64, s
 	default:
 		// 返回团队共享视图 + 个人视图（所有可用视图）
 		rows, err = s.db.Query(ctx, `
-			SELECT id, workspace_id, project_id, name, type, scope, config, owner_id, is_shared, created_at::text, updated_at::text
+			SELECT id, workspace_id, project_id, name, view_type, filters, columns, sort, is_shared, user_id, status, created_at::text, updated_at::text
 			FROM saved_views
 			WHERE workspace_id = $1 AND project_id = $2 AND (
-				(owner_id = $3 AND scope = 'personal')
+				(user_id = $3)
 				OR is_shared = true
-				OR scope = 'team'
-				OR scope = 'default'
-			)
+			) AND deleted = false
 			ORDER BY updated_at DESC`,
 			wsID, projectID, userID)
 	}
@@ -261,8 +267,8 @@ func (s *ViewService) List(ctx context.Context, wsID, projectID, userID int64, s
 	var list []SavedView
 	for rows.Next() {
 		var v SavedView
-		if err := rows.Scan(&v.ID, &v.WorkspaceID, &v.ProjectID, &v.Name, &v.Type, &v.Scope,
-			&v.Config, &v.OwnerID, &v.IsShared, &v.CreatedAt, &v.UpdatedAt); err != nil {
+		if err := rows.Scan(&v.ID, &v.WorkspaceID, &v.ProjectID, &v.Name, &v.Type, &v.Filters, &v.Columns, &v.Sort,
+			&v.IsShared, &v.UserID, &v.Status, &v.CreatedAt, &v.UpdatedAt); err != nil {
 			return nil, errs.ErrInternal.Wrap(err)
 		}
 		list = append(list, v)
@@ -272,18 +278,9 @@ func (s *ViewService) List(ctx context.Context, wsID, projectID, userID int64, s
 
 // SetDefault 设置默认视图（管理员操作）。
 func (s *ViewService) SetDefault(ctx context.Context, wsID, projectID, viewID int64) error {
-	// 取消该项目的现有默认视图
-	_, err := s.db.Exec(ctx, `
-		UPDATE saved_views SET scope = 'team', updated_at = now()
-		WHERE workspace_id = $1 AND project_id = $2 AND scope = 'default'`,
-		wsID, projectID)
-	if err != nil {
-		return errs.ErrInternal.Wrap(err)
-	}
-
-	// 设置新默认视图
+	// 设置新默认视图（通过 is_shared 标记）
 	tag, err := s.db.Exec(ctx, `
-		UPDATE saved_views SET scope = 'default', updated_at = now()
+		UPDATE saved_views SET is_shared = true, updated_at = now()
 		WHERE id = $1 AND workspace_id = $2 AND project_id = $3`,
 		viewID, wsID, projectID)
 	if err != nil {
@@ -298,7 +295,7 @@ func (s *ViewService) SetDefault(ctx context.Context, wsID, projectID, viewID in
 // getOwnerID 获取视图的所有者 ID。
 func (s *ViewService) getOwnerID(ctx context.Context, viewID int64) (int64, error) {
 	var ownerID int64
-	err := s.db.QueryRow(ctx, `SELECT owner_id FROM saved_views WHERE id = $1`, viewID).Scan(&ownerID)
+	err := s.db.QueryRow(ctx, `SELECT user_id FROM saved_views WHERE id = $1`, viewID).Scan(&ownerID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, errs.ErrNotFound.WithDetails(errs.FieldDetail{Field: "view_id", Reason: "视图不存在"})

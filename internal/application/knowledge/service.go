@@ -31,8 +31,7 @@ func NewService(db *pgxpool.Pool) *Service {
 // ==========================================================================
 
 // spaceColumns 与 knowledge_spaces 表列共用。
-const spaceColumns = `id, workspace_id, project_id, name, slug, description, owner_id,
-	default_permission, is_private, cover_image, created_at, updated_at, deleted`
+const spaceColumns = `id, workspace_id, name, description, icon, status, created_by, created_at, updated_at, deleted`
 
 // ListSpaces 列出空间（过滤 workspace_id / project_id / keyword，支持分页）。
 func (s *Service) ListSpaces(ctx context.Context, opts ListSpacesOptions) ([]KnowledgeSpace, int64, error) {
@@ -105,14 +104,11 @@ func (s *Service) ListSpaces(ctx context.Context, opts ListSpacesOptions) ([]Kno
 // GetSpace 获取单个未删除空间。
 func (s *Service) GetSpace(ctx context.Context, id, wsID int64) (*KnowledgeSpace, error) {
 	var sp KnowledgeSpace
-	err := s.db.QueryRow(ctx, `
+	err := scanSpace(s.db.QueryRow(ctx, `
 		SELECT `+spaceColumns+`
 		FROM knowledge_spaces
 		WHERE id = $1 AND workspace_id = $2 AND deleted = false`,
-		id, wsID).Scan(
-		&sp.ID, &sp.WorkspaceID, &sp.ProjectID, &sp.Name, &sp.Slug, &sp.Description,
-		&sp.OwnerID, &sp.DefaultPermission, &sp.IsPrivate, &sp.CoverImage,
-		&sp.CreatedAt, &sp.UpdatedAt, &sp.DeletedAt)
+		id, wsID), &sp)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errs.ErrNotFound
@@ -127,30 +123,14 @@ func (s *Service) CreateSpace(ctx context.Context, in CreateSpaceInput, actorID 
 	if strings.TrimSpace(in.Name) == "" {
 		return nil, errs.ErrValidation.WithDetails(errs.FieldDetail{Field: "name", Reason: "空间名称不能为空"})
 	}
-	if strings.TrimSpace(in.Slug) == "" {
-		return nil, errs.ErrValidation.WithDetails(errs.FieldDetail{Field: "slug", Reason: "空间标识不能为空"})
-	}
-
-	perm := in.DefaultPermission
-	if perm == "" {
-		perm = PermissionViewer
-	}
 
 	var sp KnowledgeSpace
-	err := s.db.QueryRow(ctx, `
-		INSERT INTO knowledge_spaces (workspace_id, project_id, name, slug, description, owner_id,
-			default_permission, is_private, cover_image)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+	err := scanSpace(s.db.QueryRow(ctx, `
+		INSERT INTO knowledge_spaces (workspace_id, name, description, icon, created_by)
+		VALUES ($1,$2,$3,$4,$5)
 		RETURNING `+spaceColumns,
-		in.WorkspaceID, in.ProjectID, in.Name, in.Slug, nullableStr(in.Description), in.OwnerID,
-		perm, in.IsPrivate, nullableStr(in.CoverImage)).Scan(
-		&sp.ID, &sp.WorkspaceID, &sp.ProjectID, &sp.Name, &sp.Slug, &sp.Description,
-		&sp.OwnerID, &sp.DefaultPermission, &sp.IsPrivate, &sp.CoverImage,
-		&sp.CreatedAt, &sp.UpdatedAt, &sp.DeletedAt)
+		in.WorkspaceID, in.Name, nullableStr(in.Description), nullableStr(in.Icon), actorID), &sp)
 	if err != nil {
-		if strings.Contains(err.Error(), "knowledge_spaces_slug_key") {
-			return nil, errs.ErrValidation.WithDetails(errs.FieldDetail{Field: "slug", Reason: "该空间标识已被占用"})
-		}
 		return nil, errs.ErrInternal.Wrap(fmt.Errorf("knowledge.CreateSpace: %w", err))
 	}
 	return &sp, nil
@@ -680,19 +660,9 @@ func buildSpaceUpdateSet(in UpdateSpaceInput) ([]string, []interface{}) {
 		args = append(args, *in.Description)
 		arg++
 	}
-	if in.DefaultPermission != nil {
-		sets = append(sets, fmt.Sprintf("default_permission = $%d", arg))
-		args = append(args, string(*in.DefaultPermission))
-		arg++
-	}
-	if in.IsPrivate != nil {
-		sets = append(sets, fmt.Sprintf("is_private = $%d", arg))
-		args = append(args, *in.IsPrivate)
-		arg++
-	}
-	if in.CoverImage != nil {
-		sets = append(sets, fmt.Sprintf("cover_image = $%d", arg))
-		args = append(args, *in.CoverImage)
+	if in.Icon != nil {
+		sets = append(sets, fmt.Sprintf("icon = $%d", arg))
+		args = append(args, *in.Icon)
 		arg++
 	}
 
@@ -767,35 +737,24 @@ func nullableStr(s string) interface{} {
 
 // scanSpace 从行扫描空间实体。
 func scanSpace(row pgx.Row, sp *KnowledgeSpace) error {
-	var projectID sql.NullInt64
-	var ownerID sql.NullInt64
 	var description sql.NullString
-	var coverImage sql.NullString
+	var icon sql.NullString
 	var deletedAt sql.NullTime
 
 	err := row.Scan(
-		&sp.ID, &sp.WorkspaceID, &projectID, &sp.Name, &sp.Slug, &description,
-		&ownerID, &sp.DefaultPermission, &sp.IsPrivate, &coverImage,
-		&sp.CreatedAt, &sp.UpdatedAt, &deletedAt)
+		&sp.ID, &sp.WorkspaceID, &sp.Name, &description, &icon, &sp.Status,
+		&sp.CreatedBy, &sp.CreatedAt, &sp.UpdatedAt, &deletedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errs.ErrNotFound
 		}
 		return errs.ErrInternal.Wrap(err)
 	}
-	if projectID.Valid {
-		v := projectID.Int64
-		sp.ProjectID = &v
-	}
-	if ownerID.Valid {
-		v := ownerID.Int64
-		sp.OwnerID = &v
-	}
 	if description.Valid {
 		sp.Description = description.String
 	}
-	if coverImage.Valid {
-		sp.CoverImage = coverImage.String
+	if icon.Valid {
+		sp.Icon = icon.String
 	}
 	if deletedAt.Valid {
 		t := deletedAt.Time

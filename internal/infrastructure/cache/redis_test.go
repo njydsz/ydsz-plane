@@ -4,7 +4,9 @@
 // 无需外部 Redis 实例即可验证分布式锁与滑动窗口限流的核心逻辑。
 //
 // 对标 Google SRE "Testing" philosophy:
-//   "Run the same binary in test and production; use fakes over mocks for integration points."
+//
+//	"Run the same binary in test and production; use fakes over mocks for integration points."
+//
 // miniredis provides a real (in-process) Redis implementation, preferred over hand-rolled mocks.
 package cache
 

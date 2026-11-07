@@ -21,7 +21,6 @@ type Page struct {
 	DescriptionStripped string          `json:"description_stripped,omitempty"`
 	ParentID            *int64          `json:"parent_id,omitempty"`
 	SortOrder           float64         `json:"sort_order"`
-	Category            string          `json:"category,omitempty"`
 	CreatedBy           int64           `json:"created_by"`
 	CreatedAt           time.Time       `json:"created_at"`
 	UpdatedAt           time.Time       `json:"updated_at"`

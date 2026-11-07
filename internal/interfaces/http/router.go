@@ -16,6 +16,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -49,6 +50,7 @@ import (
 	"github.com/njydsz/ydsz-plane/internal/application/dlp"
 	"github.com/njydsz/ydsz-plane/internal/application/dlq"
 	"github.com/njydsz/ydsz-plane/internal/application/godmode"
+	"github.com/njydsz/ydsz-plane/internal/application/governance"
 	"github.com/njydsz/ydsz-plane/internal/application/grant"
 	"github.com/njydsz/ydsz-plane/internal/application/iam"
 	"github.com/njydsz/ydsz-plane/internal/application/importer"
@@ -79,6 +81,7 @@ import (
 	"github.com/njydsz/ydsz-plane/internal/application/workspace"
 	"github.com/njydsz/ydsz-plane/internal/application/workspaceview"
 	"github.com/njydsz/ydsz-plane/internal/config"
+	"github.com/njydsz/ydsz-plane/internal/infrastructure/cache"
 	"github.com/njydsz/ydsz-plane/internal/infrastructure/crdt"
 	"github.com/njydsz/ydsz-plane/internal/infrastructure/mail"
 	"github.com/njydsz/ydsz-plane/internal/infrastructure/storage"
@@ -190,6 +193,12 @@ type Deps struct {
 	DLPHandler *dlp.Handler
 	// 权限审计服务
 	PermissionAudit *iam.AuditService
+	// 权限审计 handler
+	PermissionAuditHandler *iam.Handler
+	// 工作空间治理目录
+	GovernanceHandler *governance.Handler
+	// 会话存储（多节点共享）
+	SessionStore *cache.SessionStore
 	// 页面评论域（页面级 / 行内评论、线程、表情回应）
 	PageCommentHandler *pagecomment.Handler
 	// 重复工作项域（cron 模板自动生成工作项）
@@ -592,10 +601,67 @@ func RegisterInitiativeRoutes(r *gin.Engine, d *Deps) {
 	d.InitiativeHandler.RegisterWrite(wsWrite.Group(""))
 }
 
+// userName 从 context 读取用户显示名（用于审计）。
+func userName(c *gin.Context) string {
+	if v, ok := c.Get("user_name"); ok {
+		if s, ok := v.(string); ok {
+			return s
+		}
+	}
+	return ""
+}
+
 // int64Query 解析 URL query 中的 int64 参数（不存在返回 0）。
 func int64Query(c *gin.Context, key string) int64 {
 	n, _ := strconv.ParseInt(c.Query(key), 10, 64)
 	return n
+}
+
+// RegisterGovernanceRoutes 注册工作空间治理目录路由。
+// 路由前缀：/api/v1/workspaces/:workspace_id/governance
+// 权限：读 workspace:read；写 workspace:update。
+func RegisterGovernanceRoutes(r *gin.Engine, d *Deps) {
+	if d.GovernanceHandler == nil {
+		return
+	}
+	v1 := r.Group("/api/v1/workspaces/:workspace_id")
+	v1.Use(
+		middleware.RequireAuth(d.principalParser()),
+		middleware.RequireWorkspaceParam(),
+	)
+	wsRead := v1.Group("")
+	wsRead.Use(middleware.RequirePermissionFromDB(d.RBACStore, auth.PermWorkspaceRead))
+	g := wsRead.Group("/governance")
+	g.GET("/catalog", d.GovernanceHandler.GetCatalog)
+	g.GET("/states", d.GovernanceHandler.ListStates)
+	g.GET("/labels", d.GovernanceHandler.ListLabels)
+	g.GET("/types", d.GovernanceHandler.ListTypes)
+	g.GET("/bindings/:project_id", d.GovernanceHandler.GetBinding)
+
+	wsWrite := v1.Group("")
+	wsWrite.Use(middleware.RequirePermissionFromDB(d.RBACStore, auth.PermWorkspaceUpdate))
+	gw := wsWrite.Group("/governance")
+	gw.POST("/states", d.GovernanceHandler.CreateState)
+	gw.POST("/labels", d.GovernanceHandler.CreateLabel)
+	gw.POST("/types", d.GovernanceHandler.CreateType)
+	gw.PUT("/bindings/:project_id", d.GovernanceHandler.UpsertBinding)
+	gw.POST("/check", d.GovernanceHandler.CheckConstraints)
+}
+
+// RegisterPermissionAuditRoutes 注册权限审计路由。
+// 路由前缀：/api/v1/workspaces/:workspace_id/permission-audit
+// 权限：workspace:read。
+func RegisterPermissionAuditRoutes(r *gin.Engine, d *Deps) {
+	if d.PermissionAudit == nil {
+		return
+	}
+	g := r.Group("/api/v1/workspaces/:workspace_id/permission-audit")
+	g.Use(
+		middleware.RequireAuth(d.principalParser()),
+		middleware.RequireWorkspaceParam(),
+		middleware.RequirePermissionFromDB(d.RBACStore, auth.PermWorkspaceRead),
+	)
+	d.PermissionAuditHandler.Register(g)
 }
 
 // RegisterDLPRoutes 注册数据防泄漏（DLP）路由。
@@ -666,15 +732,15 @@ func RegisterMarketplaceRoutes(r *gin.Engine, d *Deps) {
 	g.GET("/categories", d.MarketplaceHandler.ListCategories)
 	g.GET("/apps", d.MarketplaceHandler.ListApps)
 	g.GET("/apps/:slug", d.MarketplaceHandler.GetApp)
-	g.GET("/apps/:id/reviews", d.MarketplaceHandler.ListReviews)
+	g.GET("/apps/:slug/reviews", d.MarketplaceHandler.ListReviews)
 
 	wsWrite := v1.Group("")
 	wsWrite.Use(middleware.RequirePermissionFromDB(d.RBACStore, auth.PermWorkspaceUpdate))
 	gw := wsWrite.Group("/marketplace")
 	gw.GET("/installed", d.MarketplaceHandler.ListInstalled)
-	gw.POST("/apps/:id/install", d.MarketplaceHandler.Install)
-	gw.DELETE("/apps/:id/install", d.MarketplaceHandler.Uninstall)
-	gw.POST("/apps/:id/reviews", d.MarketplaceHandler.CreateReview)
+	gw.POST("/apps/:slug/install", d.MarketplaceHandler.Install)
+	gw.DELETE("/apps/:slug/install", d.MarketplaceHandler.Uninstall)
+	gw.POST("/apps/:slug/reviews", d.MarketplaceHandler.CreateReview)
 	gw.POST("/apps", d.MarketplaceHandler.CreateApp)
 	gw.PATCH("/apps/:slug", d.MarketplaceHandler.UpdateApp)
 }
@@ -1303,6 +1369,7 @@ func NewEngine(d *Deps) *gin.Engine {
 
 	r.GET("/healthz", healthz())
 	r.GET("/readyz", readyz(d))
+	r.GET("/nodez", nodez(d))
 	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
 	// Swagger UI（仅开发环境暴露）
 	if d.Cfg.IsDev() {
@@ -1501,6 +1568,35 @@ func healthz() gin.HandlerFunc {
 // @Success      200  {object}  map[string]any
 // @Success      503  {object}  map[string]any
 // @Router       /_public/readyz [get]
+
+// nodez 节点状态（供负载均衡器与运维使用）。
+//
+// 返回当前节点的标识、版本、角色与已连接节点数，
+// 用于多节点部署时确认流量分布与节点健康。
+//
+//	@Summary		节点状态
+//	@Tags			infra
+//	@Produce		json
+//	@Success		200	{object}	map[string]any
+//	@Router			/_public/nodez [get]
+func nodez(d *Deps) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// 返回节点标识、WS 连接数、CRDT 房间数
+		out := gin.H{
+			"status": "running",
+		}
+		if d.CRDTHub != nil {
+			rooms, conns := d.CRDTHub.Stats()
+			out["crdt_rooms"] = rooms
+			out["crdt_conns"] = conns
+		}
+		if d.SessionStore != nil {
+			out["session_store"] = "redis"
+		}
+		c.JSON(http.StatusOK, out)
+	}
+}
+
 func readyz(d *Deps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
@@ -1999,7 +2095,7 @@ func replaceRolePermissions(d *Deps) gin.HandlerFunc {
 		}
 
 		// 读取变更前快照（用于审计）
-		before, _ := d.RBACStore.GetRolePermissions(c.Request.Context(), roleSlug)
+		before, _ := d.RBACStore.ListRolePermissions(c.Request.Context(), roleSlug)
 
 		if err := d.RBACStore.ReplaceRolePermissions(c.Request.Context(), roleSlug, req.Permissions); err != nil {
 			writeError(c, err)

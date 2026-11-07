@@ -106,7 +106,7 @@ func (h *Handler) List(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"items": items})
+	c.JSON(http.StatusOK, items)
 }
 
 // Get godoc

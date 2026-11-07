@@ -536,9 +536,9 @@ func (s *Service) GetProjectCompare(ctx context.Context, wsID int64) ([]ProjectC
 		       count(i.id) FILTER (WHERE i.type_code = 'defect') AS defects,
 		       count(DISTINCT sp.id) FILTER (WHERE sp.status = 'active' AND sp.deleted = false) AS active_sprints
 		FROM projects p
-		LEFT JOIN (SELECT id, project_id, state_id, type_code FROM requirement WHERE deleted = false
-		    UNION ALL SELECT id, project_id, state_id, type_code FROM task WHERE deleted = false
-		    UNION ALL SELECT id, project_id, state_id, type_code FROM defect WHERE deleted = false) i ON i.project_id = p.id
+		LEFT JOIN (SELECT id, project_id, state_id, 'requirement'::text AS type_code FROM requirement WHERE deleted = false
+		    UNION ALL SELECT id, project_id, state_id, 'task'::text FROM task WHERE deleted = false
+		    UNION ALL SELECT id, project_id, state_id, 'defect'::text FROM defect WHERE deleted = false) i ON i.project_id = p.id
 		LEFT JOIN states sg ON sg.id = i.state_id
 		LEFT JOIN sprints sp ON sp.project_id = p.id
 		WHERE p.workspace_id = $1 AND p.deleted = false
@@ -630,13 +630,13 @@ func (s *Service) ListTemplates(ctx context.Context, category string) ([]Dashboa
 	var err error
 	if category != "" {
 		rows, err = s.db.Query(ctx,
-			`SELECT id, name, slug, description, layout, icon, category, is_default, sort_order
-			FROM dashboard_templates WHERE category = $1 ORDER BY sort_order`,
+			`SELECT id, name, code, description, layout, icon, category, is_default, sort_order
+		FROM dashboard_templates WHERE category = $1 ORDER BY sort_order`,
 			category)
 	} else {
 		rows, err = s.db.Query(ctx,
-			`SELECT id, name, slug, description, layout, icon, category, is_default, sort_order
-			FROM dashboard_templates ORDER BY sort_order`)
+			`SELECT id, name, code, description, layout, icon, category, is_default, sort_order
+		FROM dashboard_templates ORDER BY sort_order`)
 	}
 	if err != nil {
 		return nil, errs.ErrInternal.Wrap(err)

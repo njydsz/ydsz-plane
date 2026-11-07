@@ -39,19 +39,16 @@ const (
 
 // KnowledgeSpace 知识库空间。
 type KnowledgeSpace struct {
-	ID                int64           `json:"id"`
-	WorkspaceID       int64           `json:"workspace_id"`
-	ProjectID         *int64          `json:"project_id,omitempty"`
-	Name              string          `json:"name"`
-	Slug              string          `json:"slug"`
-	Description       string          `json:"description,omitempty"`
-	OwnerID           *int64          `json:"owner_id,omitempty"`
-	DefaultPermission SpacePermission `json:"default_permission"`
-	IsPrivate         bool            `json:"is_private"`
-	CoverImage        string          `json:"cover_image,omitempty"`
-	CreatedAt         time.Time       `json:"created_at"`
-	UpdatedAt         time.Time       `json:"updated_at"`
-	DeletedAt         *time.Time      `json:"deleted_at,omitempty"`
+	ID          int64           `json:"id"`
+	WorkspaceID int64           `json:"workspace_id"`
+	Name        string          `json:"name"`
+	Description string          `json:"description,omitempty"`
+	Icon        string          `json:"icon,omitempty"`
+	Status      string          `json:"status"`
+	CreatedBy   int64           `json:"created_by"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+	DeletedAt   *time.Time      `json:"deleted_at,omitempty"`
 }
 
 // KnowledgePage 知识库文档。
@@ -106,24 +103,17 @@ type KnowledgePageRelation struct {
 
 // CreateSpaceInput 创建空间入参。
 type CreateSpaceInput struct {
-	WorkspaceID       int64           `json:"workspace_id"`
-	ProjectID         *int64          `json:"project_id,omitempty"`
-	Name              string          `json:"name" binding:"required,max=255"`
-	Slug              string          `json:"slug" binding:"required,max=128"`
-	Description       string          `json:"description"`
-	OwnerID           *int64          `json:"owner_id"`
-	DefaultPermission SpacePermission `json:"default_permission"`
-	IsPrivate         bool            `json:"is_private"`
-	CoverImage        string          `json:"cover_image"`
+	WorkspaceID int64  `json:"workspace_id"`
+	Name        string `json:"name" binding:"required,max=255"`
+	Description string `json:"description"`
+	Icon        string `json:"icon"`
 }
 
 // UpdateSpaceInput 更新空间入参（指针字段为 nil 时不更新）。
 type UpdateSpaceInput struct {
-	Name              *string          `json:"name,omitempty"`
-	Description       *string          `json:"description,omitempty"`
-	DefaultPermission *SpacePermission `json:"default_permission,omitempty"`
-	IsPrivate         *bool            `json:"is_private,omitempty"`
-	CoverImage        *string          `json:"cover_image,omitempty"`
+	Name        *string `json:"name,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Icon        *string `json:"icon,omitempty"`
 }
 
 // CreatePageInput 创建文档入参。

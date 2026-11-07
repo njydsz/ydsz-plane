@@ -2,7 +2,8 @@
 //
 // 参考: Redis 官方文档《Leader election pattern》
 // 对标 Google SRE Ch16: "Running multiple replicas requires leader election
-//  for tasks that must run on exactly one node (cronjob, outbox relay)."
+//
+//	for tasks that must run on exactly one node (cronjob, outbox relay)."
 //
 // 用法：
 //
@@ -25,25 +26,25 @@ import (
 // LeaderElection 基于 Redis SET NX 实现单主选举。
 //
 // 算法：
-//   1. 每 ttl/2 秒执行 SET key <token> NX PX <ttl>（续期）。
-//   2. SET 成功 = 当前节点是 Leader；失败 = 有其他 Leader 存在。
-//   3. 其他节点会在 ttl 超时后抢占（自动 failover）。
-//   4. Stop 时主动 DEL key 释放领导权，避免 failover 延迟。
+//  1. 每 ttl/2 秒执行 SET key <token> NX PX <ttl>（续期）。
+//  2. SET 成功 = 当前节点是 Leader；失败 = 有其他 Leader 存在。
+//  3. 其他节点会在 ttl 超时后抢占（自动 failover）。
+//  4. Stop 时主动 DEL key 释放领导权，避免 failover 延迟。
 //
 // 安全性：
 //   - 同一时刻至多一个 Leader（Redis 单 key 原子操作保证）。
 //   - Leader 故障时，ttl 超时后自动切换（failover 时间 = ttl）。
 type LeaderElection struct {
-	client    *redis.Client
-	key       string
-	token     string    // 随机 token，用于安全释放
-	ttl       time.Duration
-	interval  time.Duration // 续期间隔（默认 ttl/2）
+	client   *redis.Client
+	key      string
+	token    string // 随机 token，用于安全释放
+	ttl      time.Duration
+	interval time.Duration // 续期间隔（默认 ttl/2）
 
-	mu        sync.RWMutex
-	isLeader  bool
-	cancel    context.CancelFunc
-	done      chan struct{}
+	mu       sync.RWMutex
+	isLeader bool
+	cancel   context.CancelFunc
+	done     chan struct{}
 }
 
 // NewLeaderElection 构造领导者选举实例。

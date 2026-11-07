@@ -1,10 +1,12 @@
 // Package cache — Redis 分布式锁（基于 Redlock 单实例简化版）。
 //
 // 参考: Redis 官方文档《Distributed locks with Redis》
-//   https://redis.io/docs/latest/develop/use/patterns/distributed-locks/
+//
+//	https://redis.io/docs/latest/develop/use/patterns/distributed-locks/
 //
 // 对标 Uber Go Style Guide: "Use sync primitives or channel-based concurrency,
-//  but when cross-process coordination is needed, use a well-tested pattern."
+//
+//	but when cross-process coordination is needed, use a well-tested pattern."
 package cache
 
 import (
@@ -67,11 +69,12 @@ func (m *Mutex) Lock(ctx context.Context) (bool, error) {
 // 使用 Lua 脚本原子地校验 value 后 DEL，防止误释放他人的锁。
 //
 // 对标 Antirez (Redis creator) 推荐模式：
-//   if redis.call("GET", KEYS[1]) == ARGV[1] then
-//       return redis.call("DEL", KEYS[1])
-//   else
-//       return 0
-//   end
+//
+//	if redis.call("GET", KEYS[1]) == ARGV[1] then
+//	    return redis.call("DEL", KEYS[1])
+//	else
+//	    return 0
+//	end
 func (m *Mutex) Unlock(ctx context.Context) (bool, error) {
 	// Uber Go Style: "Keep critical sections small; do the check-and-delete atomically."
 	const unlockScript = `

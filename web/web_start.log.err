@@ -1,0 +1,180 @@
+[2m09:03:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/notifications/unread-count[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:03:56[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/notifications/unread-count[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:04:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/notifications/unread-count[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:04:56[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/notifications/unread-count[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:05:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/notifications/unread-count[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:12:25[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/notifications/unread-count[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:13[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/notifications/unread-count[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:39[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/dashboard/alerts[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:39[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/dashboard/project-compare[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:41[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:43[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/dashboard/alerts[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:43[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/dashboard/project-compare[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:43[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/notifications/unread-count[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:43[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:44[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/projects[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:44[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/dashboard/project-compare[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:44[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/projects[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:44[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/dashboard/project-compare[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/initiatives?page=1&pageSize=100[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/members[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/projects[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/initiatives?status=on_track&page=1&pageSize=100[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:47[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/initiatives?status=at_risk&page=1&pageSize=100[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:48[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/initiatives?status=at_risk&priority=urgent&page=1&pageSize=100[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:48[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/initiatives?status=at_risk&priority=high&page=1&pageSize=100[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:49[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/initiatives?status=at_risk&priority=medium&page=1&pageSize=100[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:49[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/initiatives?status=at_risk&priority=low&page=1&pageSize=100[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:49[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/initiatives?status=off_track&priority=low&page=1&pageSize=100[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:50[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/initiatives?status=completed&priority=low&page=1&pageSize=100[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:50[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/initiatives?status=completed&priority=none&page=1&pageSize=100[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:24:52[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/teamspaces[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:02[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/project-code/configs[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:02[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/projects[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:03[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/pql/fields[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:03[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/pql/fields[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:05[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/pql/validate[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:10[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/views[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:12[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/customers[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:13[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/notifications/unread-count[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:13[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/customer-requests[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:13[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/customers?limit=200[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:14[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/projects[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:14[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/dashboard/project-compare[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:25:15[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/knowledge/spaces[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)
+[2m09:44:58[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/workspaces/1/notifications/unread-count[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1194:18)
+    at afterConnectMultiple (node:net:1784:7)

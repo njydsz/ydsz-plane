@@ -166,38 +166,20 @@ func (h *Handler) createSpace(c *gin.Context) {
 	userID := c.GetInt64(middleware.CtxUserID)
 
 	var req struct {
-		Name              string `json:"name" binding:"required"`
-		Slug              string `json:"slug" binding:"required"`
-		Description       string `json:"description"`
-		DefaultPermission string `json:"default_permission"`
-		IsPrivate         bool   `json:"is_private"`
-		CoverImage        string `json:"cover_image"`
+		Name        string `json:"name" binding:"required"`
+		Description string `json:"description"`
+		Icon        string `json:"icon"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		middleware.AbortWithError(c, errs.ErrValidation.WithDetails(errs.FieldDetail{Field: "body", Reason: err.Error()}))
 		return
 	}
 
-	var projectID *int64
-	if v := c.Query("project_id"); v != "" {
-		if id, err := parseInt64(v); err == nil {
-			projectID = &id
-		}
-	}
-
 	in := CreateSpaceInput{
-		WorkspaceID:       wsID,
-		ProjectID:         projectID,
-		Name:              req.Name,
-		Slug:              req.Slug,
-		Description:       req.Description,
-		OwnerID:           &userID,
-		DefaultPermission: SpacePermission(req.DefaultPermission),
-		IsPrivate:         req.IsPrivate,
-		CoverImage:        req.CoverImage,
-	}
-	if in.DefaultPermission == "" {
-		in.DefaultPermission = PermissionViewer
+		WorkspaceID: wsID,
+		Name:        req.Name,
+		Description: req.Description,
+		Icon:        req.Icon,
 	}
 
 	sp, err := h.svc.CreateSpace(c.Request.Context(), in, userID)
@@ -223,11 +205,9 @@ func (h *Handler) updateSpace(c *gin.Context) {
 	sid := int64Param(c, "sid")
 
 	var req struct {
-		Name              *string `json:"name"`
-		Description       *string `json:"description"`
-		DefaultPermission *string `json:"default_permission"`
-		IsPrivate         *bool   `json:"is_private"`
-		CoverImage        *string `json:"cover_image"`
+		Name        *string `json:"name"`
+		Description *string `json:"description"`
+		Icon        *string `json:"icon"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		middleware.AbortWithError(c, errs.ErrValidation.WithDetails(errs.FieldDetail{Field: "body", Reason: err.Error()}))
@@ -237,12 +217,7 @@ func (h *Handler) updateSpace(c *gin.Context) {
 	in := UpdateSpaceInput{
 		Name:        req.Name,
 		Description: req.Description,
-		IsPrivate:   req.IsPrivate,
-		CoverImage:  req.CoverImage,
-	}
-	if req.DefaultPermission != nil {
-		p := SpacePermission(*req.DefaultPermission)
-		in.DefaultPermission = &p
+		Icon:        req.Icon,
 	}
 
 	sp, err := h.svc.UpdateSpace(c.Request.Context(), sid, wsID, in)

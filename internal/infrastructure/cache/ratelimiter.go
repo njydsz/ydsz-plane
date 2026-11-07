@@ -3,7 +3,8 @@
 // 参考: Redis 官方文档《Rate limiting pattern — sliding window》。
 //
 // 对标 Google SRE Book 第 21 章《Overload》：
-//  "Protecting against overload requires both client-side throttling and server-side rate limiting."
+//
+//	"Protecting against overload requires both client-side throttling and server-side rate limiting."
 package cache
 
 import (
@@ -17,10 +18,10 @@ import (
 // RateLimiter 基于 Redis ZSET 的滑动窗口限流器。
 //
 // 算法：
-//   1. ZADD key <current_timestamp_micro> <unique_member> — 记录本次请求。
-//   2. ZREMRANGEBYSCORE key 0 <window_start> — 清理过期条目。
-//   3. ZCARD key — 统计当前窗口请求数。
-//   4. EXPIRE key <window> — 设置 ZSET 过期时间作为兜底清理。
+//  1. ZADD key <current_timestamp_micro> <unique_member> — 记录本次请求。
+//  2. ZREMRANGEBYSCORE key 0 <window_start> — 清理过期条目。
+//  3. ZCARD key — 统计当前窗口请求数。
+//  4. EXPIRE key <window> — 设置 ZSET 过期时间作为兜底清理。
 //
 // 使用 Lua 脚本保证三步操作的原子性（对标官方 Redis 文档推荐模式）。
 type RateLimiter struct {

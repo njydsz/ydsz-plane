@@ -247,7 +247,7 @@ const router = createRouter({
         },
         // 工作空间级敏感数据扫描
         {
-          path: ":workspaceId(\d+)/dlp",
+          path: ":workspaceId(\\d+)/dlp",
           name: "workspace-dlp",
           component: () => import("@/views/workspace/DlpScanView.vue"),
           props: (route) => ({ workspaceId: Number(route.params.workspaceId) }),

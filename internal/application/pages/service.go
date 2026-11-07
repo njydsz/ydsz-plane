@@ -41,7 +41,6 @@ type CreatePageInput struct {
 	DescriptionStripped string          `json:"description_stripped"`
 	ParentID            *int64          `json:"parent_id"`
 	SortOrder           *float64        `json:"sort_order"`
-	Category            string          `json:"category"`
 }
 
 // UpdatePageInput 更新页面的入参。
@@ -52,14 +51,13 @@ type UpdatePageInput struct {
 	DescriptionStripped *string         `json:"description_stripped"`
 	ParentID            *int64          `json:"parent_id"`
 	SortOrder           *float64        `json:"sort_order"`
-	Category            *string         `json:"category"`
 	Version             int32           `json:"version"`
 }
 
 // pageColumns 与 pages 表列一一对应（List/Get 共用）。
 const pageColumns = `id, public_id, workspace_id, project_id, name,
 	description_json, description_html, description_stripped,
-	parent_id, sort_order, category, created_by, created_at, updated_at, deleted, version`
+	parent_id, sort_order, created_by, created_at, updated_at, deleted, version`
 
 // List 列出项目下全部未删除页面，按 sort_order、created_at 排序。
 func (s *Service) List(ctx context.Context, wsID, projectID int64) ([]Page, error) {
@@ -94,7 +92,7 @@ func (s *Service) Get(ctx context.Context, wsID, projectID, pageID int64) (*Page
 		pageID, wsID, projectID).Scan(
 		&p.ID, &p.PublicID, &p.WorkspaceID, &p.ProjectID, &p.Name,
 		&p.DescriptionJSON, &p.DescriptionHTML, &p.DescriptionStripped,
-		&p.ParentID, &p.SortOrder, &p.Category, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt,
+		&p.ParentID, &p.SortOrder, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt,
 		&p.DeletedAt, &p.Version)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -122,14 +120,14 @@ func (s *Service) Create(ctx context.Context, wsID, projectID, userID int64, inp
 	var p Page
 	err := s.db.QueryRow(ctx, `
 		INSERT INTO pages (workspace_id, project_id, name, description_json, description_html,
-			description_stripped, parent_id, sort_order, category, created_by)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+			description_stripped, parent_id, sort_order, created_by)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
 		RETURNING `+pageColumns,
 		wsID, projectID, input.Name, descJSON, input.DescriptionHTML,
-		input.DescriptionStripped, input.ParentID, sortOrder, nullableStr(input.Category), userID).Scan(
+		input.DescriptionStripped, input.ParentID, sortOrder, userID).Scan(
 		&p.ID, &p.PublicID, &p.WorkspaceID, &p.ProjectID, &p.Name,
 		&p.DescriptionJSON, &p.DescriptionHTML, &p.DescriptionStripped,
-		&p.ParentID, &p.SortOrder, &p.Category, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt,
+		&p.ParentID, &p.SortOrder, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt,
 		&p.DeletedAt, &p.Version)
 	if err != nil {
 		return nil, errs.ErrInternal.Wrap(fmt.Errorf("pages.Create: %w", err))
@@ -254,12 +252,6 @@ func buildUpdateSet(input UpdatePageInput) ([]string, []interface{}) {
 		args = append(args, *input.SortOrder)
 		arg++
 	}
-	if input.Category != nil {
-		sets = append(sets, fmt.Sprintf("category = $%d", arg))
-		args = append(args, *input.Category)
-		arg++
-	}
-
 	return sets, args
 }
 
@@ -275,11 +267,10 @@ func nullableStr(s string) interface{} {
 func scanPage(row pgx.Row, p *Page) error {
 	var parentID sql.NullInt64
 	var deletedAt sql.NullTime
-	var category sql.NullString
 	err := row.Scan(
 		&p.ID, &p.PublicID, &p.WorkspaceID, &p.ProjectID, &p.Name,
 		&p.DescriptionJSON, &p.DescriptionHTML, &p.DescriptionStripped,
-		&parentID, &p.SortOrder, &category, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt,
+		&parentID, &p.SortOrder, &p.CreatedBy, &p.CreatedAt, &p.UpdatedAt,
 		&deletedAt, &p.Version)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -294,9 +285,6 @@ func scanPage(row pgx.Row, p *Page) error {
 	if deletedAt.Valid {
 		t := deletedAt.Time
 		p.DeletedAt = &t
-	}
-	if category.Valid {
-		p.Category = category.String
 	}
 	return nil
 }

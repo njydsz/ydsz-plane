@@ -122,7 +122,7 @@ func (s *Service) List(ctx context.Context, opts ListTeamspacesOptions) ([]*Team
 	}
 	defer rows.Close()
 
-	var out []*Teamspace
+	out := make([]*Teamspace, 0)
 	for rows.Next() {
 		var ts Teamspace
 		if err := rows.Scan(&ts.ID, &ts.WorkspaceID, &ts.Name, &ts.Description, &ts.Color,

@@ -151,14 +151,14 @@ func (h *ViewHandler) updateView(c *gin.Context) {
 			input.Type = &vt
 		}
 	}
-	if v, ok := raw["scope"]; ok {
-		var sc SavedViewScope
-		if err := json.Unmarshal(v, &sc); err == nil {
-			input.Scope = &sc
-		}
+	if v, ok := raw["filters"]; ok {
+		input.Filters = &v
 	}
-	if v, ok := raw["config"]; ok {
-		input.Config = &v
+	if v, ok := raw["columns"]; ok {
+		input.Columns = &v
+	}
+	if v, ok := raw["sort"]; ok {
+		input.Sort = &v
 	}
 	if v, ok := raw["is_shared"]; ok {
 		var shared bool

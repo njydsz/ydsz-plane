@@ -3,7 +3,9 @@
 // 参考: Redis 官方文档《Pub/Sub》
 //
 // 对标 Uber Go Style Guide:
-//  "Keep interfaces small and focused; let composition scale."
+//
+//	"Keep interfaces small and focused; let composition scale."
+//
 // 这里仅提供 Publish 和 Subscribe 两个极简函数即可满足大多数场景。
 package cache
 
