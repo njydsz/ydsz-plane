@@ -23,8 +23,10 @@ import { AppBadge, AppEmptyState, AppLoadingState, AppModal, AppPageContainer } 
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const props = defineProps<{
   workspaceId: number;
   projectId: number;
@@ -73,23 +75,26 @@ const emojiPresets = ["👍", "❤️", "🎉", "🚀", "👀", "🙏"];
 
 /* ---- 枚举 ---- */
 
-const statusOptions: Array<{ value: ProjectStatus; label: string }> = [
-  { value: "on_track", label: "正常推进" },
-  { value: "at_risk", label: "存在风险" },
-  { value: "off_track", label: "偏离轨道" },
-  { value: "completed", label: "已完成" },
-  { value: "paused", label: "已暂停" },
+const statusOptions: Array<{ value: ProjectStatus; labelKey: string }> = [
+  { value: "on_track", labelKey: "view.projectState.statusOnTrack" },
+  { value: "at_risk", labelKey: "view.projectState.statusAtRisk" },
+  { value: "off_track", labelKey: "view.projectState.statusOffTrack" },
+  { value: "completed", labelKey: "view.projectState.statusCompleted" },
+  { value: "paused", labelKey: "view.projectState.statusPaused" },
 ];
-const priorityOptions: Array<{ value: ProjectPriority; label: string }> = [
-  { value: "urgent", label: "紧急" },
-  { value: "high", label: "高" },
-  { value: "medium", label: "中" },
-  { value: "low", label: "低" },
-  { value: "none", label: "无" },
+const priorityOptions: Array<{ value: ProjectPriority; labelKey: string }> = [
+  { value: "urgent", labelKey: "view.projectState.priorityUrgent" },
+  { value: "high", labelKey: "view.projectState.priorityHigh" },
+  { value: "medium", labelKey: "view.projectState.priorityMedium" },
+  { value: "low", labelKey: "view.projectState.priorityLow" },
+  { value: "none", labelKey: "view.projectState.priorityNone" },
 ];
 
 function statusLabel(s: string): string {
-  return statusOptions.find((o) => o.value === s)?.label ?? s;
+  return t(statusOptions.find((o) => o.value === s)?.labelKey ?? "view.projectState.statusOnTrack");
+}
+function priorityLabel(p: string): string {
+  return t(priorityOptions.find((o) => o.value === p)?.labelKey ?? "view.projectState.priorityMedium");
 }
 function statusVariant(s: string): "default" | "success" | "info" | "warning" | "brand" | "danger" {
   switch (s) {
@@ -161,7 +166,7 @@ async function load() {
       }),
     );
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载项目状态失败";
+    error.value = e instanceof Error ? e.message : t("view.projectState.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -194,10 +199,10 @@ async function saveState() {
       description: stateForm.value.description,
     });
     state.value = res;
-    toast.success("项目状态已更新");
+    toast.success(t("view.projectState.statusUpdated"));
     showStateForm.value = false;
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "保存失败");
+    toast.error(e instanceof Error ? e.message : t("view.projectState.saveFailed"));
   } finally {
     savingState.value = false;
   }
@@ -216,30 +221,30 @@ function openUpdateForm() {
 
 async function saveUpdate() {
   if (!updateForm.value.content.trim()) {
-    toast.error("请输入更新内容");
+    toast.error(t("view.projectState.contentRequired"));
     return;
   }
   savingUpdate.value = true;
   try {
     await projectStateApi.createUpdate(props.workspaceId, props.projectId, updateForm.value);
-    toast.success("更新已发布");
+    toast.success(t("view.projectState.updatePublished"));
     showUpdateForm.value = false;
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "发布失败");
+    toast.error(e instanceof Error ? e.message : t("view.projectState.publishFailed"));
   } finally {
     savingUpdate.value = false;
   }
 }
 
 async function removeUpdate(upd: ProjectUpdate) {
-  if (!await confirm({ title: "删除更新", message: "确认删除这条更新？", confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.projectState.deleteUpdateTitle"), message: t("view.projectState.deleteUpdateMessage"), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await projectStateApi.removeUpdate(props.workspaceId, props.projectId, upd.id);
-    toast.success("已删除");
+    toast.success(t("view.projectState.deleted"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除失败");
+    toast.error(e instanceof Error ? e.message : t("view.projectState.deleteFailed"));
   }
 }
 
@@ -265,7 +270,7 @@ async function toggleReaction(upd: ProjectUpdate, emoji: string) {
       };
     }
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "操作失败");
+    toast.error(e instanceof Error ? e.message : t("common.failed"));
   }
 }
 
@@ -308,7 +313,7 @@ async function addComment(upd: ProjectUpdate) {
       [upd.id]: ((res as { items?: ProjectUpdateComment[] }).items ?? []),
     };
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "评论失败");
+    toast.error(e instanceof Error ? e.message : t("view.projectState.commentFailed"));
   }
 }
 
@@ -320,7 +325,7 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
       [upd.id]: (commentMap.value[upd.id] ?? []).filter((c) => c.id !== commentId),
     };
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除失败");
+    toast.error(e instanceof Error ? e.message : t("view.projectState.deleteFailed"));
   }
 }
 </script>
@@ -332,8 +337,8 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
     <!-- 状态卡片 -->
     <section class="pstate__card">
       <div class="pstate__card-head">
-        <h2 class="pstate__card-title">项目状态</h2>
-        <button class="pstate__action" @click="openStateForm">编辑状态</button>
+        <h2 class="pstate__card-title">{{ t('view.projectState.cardTitle') }}</h2>
+        <button class="pstate__action" @click="openStateForm">{{ t('view.projectState.editStatus') }}</button>
       </div>
 
       <AppLoadingState v-if="loading && !state" />
@@ -343,43 +348,43 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
             {{ statusLabel(state.status) }}
           </AppBadge>
           <AppBadge :variant="priorityVariant(state.priority)">
-            {{ priorityOptions.find((o) => o.value === state!.priority)?.label }}
+            {{ priorityLabel(state.priority) }}
           </AppBadge>
         </div>
         <p v-if="state.description" class="pstate__state-desc">{{ state.description }}</p>
         <div class="pstate__state-dates">
-          <span>开始：{{ formatDate(state.start_date) }}</span>
-          <span>目标：{{ formatDate(state.target_date) }}</span>
-          <span>更新：{{ formatTime(state.updated_at) }}</span>
+          <span>{{ t('view.projectState.startDate') }}{{ formatDate(state.start_date) }}</span>
+          <span>{{ t('view.projectState.targetDate') }}{{ formatDate(state.target_date) }}</span>
+          <span>{{ t('view.projectState.updatedAtLabel') }}{{ formatTime(state.updated_at) }}</span>
         </div>
       </div>
-      <div v-else class="pstate__state-empty">尚未设置项目状态</div>
+      <div v-else class="pstate__state-empty">{{ t('view.projectState.notSet') }}</div>
     </section>
 
     <!-- 发布更新 -->
     <section class="pstate__card">
       <div class="pstate__card-head">
-        <h2 class="pstate__card-title">状态更新</h2>
-        <button class="pstate__action" @click="openUpdateForm">发布更新</button>
+        <h2 class="pstate__card-title">{{ t('view.projectState.updatesTitle') }}</h2>
+        <button class="pstate__action" @click="openUpdateForm">{{ t('view.projectState.publishUpdate') }}</button>
       </div>
 
       <AppLoadingState v-if="loading" />
       <AppEmptyState
         v-else-if="!updates.length"
-        title="暂无更新"
-        description="发布项目状态更新，记录进展与风险"
+        :title="t('view.projectState.emptyTitle')"
+        :description="t('view.projectState.emptyDesc')"
       />
       <div v-else class="pstate__timeline">
         <div v-for="upd in updates" :key="upd.id" class="pstate__update">
           <div class="pstate__update-head">
-            <span class="pstate__avatar">{{ upd.author_id === currentUserId ? "我" : "#" + upd.author_id }}</span>
+            <span class="pstate__avatar">{{ upd.author_id === currentUserId ? t('view.projectState.me') : "#" + upd.author_id }}</span>
             <div class="pstate__update-head-main">
               <div class="pstate__update-badges">
                 <AppBadge :variant="statusVariant(upd.status)">
                   {{ statusLabel(upd.status) }}
                 </AppBadge>
                 <span class="pstate__update-progress">
-                  进度 {{ Math.round(upd.progress_percent) }}%
+                {{ t('view.projectState.progressLabel', { value: Math.round(upd.progress_percent) }) }}
                 </span>
               </div>
               <span class="pstate__update-time">{{ formatTime(upd.created_at) }}</span>
@@ -389,7 +394,7 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
               class="pstate__link pstate__link--danger"
               @click="removeUpdate(upd)"
             >
-              删除
+              {{ t('common.delete') }}
             </button>
           </div>
 
@@ -407,7 +412,7 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
               {{ emoji }}<span v-if="reactionCount(upd, emoji)">{{ reactionCount(upd, emoji) }}</span>
             </button>
             <button class="pstate__link" @click="toggleComments(upd)">
-              {{ showComments[upd.id] ? "收起评论" : "评论" }}
+              {{ showComments[upd.id] ? t('view.projectState.collapseComments') : t('view.projectState.commentAction') }}
               <template v-if="(commentMap[upd.id] ?? []).length">
                 ({{ (commentMap[upd.id] ?? []).length }})
               </template>
@@ -421,10 +426,10 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
               :key="c.id"
               class="pstate__comment"
             >
-              <span class="pstate__avatar pstate__avatar--sm">{{ c.author_id === currentUserId ? "我" : "#" + c.author_id }}</span>
+              <span class="pstate__avatar pstate__avatar--sm">{{ c.author_id === currentUserId ? t('view.projectState.me') : "#" + c.author_id }}</span>
               <div class="pstate__comment-main">
                 <span class="pstate__comment-meta">
-                  {{ c.author_id === currentUserId ? "我" : `用户 #${c.author_id}` }}
+                  {{ c.author_id === currentUserId ? t('view.projectState.me') : t('view.projectState.userPrefix', { id: c.author_id }) }}
                   · {{ formatTime(c.created_at) }}
                 </span>
                 <span class="pstate__comment-content">{{ c.content }}</span>
@@ -434,7 +439,7 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
                 class="pstate__link pstate__link--danger"
                 @click="removeComment(upd, c.id)"
               >
-                删除
+                {{ t('common.delete') }}
               </button>
             </div>
 
@@ -442,10 +447,10 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
               <input
                 v-model="commentDraft[upd.id]"
                 class="pstate__input"
-                placeholder="写下你的评论..."
+                :placeholder="t('view.projectState.commentPlaceholder')"
                 @keyup.enter="addComment(upd)"
               />
-              <button class="pstate__primary" @click="addComment(upd)">发送</button>
+              <button class="pstate__primary" @click="addComment(upd)">{{ t('view.projectState.send') }}</button>
             </div>
           </div>
         </div>
@@ -455,47 +460,47 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
     <!-- 状态编辑弹窗 -->
     <AppModal
       :visible="showStateForm"
-      title="编辑项目状态"
+      :title="t('view.projectState.editStatus')"
       @close="showStateForm = false"
     >
       <div class="pstate__form">
-        <label class="pstate__label">状态</label>
+        <label class="pstate__label">{{ t('view.projectState.formStatus') }}</label>
         <select v-model="stateForm.status" class="pstate__input">
           <option v-for="o in statusOptions" :key="o.value" :value="o.value">
-            {{ o.label }}
+            {{ t(o.labelKey) }}
           </option>
         </select>
 
-        <label class="pstate__label">优先级</label>
+        <label class="pstate__label">{{ t('view.projectState.formPriority') }}</label>
         <select v-model="stateForm.priority" class="pstate__input">
           <option v-for="o in priorityOptions" :key="o.value" :value="o.value">
-            {{ o.label }}
+            {{ t(o.labelKey) }}
           </option>
         </select>
 
         <div class="pstate__grid">
           <div>
-            <label class="pstate__label">开始日期</label>
+            <label class="pstate__label">{{ t('view.projectState.formStartDate') }}</label>
             <input v-model="stateForm.start_date" type="date" class="pstate__input" />
           </div>
           <div>
-            <label class="pstate__label">目标日期</label>
+            <label class="pstate__label">{{ t('view.projectState.formTargetDate') }}</label>
             <input v-model="stateForm.target_date" type="date" class="pstate__input" />
           </div>
         </div>
 
-        <label class="pstate__label">描述</label>
+        <label class="pstate__label">{{ t('view.projectState.formDescription') }}</label>
         <textarea
           v-model="stateForm.description"
           class="pstate__textarea"
           rows="3"
-          placeholder="项目当前的整体情况"
+          :placeholder="t('view.projectState.descPlaceholder')"
         />
       </div>
       <template #footer>
-        <button class="pstate__ghost" @click="showStateForm = false">取消</button>
+        <button class="pstate__ghost" @click="showStateForm = false">{{ t('common.cancel') }}</button>
         <button class="pstate__primary" :disabled="savingState" @click="saveState">
-          {{ savingState ? "保存中..." : "保存" }}
+          {{ savingState ? t('common.saving') : t('common.save') }}
         </button>
       </template>
     </AppModal>
@@ -503,18 +508,18 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
     <!-- 发布更新弹窗 -->
     <AppModal
       :visible="showUpdateForm"
-      title="发布项目更新"
+      :title="t('view.projectState.publishModalTitle')"
       @close="showUpdateForm = false"
     >
       <div class="pstate__form">
-        <label class="pstate__label">当前状态</label>
+        <label class="pstate__label">{{ t('view.projectState.currentStatus') }}</label>
         <select v-model="updateForm.status" class="pstate__input">
           <option v-for="o in statusOptions" :key="o.value" :value="o.value">
-            {{ o.label }}
+            {{ t(o.labelKey) }}
           </option>
         </select>
 
-        <label class="pstate__label">进度（%）</label>
+        <label class="pstate__label">{{ t('view.projectState.progressPercent') }}</label>
         <input
           v-model.number="updateForm.progress_percent"
           type="number"
@@ -523,18 +528,18 @@ async function removeComment(upd: ProjectUpdate, commentId: number) {
           class="pstate__input"
         />
 
-        <label class="pstate__label">更新内容</label>
+        <label class="pstate__label">{{ t('view.projectState.updateContent') }}</label>
         <textarea
           v-model="updateForm.content"
           class="pstate__textarea"
           rows="5"
-          placeholder="本期进展、风险与下一步计划..."
+          :placeholder="t('view.projectState.contentPlaceholder')"
         />
       </div>
       <template #footer>
-        <button class="pstate__ghost" @click="showUpdateForm = false">取消</button>
+        <button class="pstate__ghost" @click="showUpdateForm = false">{{ t('common.cancel') }}</button>
         <button class="pstate__primary" :disabled="savingUpdate" @click="saveUpdate">
-          {{ savingUpdate ? "发布中..." : "发布" }}
+          {{ savingUpdate ? t('view.projectState.publishing') : t('view.projectState.publishAction') }}
         </button>
       </template>
     </AppModal>

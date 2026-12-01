@@ -11,6 +11,7 @@ import { type CreateIssueInput, type IssueType } from "@/api/services/issue";
 import { labelApi, type Label } from "@/api/services/label";
 import { versionApi, type Version } from "@/api/services/version";
 import { useIssueStore } from "@/stores/issue";
+import { useTranslation } from "@/composables/useTranslation";
 import { AppButton, RichTextEditor, DynamicIcon } from "@/components";
 
 const props = defineProps<{
@@ -31,6 +32,7 @@ const emit = defineEmits<{
 }>();
 
 const issueStore = useIssueStore();
+const { t } = useTranslation();
 
 // ---- 表单状态 ----
 const currentStep = ref<"type" | "form">(props.presetType ? "form" : "type");
@@ -94,7 +96,7 @@ async function checkAiStatus() {
     aiError.value = null;
   } catch {
     aiEnabled.value = false;
-    aiError.value = "AI 服务端暂不可用，请稍后重试或在系统设置中检查 AI 集成（如未配置大模型 Provider，推理功能将不可用）。";
+    aiError.value = t("view.issueDetail.create.aiStatusUnavailable");
   }
 }
 
@@ -125,7 +127,7 @@ async function runAiCheck() {
 
   const anyFailed = classifyRes.status === "rejected" || dupRes.status === "rejected";
   if (anyFailed) {
-    aiError.value = "部分 AI 推理未能完成（可能是 AI 服务未启用或 Provider 未配置）。分类/查重结果可能不完整。";
+    aiError.value = t("view.issueDetail.create.aiPartialFailure");
   }
   aiLoading.value = false;
 }
@@ -194,12 +196,35 @@ function clearTemplate() {
   selectedTemplate.value = null;
 }
 
-const typeOptions: { value: IssueType; label: string; desc: string }[] = [
-  { value: "epic", label: "史诗", desc: "顶层容器，包含多个需求/任务/缺陷，对标 Plane Epic" },
-  { value: "requirement", label: "需求", desc: "产品需求或用户故事，可分解为子需求" },
-  { value: "task", label: "任务", desc: "开发任务，可分解为子任务，支持工时记录" },
-  { value: "defect", label: "缺陷", desc: "Bug 或质量问题，包含严重程度与复现步骤" },
-];
+/** 工作项类型标签（类型选择卡 / AI 推荐 / 标题前缀共用） */
+function typeLabel(type: string): string {
+  const map: Record<string, string> = {
+    epic: t("view.issueDetail.type.epic"),
+    requirement: t("view.issueDetail.type.requirement"),
+    task: t("view.issueDetail.type.task"),
+    defect: t("view.issueDetail.type.defect"),
+  };
+  return map[type] ?? type;
+}
+
+/** 优先级标签（AI 推荐 pill 用） */
+function priorityLabel(priority: string): string {
+  const map: Record<string, string> = {
+    urgent: t("issue.priorityCritical"),
+    high: t("issue.priorityHigh"),
+    medium: t("issue.priorityMedium"),
+    low: t("issue.priorityLow"),
+    none: t("view.placeholder.priority"),
+  };
+  return map[priority] ?? priority;
+}
+
+const typeOptions = computed<{ value: IssueType; label: string; desc: string }[]>(() => [
+  { value: "epic", label: t("view.issueDetail.type.epic"), desc: t("view.issueDetail.create.typeDesc.epic") },
+  { value: "requirement", label: t("view.issueDetail.type.requirement"), desc: t("view.issueDetail.create.typeDesc.requirement") },
+  { value: "task", label: t("view.issueDetail.type.task"), desc: t("view.issueDetail.create.typeDesc.task") },
+  { value: "defect", label: t("view.issueDetail.type.defect"), desc: t("view.issueDetail.create.typeDesc.defect") },
+]);
 
 // ---- 监听 visible 重置表单 ----
 watch(
@@ -322,7 +347,7 @@ async function submit() {
     emit("created", iss.id);
     emit("close");
   } catch (e: unknown) {
-    errorMsg.value = e instanceof Error ? e.message : "创建失败，请重试";
+    errorMsg.value = e instanceof Error ? e.message : t("view.issueDetail.create.createFailed");
   } finally {
     submitting.value = false;
   }
@@ -340,14 +365,14 @@ function cancel() {
         <!-- 标题栏 -->
         <div class="modal__header">
           <h2 class="modal__title">
-            {{ currentStep === "type" ? "创建需求/任务/缺陷" : "新建" + ({ epic: "史诗", requirement: "需求", task: "任务", defect: "缺陷" } as Record<string, string>)[selectedType] }}
+            {{ currentStep === "type" ? t('issue.create') : t('view.issueDetail.create.newPrefix') + typeLabel(selectedType) }}
           </h2>
           <button class="modal__close" :disabled="submitting" @click="cancel"><DynamicIcon name="X" :size="18" /></button>
         </div>
 
         <!-- Step 1: 选择类型 -->
         <div v-if="currentStep === 'type'" class="modal__body">
-          <p class="modal__hint">请选择要创建的需求/任务/缺陷类型</p>
+          <p class="modal__hint">{{ t('view.issueDetail.create.selectTypeHint') }}</p>
           <div class="type-grid">
             <button
               v-for="opt in typeOptions"
@@ -370,12 +395,12 @@ function cancel() {
 
           <div class="form-group">
             <label class="form-label">
-              名称 <span class="required">*</span>
+              {{ t('common.name') }} <span class="required">*</span>
             </label>
             <input
               v-model="name"
               class="form-input"
-              placeholder="输入需求/任务/缺陷名称"
+              :placeholder="t('view.issueDetail.create.namePlaceholder')"
               maxlength="500"
               autofocus
               @keydown.enter.prevent="submit"
@@ -386,27 +411,27 @@ function cancel() {
           <!-- AI 智能建议条 -->
           <div v-if="aiEnabled && currentStep === 'form' && (classifyResult || duplicates.length > 0 || aiLoading || aiError)" class="ai-suggestions">
             <div v-if="aiLoading" class="ai-suggestions__loading">
-              <span class="ai-spinner"></span> AI 正在分析...
+              <span class="ai-spinner"></span> {{ t('view.issueDetail.create.aiAnalyzing') }}
             </div>
             <div v-else-if="aiError" class="ai-suggestions__error">
-              <span class="ai-tag ai-tag--warn">AI</span>
+              <span class="ai-tag ai-tag--warn">{{ t('view.issueDetail.create.aiTag') }}</span>
               <span class="ai-error-text">{{ aiError }}</span>
             </div>
             <template v-else>
               <div v-if="classifyResult" class="ai-suggestions__classify">
-                <span class="ai-tag">AI 推荐</span>
-                <span class="ai-label">类型</span>
+                <span class="ai-tag">{{ t('view.issueDetail.create.aiRecommend') }}</span>
+                <span class="ai-label">{{ t('issue.type') }}</span>
                 <button class="ai-pill" :class="{ 'ai-pill--active': selectedType === classifyResult.type_code }" @click="applyAiType(classifyResult.type_code)">
-                  {{ ({ epic: "史诗", requirement: "需求", task: "任务", defect: "缺陷" } as Record<string, string>)[classifyResult.type_code] }}
+                  {{ typeLabel(classifyResult.type_code) }}
                 </button>
-                <span class="ai-label">优先级</span>
+                <span class="ai-label">{{ t('issue.priority') }}</span>
                 <button class="ai-pill" :class="{ 'ai-pill--active': priorityRef === classifyResult.priority }" @click="applyAiPriority(classifyResult.priority)">
-                  {{ ({ critical: "紧急", high: "高", medium: "中", low: "低" } as Record<string, string>)[classifyResult.priority] }}
+                  {{ priorityLabel(classifyResult.priority) }}
                 </button>
                 <span class="ai-confidence">{{ Math.round(classifyResult.confidence * 100) }}%</span>
               </div>
               <div v-if="duplicates.length > 0" class="ai-suggestions__dups">
-                <span class="ai-tag ai-tag--warn">可能重复</span>
+                <span class="ai-tag ai-tag--warn">{{ t('view.issueDetail.create.possiblyDuplicate') }}</span>
                 <span v-for="dup in duplicates.slice(0, 3)" :key="dup.issue_id" class="ai-dup-item">
                   {{ dup.identifier }} · {{ dup.title }} ({{ Math.round(dup.similarity * 100) }}%)
                 </span>
@@ -416,7 +441,7 @@ function cancel() {
 
           <!-- 内容模板选择 -->
           <div v-if="templates.length > 0" class="form-group">
-            <label class="form-label">从模板创建</label>
+            <label class="form-label">{{ t('view.issueDetail.create.fromTemplate') }}</label>
             <div class="template-picker">
               <div
                 v-for="tpl in templates.filter(t => t.template_type === selectedType || selectedType === 'epic')"
@@ -426,24 +451,24 @@ function cancel() {
                 @click="applyTemplate(tpl)"
               >
                 <span class="template-picker__name">{{ tpl.name }}</span>
-                <span v-if="tpl.is_default" class="template-picker__badge">默认</span>
+                <span v-if="tpl.is_default" class="template-picker__badge">{{ t('view.issueDetail.create.defaultBadge') }}</span>
               </div>
               <button
                 v-if="selectedTemplate"
                 class="template-picker__clear"
                 @click="clearTemplate"
               >
-                清除模板
+                {{ t('view.issueDetail.create.clearTemplate') }}
               </button>
             </div>
           </div>
 
           <div class="form-group">
-            <label class="form-label">描述</label>
+            <label class="form-label">{{ t('common.description') }}</label>
             <RichTextEditor
               v-model:content-html="description"
               variant="comment"
-              placeholder="输入需求/任务/缺陷描述..."
+              :placeholder="t('view.placeholder.description')"
               :min-height="'80px'"
               :workspace-id="workspaceId"
               :project-id="projectId"
@@ -452,25 +477,25 @@ function cancel() {
 
           <div class="form-row">
             <div class="form-group form-group--inline">
-              <label class="form-label">优先级</label>
+              <label class="form-label">{{ t('issue.priority') }}</label>
               <select v-model="priorityRef" class="form-select">
-                <option value="urgent">紧急</option>
-                <option value="high">高</option>
-                <option value="medium">中</option>
-                <option value="low">低</option>
-                <option value="none">无</option>
+                <option value="urgent">{{ t('issue.priorityCritical') }}</option>
+                <option value="high">{{ t('issue.priorityHigh') }}</option>
+                <option value="medium">{{ t('issue.priorityMedium') }}</option>
+                <option value="low">{{ t('issue.priorityLow') }}</option>
+                <option value="none">{{ t('view.placeholder.priority') }}</option>
               </select>
             </div>
 
             <div v-if="selectedType !== 'defect'" class="form-group form-group--inline">
-              <label class="form-label">故事点</label>
+              <label class="form-label">{{ t('view.issueDetail.create.storyPoint') }}</label>
               <input v-model.number="point" type="number" class="form-input form-input--sm" min="0" max="100" placeholder="--" />
             </div>
           </div>
 
           <!-- 标签多选 -->
           <div v-if="labelOptions.length > 0" class="form-group">
-            <label class="form-label">标签</label>
+            <label class="form-label">{{ t('view.issueDetail.create.label') }}</label>
             <div class="label-picker">
               <label
                 v-for="l in labelOptions"
@@ -492,131 +517,131 @@ function cancel() {
 
           <!-- 缺陷专属字段 -->
           <div v-if="requiresExtraFields" class="defect-fields">
-            <div class="defect-fields__title">缺陷信息</div>
+            <div class="defect-fields__title">{{ t('view.detail.defectInfo') }}</div>
             <div class="form-row">
               <div class="form-group form-group--inline">
                 <label class="form-label">
-                  严重程度 <span class="required">*</span>
+                  {{ t('issue.severity') }} <span class="required">*</span>
                 </label>
                 <select v-model="severity" class="form-select">
-                  <option :value="5">S5 · 致命</option>
-                  <option :value="4">S4 · 严重</option>
-                  <option :value="3">S3 · 一般</option>
-                  <option :value="2">S2 · 轻微</option>
-                  <option :value="1">S1 · 建议</option>
+                  <option :value="5">{{ t('view.issueDetail.create.severities.s5Fatal') }}</option>
+                  <option :value="4">{{ t('view.issueDetail.create.severities.s4Serious') }}</option>
+                  <option :value="3">{{ t('view.issueDetail.create.severities.s3General') }}</option>
+                  <option :value="2">{{ t('view.issueDetail.create.severities.s2Minor') }}</option>
+                  <option :value="1">{{ t('view.issueDetail.create.severities.s1Suggestion') }}</option>
                 </select>
               </div>
               <div class="form-group form-group--inline">
-                <label class="form-label">发现阶段</label>
+                <label class="form-label">{{ t('view.issueDetail.create.foundPhase') }}</label>
                 <select v-model="foundPhase" class="form-select">
-                  <option value="">-- 请选择 --</option>
-                  <option value="unit">单元测试</option>
-                  <option value="integration">集成测试</option>
-                  <option value="uat">验收测试 (UAT)</option>
-                  <option value="production">生产环境</option>
-                  <option value="customer">用户反馈</option>
+                  <option value="">{{ t('view.issueDetail.create.pleaseSelect') }}</option>
+                  <option value="unit">{{ t('view.issueDetail.create.phases.unitTest') }}</option>
+                  <option value="integration">{{ t('view.issueDetail.create.phases.integration') }}</option>
+                  <option value="uat">{{ t('view.issueDetail.create.phases.uat') }}</option>
+                  <option value="production">{{ t('view.issueDetail.create.phases.production') }}</option>
+                  <option value="customer">{{ t('view.issueDetail.create.phases.customer') }}</option>
                 </select>
               </div>
             </div>
 
             <div class="form-row">
               <div class="form-group form-group--inline">
-                <label class="form-label">发现版本</label>
+                <label class="form-label">{{ t('view.issueDetail.create.foundVersion') }}</label>
                 <select v-model="foundVersionId" class="form-select">
-                  <option :value="null">-- 请选择 --</option>
+                  <option :value="null">{{ t('view.issueDetail.create.pleaseSelect') }}</option>
                   <option v-for="v in versions" :key="v.id" :value="v.id">{{ v.name }}</option>
                 </select>
               </div>
               <div class="form-group form-group--inline">
-                <label class="form-label">修复版本</label>
+                <label class="form-label">{{ t('view.issueDetail.create.fixVersion') }}</label>
                 <select v-model="fixVersionId" class="form-select">
-                  <option :value="null">-- 请选择 --</option>
+                  <option :value="null">{{ t('view.issueDetail.create.pleaseSelect') }}</option>
                   <option v-for="v in versions" :key="v.id" :value="v.id">{{ v.name }}</option>
                 </select>
               </div>
             </div>
 
             <div class="form-group">
-              <label class="form-label">复现步骤</label>
+              <label class="form-label">{{ t('view.detail.reproSteps') }}</label>
               <textarea
                 v-model="reproduceSteps"
                 class="form-input form-input--textarea"
                 rows="3"
-                placeholder="描述缺陷的复现操作路径（1. 步骤A 2. 步骤B 3. ...）"
+                :placeholder="t('view.issueDetail.create.reproStepsPlaceholder')"
               ></textarea>
             </div>
 
             <div class="form-group">
-              <label class="form-label">期望结果</label>
+              <label class="form-label">{{ t('view.detail.expectedResultSection') }}</label>
               <textarea
                 v-model="reproduceExpected"
                 class="form-input form-input--textarea"
                 rows="2"
-                placeholder="描述正常情况下应该出现的结果"
+                :placeholder="t('view.issueDetail.create.expectedPlaceholder')"
               ></textarea>
             </div>
 
             <div class="form-group">
-              <label class="form-label">实际结果</label>
+              <label class="form-label">{{ t('view.detail.actualResultSection') }}</label>
               <textarea
                 v-model="reproduceActual"
                 class="form-input form-input--textarea"
                 rows="2"
-                placeholder="描述实际出现的异常/错误结果"
+                :placeholder="t('view.issueDetail.create.actualPlaceholder')"
               ></textarea>
             </div>
 
             <div class="form-row">
               <div class="form-group form-group--inline">
-                <label class="form-label">根因分类</label>
+                <label class="form-label">{{ t('view.issueDetail.create.rootCause.category') }}</label>
                 <select v-model="rootCauseCategory" class="form-select">
-                  <option value="">-- 请选择 --</option>
-                  <option value="requirement">需求问题</option>
-                  <option value="technical">技术问题</option>
-                  <option value="environment">环境问题</option>
-                  <option value="data">数据问题</option>
-                  <option value="other">其他</option>
+                  <option value="">{{ t('view.issueDetail.create.pleaseSelect') }}</option>
+                  <option value="requirement">{{ t('view.issueDetail.create.rootCause.requirement') }}</option>
+                  <option value="technical">{{ t('view.issueDetail.create.rootCause.technical') }}</option>
+                  <option value="environment">{{ t('view.issueDetail.create.rootCause.environment') }}</option>
+                  <option value="data">{{ t('view.issueDetail.create.rootCause.data') }}</option>
+                  <option value="other">{{ t('view.issueDetail.create.rootCause.other') }}</option>
                 </select>
               </div>
               <div class="form-group form-group--inline">
-                <label class="form-label">验证人</label>
+                <label class="form-label">{{ t('view.issueDetail.create.verifier') }}</label>
                 <input
                   v-model="verifierId"
                   type="text"
                   class="form-input"
-                  placeholder="输入验证人用户ID"
+                  :placeholder="t('view.issueDetail.create.verifierPlaceholder')"
                 />
               </div>
             </div>
 
             <div class="form-group">
-              <label class="form-label">环境</label>
+              <label class="form-label">{{ t('view.detail.environment') }}</label>
               <input
                 v-model="environment"
                 type="text"
                 class="form-input"
-                placeholder="如：Chrome 120 / Windows 11 / 测试环境"
+                :placeholder="t('view.issueDetail.create.environmentPlaceholder')"
               />
             </div>
           </div>
 
           <!-- 高级选项 -->
           <details class="form-advanced">
-            <summary class="form-advanced__toggle">高级选项</summary>
+            <summary class="form-advanced__toggle">{{ t('view.issueDetail.create.advancedOptions') }}</summary>
             <div class="form-advanced__body">
               <div class="form-group form-group--inline">
-                <label class="form-label">父需求/任务/缺陷 ID</label>
+                <label class="form-label">{{ t('view.issueDetail.create.parentIdLabel') }}</label>
                 <input
                   v-model.number="parentIdInput"
                   type="number"
                   class="form-input form-input--sm"
-                  placeholder="父级ID"
+                  :placeholder="t('view.issueDetail.create.parentIdPlaceholder')"
                   min="1"
                 />
               </div>
               <div class="form-check">
                 <input id="chk-draft" v-model="isDraft" type="checkbox" />
-                <label for="chk-draft">创建为草稿</label>
+                <label for="chk-draft">{{ t('view.issueDetail.create.draftCheckbox') }}</label>
               </div>
             </div>
           </details>
@@ -624,12 +649,12 @@ function cancel() {
           <!-- 操作栏 -->
           <div class="modal__actions">
             <AppButton v-if="!props.presetType" variant="ghost" :disabled="submitting" @click="backToType">
-              ← 返回选择类型
+              {{ t('view.issueDetail.create.backToType') }}
             </AppButton>
             <div class="spacer"></div>
-            <AppButton variant="secondary" :disabled="submitting" @click="cancel">取消</AppButton>
+            <AppButton variant="secondary" :disabled="submitting" @click="cancel">{{ t('common.cancel') }}</AppButton>
             <AppButton :loading="submitting" :disabled="!canSubmit || submitting" @click="submit">
-              {{ submitting ? "创建中..." : "创建" }}
+              {{ submitting ? t('view.issueDetail.create.creating') : t('common.create') }}
             </AppButton>
           </div>
         </div>

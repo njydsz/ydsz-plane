@@ -272,7 +272,7 @@ async function runNow(rule: RecurringRule) {
 }
 
 async function removeRule(rule: RecurringRule) {
-  if (!await confirm({ title: "删除规则", message: t("recurring.confirmDelete", { name: previewTitle(rule.title_template) }), confirmText: "删除", variant: "danger" })) {
+  if (!await confirm({ title: t("view.recurring.deleteRuleTitle"), message: t("recurring.confirmDelete", { name: previewTitle(rule.title_template) }), confirmText: t("common.delete"), variant: "danger" })) {
     return;
   }
   try {
@@ -359,10 +359,10 @@ onMounted(() => {
                 <code>{{ rule.cron_expr }}</code>
               </span>
               <span class="recurring__meta-item">
-                {{ t("recurring.nextRun") }}：{{ formatTime(rule.next_run_at) }}
+                {{ t("recurring.nextRun") }}{{ t('view.recurring.metaSeparator') }}{{ formatTime(rule.next_run_at) }}
               </span>
               <span class="recurring__meta-item">
-                {{ t("recurring.lastRun") }}：{{ formatTime(rule.last_run_at) }}
+                {{ t("recurring.lastRun") }}{{ t('view.recurring.metaSeparator') }}{{ formatTime(rule.last_run_at) }}
               </span>
             </div>
 
@@ -372,13 +372,13 @@ onMounted(() => {
 
             <div class="recurring__card-tags">
               <span v-if="rule.assignee_ids?.length" class="recurring__tag">
-                {{ t("recurring.assignees") }}：{{ rule.assignee_ids.join(", ") }}
+                {{ t("recurring.assignees") }}{{ t('view.recurring.metaSeparator') }}{{ rule.assignee_ids.join(", ") }}
               </span>
               <span v-if="rule.label_ids?.length" class="recurring__tag">
-                {{ t("recurring.labels") }}：{{ rule.label_ids.join(", ") }}
+                {{ t("recurring.labels") }}{{ t('view.recurring.metaSeparator') }}{{ rule.label_ids.join(", ") }}
               </span>
               <span v-if="rule.state_id" class="recurring__tag">
-                {{ t("recurring.state") }}：#{{ rule.state_id }}
+                {{ t("recurring.state") }}{{ t('view.recurring.metaSeparator') }}#{{ rule.state_id }}
               </span>
             </div>
           </div>

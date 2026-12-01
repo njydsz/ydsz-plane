@@ -321,7 +321,7 @@ async function unlinkIssue(m: Milestone, item: MilestoneWorkItem) {
 /* ------------------------------------------------------------------ */
 
 async function removeMilestone(m: Milestone) {
-  if (!await confirm({ title: "删除里程碑", message: t("milestones.confirmDelete", { name: m.name }), confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("milestones.deleteTitle"), message: t("milestones.confirmDelete", { name: m.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await milestoneApi.remove(wsId.value, projectId.value, m.id);
     toast.success(t("milestones.deleteSuccess"));

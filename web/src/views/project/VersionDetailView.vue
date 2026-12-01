@@ -12,10 +12,12 @@ import { AppBadge, AppButton, AppEmptyState, AppErrorState, AppLoadingState, App
 import type { GanttSprint } from "@/components/MiniGantt.vue";
 import DefectPanel from "./DefectPanel.vue";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
 const route = useRoute();
 const router = useRouter();
+const { t } = useTranslation();
 
 const projectId = computed(() => Number(route.params.projectId));
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
@@ -41,12 +43,12 @@ let wsIdVal = 0;
 
 /* ---------- status helpers ---------- */
 
-const statusLabel: Record<string, string> = {
-  planning: "规划中",
-  active: "进行中",
-  released: "已发布",
-  archived: "已归档",
-};
+const statusLabel = computed<Record<string, string>>(() => ({
+  planning: t("version.detail.status.planning"),
+  active: t("version.detail.status.active"),
+  released: t("version.detail.status.released"),
+  archived: t("version.detail.status.archived"),
+}));
 
 const statusBadgeVariant: Record<string, "warning" | "success" | "info" | "default"> = {
   planning: "warning",
@@ -55,11 +57,11 @@ const statusBadgeVariant: Record<string, "warning" | "success" | "info" | "defau
   archived: "default",
 };
 
-const sprintStatusLabel: Record<string, string> = {
-  planned: "未开始",
-  active: "进行中",
-  completed: "已完成",
-};
+const sprintStatusLabel = computed<Record<string, string>>(() => ({
+  planned: t("version.detail.sprintStatus.planned"),
+  active: t("version.detail.sprintStatus.active"),
+  completed: t("version.detail.sprintStatus.completed"),
+}));
 
 /* ---------- computed ---------- */
 
@@ -108,7 +110,7 @@ async function load() {
     const wsId = await resolveWsId();
     version.value = await versionApi.getVersion(wsId, projectId.value, versionId.value);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载版本详情失败";
+    error.value = e instanceof Error ? e.message : t("version.detail.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -124,12 +126,12 @@ async function transition(action: "activate" | "archive") {
     if (action === "activate") {
       await versionApi.activateVersion(wsId, projectId.value, versionId.value);
     } else {
-      if (!await confirm({ title: "归档版本", message: `确定要归档版本「${version.value?.name}」吗？`, confirmText: "归档", variant: "danger" })) return;
+      if (!await confirm({ title: t("version.detail.archiveTitle"), message: t("version.detail.archiveConfirm", { name: version.value?.name }), confirmText: t("version.detail.archiveBtn"), variant: "danger" })) return;
       await versionApi.archiveVersion(wsId, projectId.value, versionId.value);
     }
     await load();
   } catch (e: unknown) {
-    actionError.value = e instanceof Error ? e.message : "操作失败";
+    actionError.value = e instanceof Error ? e.message : t("common.failed");
   } finally {
     actionLoading.value = "";
   }
@@ -149,7 +151,7 @@ async function toggleChecklist(itemId: string) {
     });
     version.value = await versionApi.getVersion(wsId, projectId.value, versionId.value);
   } catch (e: unknown) {
-    actionError.value = e instanceof Error ? e.message : "保存清单失败";
+    actionError.value = e instanceof Error ? e.message : t("version.detail.saveChecklistFailed");
   }
 }
 
@@ -176,7 +178,7 @@ async function addSprint(sprintId: number) {
     await load();
     await refreshAvailableSprints();
   } catch (e: unknown) {
-    actionError.value = e instanceof Error ? e.message : "挂入迭代失败";
+    actionError.value = e instanceof Error ? e.message : t("version.detail.attachSprintFailed");
   }
 }
 
@@ -188,7 +190,7 @@ async function removeSprint(sprintId: number) {
     await load();
     await refreshAvailableSprints();
   } catch (e: unknown) {
-    actionError.value = e instanceof Error ? e.message : "解绑迭代失败";
+    actionError.value = e instanceof Error ? e.message : t("version.detail.detachSprintFailed");
   } finally {
     removingSprintId.value = null;
   }
@@ -206,7 +208,7 @@ async function regenerateNotes() {
       };
     }
   } catch (e: unknown) {
-    actionError.value = e instanceof Error ? e.message : "重新生成失败";
+    actionError.value = e instanceof Error ? e.message : t("version.detail.regenerateFailed");
   } finally {
     regeneratingNotes.value = false;
   }
@@ -239,8 +241,8 @@ onMounted(async () => {
       <!-- Header -->
       <header class="detail-header">
         <div class="detail-header__left">
-          <button class="back-btn" title="返回列表" @click="router.back()">
-            ← 返回
+          <button class="back-btn" :title="t('version.detail.backBtnTitle')" @click="router.back()">
+            {{ t('version.detail.backBtn') }}
           </button>
           <div>
             <h1 class="detail-header__name">{{ version.name }}</h1>
@@ -250,10 +252,10 @@ onMounted(async () => {
                 {{ statusLabel[version.status] }}
               </AppBadge>
               <span v-if="version.target_date" class="detail-header__date">
-                📅 目标 {{ version.target_date }}
+                {{ t('version.detail.targetDate', { date: version.target_date }) }}
               </span>
               <span v-if="version.delivered_at" class="detail-header__date">
-                🚀 已发布于 {{ new Date(version.delivered_at).toLocaleDateString("zh-CN") }}
+                {{ t('version.detail.deliveredAt', { date: new Date(version.delivered_at).toLocaleDateString('zh-CN') }) }}
               </span>
             </div>
           </div>
@@ -266,7 +268,7 @@ onMounted(async () => {
             :loading="actionLoading === 'activate'"
             @click="transition('activate')"
           >
-            启动开发
+            {{ t('version.detail.startDev') }}
           </AppButton>
           <AppButton
             v-if="version.status === 'active'"
@@ -274,7 +276,7 @@ onMounted(async () => {
             size="sm"
             @click="goRelease"
           >
-            发布版本
+            {{ t('version.release.confirmPublish') }}
           </AppButton>
           <AppButton
             v-if="version.status === 'released' || version.status === 'archived'"
@@ -282,7 +284,7 @@ onMounted(async () => {
             size="sm"
             @click="goDeliveryReport"
           >
-            交付报告
+            {{ t('version.detail.deliveryReport') }}
           </AppButton>
           <AppButton
             v-if="version.status !== 'archived'"
@@ -291,7 +293,7 @@ onMounted(async () => {
             :loading="actionLoading === 'archive'"
             @click="transition('archive')"
           >
-            归档
+            {{ t('version.detail.archiveBtn') }}
           </AppButton>
         </div>
       </header>
@@ -301,13 +303,13 @@ onMounted(async () => {
       <!-- Tabs -->
       <nav class="tabs">
         <button
-          v-for="t in (['overview', 'sprints', 'defects', 'notes'] as const)"
-          :key="t"
+          v-for="tab in (['overview', 'sprints', 'defects', 'notes'] as const)"
+          :key="tab"
           class="tabs__tab"
-          :class="{ 'tabs__tab--active': activeTab === t }"
-          @click="activeTab = t"
+          :class="{ 'tabs__tab--active': activeTab === tab }"
+          @click="activeTab = tab"
         >
-          {{ { overview: "概览", sprints: "迭代", defects: "缺陷", notes: "Release Notes" }[t] }}
+          {{ { overview: t('version.detail.tabOverview'), sprints: t('version.detail.tabSprints'), defects: t('version.detail.tabDefects'), notes: t('version.detail.tabNotes') }[tab] }}
         </button>
       </nav>
 
@@ -320,7 +322,7 @@ onMounted(async () => {
 
         <!-- Progress -->
         <div class="panel">
-          <h3 class="panel__title">版本进度</h3>
+          <h3 class="panel__title">{{ t('version.progress') }}</h3>
           <ProgressBar
             :percent="Math.round((version.progress?.completion_rate ?? 0) * 100)"
             size="lg"
@@ -330,45 +332,45 @@ onMounted(async () => {
           <div class="progress-stats">
             <div class="progress-stat">
               <span class="progress-stat__value">{{ version.progress?.done_points ?? 0 }} / {{ version.progress?.total_points ?? 0 }}</span>
-              <span class="progress-stat__label">故事点</span>
+              <span class="progress-stat__label">{{ t('version.detail.storyPoints') }}</span>
             </div>
             <div class="progress-stat">
               <span class="progress-stat__value">{{ version.progress?.done_issues ?? 0 }} / {{ version.progress?.total_issues ?? 0 }}</span>
-              <span class="progress-stat__label">需求/任务/缺陷</span>
+              <span class="progress-stat__label">{{ t('version.detail.workItems') }}</span>
             </div>
             <div class="progress-stat">
               <span class="progress-stat__value">{{ version.progress?.sprint_count ?? 0 }}</span>
-              <span class="progress-stat__label">关联迭代</span>
+              <span class="progress-stat__label">{{ t('version.detail.linkedSprints') }}</span>
             </div>
           </div>
         </div>
 
         <!-- Quality Gate -->
         <div class="panel">
-          <h3 class="panel__title">质量门禁</h3>
+          <h3 class="panel__title">{{ t('version.qualityGate') }}</h3>
           <div class="quality-grid">
             <div class="quality-item" :class="{ 'quality-item--pass': (version.quality?.critical_bugs ?? 0) === 0 }">
               <span class="quality-item__value">{{ version.quality?.critical_bugs ?? 0 }}</span>
-              <span class="quality-item__label">致命/严重未关闭</span>
+              <span class="quality-item__label">{{ t('version.detail.criticalOpen') }}</span>
             </div>
             <div class="quality-item">
               <span class="quality-item__value">{{ version.quality?.major_bugs ?? 0 }}</span>
-              <span class="quality-item__label">一般未关闭</span>
+              <span class="quality-item__label">{{ t('version.detail.majorOpen') }}</span>
             </div>
             <div class="quality-item">
               <span class="quality-item__value">{{ Math.round((version.quality?.fix_rate ?? 0) * 100) }}%</span>
-              <span class="quality-item__label">修复率</span>
+              <span class="quality-item__label">{{ t('version.detail.fixRate') }}</span>
             </div>
             <div class="quality-item" :class="version.quality?.pass_quality_gate ? 'quality-item--pass' : 'quality-item--fail'">
-              <span class="quality-item__value">{{ version.quality?.pass_quality_gate ? '✓ 通过' : '✗ 未通过' }}</span>
-              <span class="quality-item__label">质量门禁</span>
+              <span class="quality-item__value">{{ version.quality?.pass_quality_gate ? t('version.detail.pass') : t('version.detail.fail') }}</span>
+              <span class="quality-item__label">{{ t('version.qualityGate') }}</span>
             </div>
           </div>
         </div>
 
         <!-- Mini Gantt -->
         <div v-if="ganttSprints.length > 0" class="panel">
-          <h3 class="panel__title">迭代时间线</h3>
+          <h3 class="panel__title">{{ t('version.detail.sprintTimeline') }}</h3>
           <MiniGantt
             :sprints="ganttSprints"
             :version-end="version.target_date"
@@ -378,9 +380,12 @@ onMounted(async () => {
         <!-- Checklist -->
         <div class="panel">
           <h3 class="panel__title">
-            发布检查清单
+            {{ t('version.checklist') }}
             <span class="panel__hint">
-              {{ (version.checklist ?? []).filter(c => c.checked).length }}/{{ version.checklist?.length ?? 0 }} 项完成
+              {{ t('version.detail.checklistProgress', {
+                done: (version.checklist ?? []).filter(c => c.checked).length,
+                total: version.checklist?.length ?? 0,
+              }) }}
             </span>
           </h3>
           <ul v-if="version.checklist?.length" class="checklist">
@@ -401,13 +406,13 @@ onMounted(async () => {
               <label :for="`chk-${item.id}`" class="checklist__label">
                 {{ item.label }}
               </label>
-              <span v-if="item.required" class="checklist__required">必做</span>
+              <span v-if="item.required" class="checklist__required">{{ t('version.detail.required') }}</span>
             </li>
           </ul>
           <AppEmptyState
             v-else
-            title="暂无检查项"
-            description="检查清单在创建或编辑版本时可配置"
+            :title="t('version.detail.noChecklistItems')"
+            :description="t('version.detail.noChecklistItemsDesc')"
           />
         </div>
       </div>
@@ -416,7 +421,7 @@ onMounted(async () => {
       <div v-if="activeTab === 'sprints'" class="tab-content">
         <div class="sprint-toolbar">
           <span class="sprint-toolbar__count">
-            {{ version.sprints?.length ?? 0 }} 个关联迭代
+            {{ t('version.detail.linkedSprintCount', { count: version.sprints?.length ?? 0 }) }}
           </span>
           <AppButton
             v-if="canEdit"
@@ -424,7 +429,7 @@ onMounted(async () => {
             size="sm"
             @click="showAddSprint = !showAddSprint; if (showAddSprint) refreshAvailableSprints()"
           >
-            + 挂入迭代
+            {{ t('version.detail.addSprint') }}
           </AppButton>
         </div>
 
@@ -434,7 +439,7 @@ onMounted(async () => {
             class="add-sprint-panel__select"
             @change="(e) => addSprint(Number((e.target as HTMLSelectElement).value))"
           >
-            <option value="">选择迭代…</option>
+            <option value="">{{ t('version.detail.selectSprint') }}</option>
             <option
               v-for="s in availableSprints"
               :key="s.id"
@@ -443,7 +448,7 @@ onMounted(async () => {
 {{ s.name }}
 </option>
           </select>
-          <button class="add-sprint-panel__cancel" @click="showAddSprint = false">取消</button>
+          <button class="add-sprint-panel__cancel" @click="showAddSprint = false">{{ t('common.cancel') }}</button>
         </div>
 
         <!-- Sprint list -->
@@ -467,7 +472,7 @@ onMounted(async () => {
                 :percent="s.progress.total_points > 0 ? Math.round((s.progress.done_points / s.progress.total_points) * 100) : 0"
                 size="sm"
                 :show-label="false"
-                :label="`${s.progress.done_points}/${s.progress.total_points} 点`"
+                :label="t('version.detail.pointsLabel', { done: s.progress.done_points, total: s.progress.total_points })"
               />
             </div>
             <AppButton
@@ -477,7 +482,7 @@ onMounted(async () => {
               :loading="removingSprintId === s.sprint_id"
               @click="removeSprint(s.sprint_id)"
             >
-              解绑
+              {{ t('version.detail.unlinkSprint') }}
             </AppButton>
           </div>
         </div>
@@ -485,8 +490,8 @@ onMounted(async () => {
         <AppEmptyState
           v-else
           icon="🔗"
-          title="暂无关联迭代"
-          description="将迭代归属到该版本以追踪整体进度"
+          :title="t('version.detail.noSprints')"
+          :description="t('version.detail.noSprintsDesc')"
         >
           <AppButton
             v-if="canEdit"
@@ -494,7 +499,7 @@ onMounted(async () => {
             size="sm"
             @click="showAddSprint = true"
           >
-            挂入迭代
+            {{ t('version.detail.linkSprintCta') }}
           </AppButton>
         </AppEmptyState>
       </div>
@@ -511,7 +516,7 @@ onMounted(async () => {
       <!-- ========== Release Notes Tab ========== -->
       <div v-if="activeTab === 'notes'" class="tab-content">
         <div class="notes-toolbar">
-          <span class="notes-toolbar__label">Release Notes</span>
+          <span class="notes-toolbar__label">{{ t('version.detail.tabNotes') }}</span>
           <AppButton
             v-if="version.status === 'active' || version.status === 'released'"
             variant="secondary"
@@ -519,7 +524,7 @@ onMounted(async () => {
             :loading="regeneratingNotes"
             @click="regenerateNotes"
           >
-            重新生成
+            {{ t('version.detail.regenerate') }}
           </AppButton>
         </div>
 
@@ -529,8 +534,8 @@ onMounted(async () => {
         <AppEmptyState
           v-else
           icon="📝"
-          title="尚未生成 Release Notes"
-          description="发布版本时将自动生成，或点击「重新生成」手动触发"
+          :title="t('version.detail.noReleaseNotes')"
+          :description="t('version.detail.noReleaseNotesDesc')"
         />
       </div>
     </template>

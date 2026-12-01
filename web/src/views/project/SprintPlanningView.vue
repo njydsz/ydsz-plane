@@ -22,6 +22,7 @@ import {
   type SprintIssueView,
 } from "@/api/services/sprint";
 import { useWorkspaceContext } from "@/composables/useWorkspaceContext";
+import { useTranslation } from "@/composables/useTranslation";
 import { AppButton, AppLoadingState, AppErrorState } from "@/components";
 
 /* ------------------------------------------------------------------ */
@@ -34,6 +35,7 @@ const router = useRouter();
 const projectId = computed(() => Number(route.params.projectId));
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
 const { wsId, ready } = useWorkspaceContext();
+const { t } = useTranslation();
 
 /* ------------------------------------------------------------------ */
 /* 状态                                                                 */
@@ -105,7 +107,7 @@ async function loadAll() {
       capacityStats.value = null;
     }
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("sprint.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -196,7 +198,7 @@ async function onDragEnd(evt: {
       await syncSortOrder();
     }
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "拖拽操作失败";
+    error.value = e instanceof Error ? e.message : t("sprint.dragFailed");
     // 失败时回滚：重新加载两端数据
     await Promise.allSettled([
       selectedSprint.value ? loadSprintIssues(selectedSprint.value.id) : Promise.resolve(),
@@ -213,7 +215,7 @@ async function onDragEnd(evt: {
 
 async function moveToSprint(item: BacklogItem) {
   if (!selectedSprint.value) {
-    error.value = "请先选择或创建一个迭代";
+    error.value = t("view.sprintPlanning.selectOrCreate");
     return;
   }
   saving.value = true;
@@ -222,7 +224,7 @@ async function moveToSprint(item: BacklogItem) {
     backlog.value = backlog.value.filter((b) => b.issue_id !== item.issue_id);
     await loadSprintIssues(selectedSprint.value.id);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "添加失败";
+    error.value = e instanceof Error ? e.message : t("sprint.addFailed");
   } finally {
     saving.value = false;
   }
@@ -236,7 +238,7 @@ async function moveToBacklog(item: SprintIssueView) {
     sprintIssues.value = sprintIssues.value.filter((i) => i.issue_id !== item.issue_id);
     await reloadBacklog();
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "移除失败";
+    error.value = e instanceof Error ? e.message : t("sprint.removeFailed");
   } finally {
     saving.value = false;
   }
@@ -246,7 +248,15 @@ async function moveToBacklog(item: SprintIssueView) {
 /* 工具                                                                 */
 /* ------------------------------------------------------------------ */
 
-const typeLabel: Record<string, string> = { epic: "史", requirement: "需", task: "任", defect: "缺" };
+function typeShort(tc: string): string {
+  const m: Record<string, string> = {
+    epic: "sprint.typeShort.epic",
+    requirement: "sprint.typeShort.requirement",
+    task: "sprint.typeShort.task",
+    defect: "sprint.typeShort.defect",
+  };
+  return m[tc] ? t(m[tc]) : "?";
+}
 
 function openSprint(sp: Sprint) {
   router.push(`/${workspaceId.value}/projects/${projectId.value}/sprints/${sp.id}`);
@@ -257,15 +267,15 @@ function openSprint(sp: Sprint) {
   <div class="planning">
     <header class="header">
       <div>
-        <h1>排期规划</h1>
-        <p class="hint">从左侧 Backlog 拖拽需求/任务/缺陷到右侧迭代，迭代内可拖拽排序</p>
+        <h1>{{ t('view.sprintPlanning.title') }}</h1>
+        <p class="hint">{{ t('view.sprintPlanning.subtitle') }}</p>
       </div>
       <div class="actions">
-        <span v-if="capacityStats" class="capacity-badge" title="基于历史迭代完成点数的速率建议">
-          速率: avg {{ capacityStats.avg }}pt / P50 {{ capacityStats.p50 }}pt
+        <span v-if="capacityStats" class="capacity-badge" :title="t('view.sprintPlanning.velocityTitle')">
+          {{ t('view.sprintPlanning.velocityText', { avg: capacityStats.avg, p50: capacityStats.p50 }) }}
         </span>
         <AppButton variant="secondary" @click="router.push(`/${workspaceId}/projects/${projectId}/sprints`)">
-          返回列表
+          {{ t('view.sprintPlanning.backToList') }}
         </AppButton>
       </div>
     </header>
@@ -275,10 +285,10 @@ function openSprint(sp: Sprint) {
 
     <div v-else class="content">
       <!-- 左：Backlog -->
-      <section class="panel backlog-panel" aria-label="Backlog 需求/任务/缺陷">
+      <section class="panel backlog-panel" :aria-label="t('view.sprintPlanning.backlogPanelLabel')">
         <div class="panel-header">
-          <h2>Backlog</h2>
-          <span class="count">{{ backlog.length }} 项</span>
+          <h2>{{ t('view.sprintPlanning.backlogTitle') }}</h2>
+          <span class="count">{{ t('view.sprintPlanning.count', { count: backlog.length }) }}</span>
         </div>
 
         <VueDraggable
@@ -303,13 +313,13 @@ function openSprint(sp: Sprint) {
           >
             <div class="title-row">
               <span class="type-badge" :class="`type-${item.type_code}`">
-                {{ typeLabel[item.type_code] ?? "?" }}
+                {{ typeShort(item.type_code) }}
               </span>
               <span class="name">{{ item.name }}</span>
               <button
                 class="icon-btn"
-                title="加入选中的迭代"
-                :aria-label="`将 ${item.name} 加入迭代`"
+                :title="t('view.sprintPlanning.addToSprintTitle')"
+                :aria-label="t('view.sprintPlanning.addAria', { name: item.name })"
                 :disabled="saving || !selectedSprint"
                 @click.stop="moveToSprint(item)"
               >
@@ -319,18 +329,18 @@ function openSprint(sp: Sprint) {
             <div class="meta">
               <span :style="{ color: item.state_color }">{{ item.state_name }}</span>
               <span v-if="item.point != null" class="point">{{ item.point }}pt</span>
-              <span v-if="item.priority === 'urgent'" class="priority-dot urgent" title="紧急"></span>
+              <span v-if="item.priority === 'urgent'" class="priority-dot urgent" :title="t('view.sprintPlanning.urgentPriority')"></span>
             </div>
           </div>
 
           <template #footer>
-            <div v-if="backlog.length === 0" class="empty">Backlog 为空</div>
+            <div v-if="backlog.length === 0" class="empty">{{ t('view.sprintPlanning.backlogEmpty') }}</div>
           </template>
         </VueDraggable>
       </section>
 
       <!-- 右：Sprint -->
-      <section class="panel sprint-panel" aria-label="迭代需求/任务/缺陷">
+      <section class="panel sprint-panel" :aria-label="t('view.sprintPlanning.sprintPanelLabel')">
         <div class="sprint-tabs">
           <button
             v-for="sp in plannedSprints"
@@ -354,17 +364,17 @@ function openSprint(sp: Sprint) {
           <div class="stats">
             <div class="stat">
               <span class="num">{{ donePoints }}</span>
-              <span class="label">已完成</span>
+              <span class="label">{{ t('view.sprintPlanning.doneLabel') }}</span>
             </div>
             <div class="stat">
               <span class="num">{{ totalPoints }}</span>
-              <span class="label">承诺</span>
+              <span class="label">{{ t('view.sprintPlanning.committedLabel') }}</span>
             </div>
             <div v-if="saturation !== null" class="stat">
-              <span class="num" :class="{ over: saturation > 100 }" :title="saturation > 100 ? '已超出容量，请减少承诺点数' : ''">
+              <span class="num" :class="{ over: saturation > 100 }" :title="saturation > 100 ? t('view.sprintPlanning.saturationOverTitle') : ''">
                 {{ saturation }}%
               </span>
-              <span class="label">饱和度</span>
+              <span class="label">{{ t('view.sprintPlanning.saturationLabel') }}</span>
             </div>
           </div>
         </div>
@@ -392,13 +402,13 @@ function openSprint(sp: Sprint) {
           >
             <div class="title-row">
               <span class="type-badge" :class="`type-${iss.type_code}`">
-                {{ typeLabel[iss.type_code] ?? "?" }}
+                {{ typeShort(iss.type_code) }}
               </span>
               <span class="name">{{ iss.name }}</span>
               <button
                 class="icon-btn"
-                title="移出迭代到 Backlog"
-                :aria-label="`将 ${iss.name} 移出迭代`"
+                :title="t('view.sprintPlanning.removeTitle')"
+                :aria-label="t('view.sprintPlanning.removeAria', { name: iss.name })"
                 :disabled="saving"
                 @click.stop="moveToBacklog(iss)"
               >
@@ -413,18 +423,18 @@ function openSprint(sp: Sprint) {
 
           <template #footer>
             <div v-if="sprintIssues.length === 0" class="empty">
-              拖拽需求/任务/缺陷到此迭代中
+              {{ t('view.sprintPlanning.dragPlaceholder') }}
             </div>
           </template>
         </VueDraggable>
 
         <div v-if="!selectedSprint" class="panel-body">
-          <div class="empty">请先选择或创建一个迭代</div>
+          <div class="empty">{{ t('view.sprintPlanning.selectOrCreate') }}</div>
         </div>
 
         <div v-if="selectedSprint" class="panel-footer">
           <AppButton :loading="saving" :disabled="saving" @click="openSprint(selectedSprint)">
-            查看迭代详情
+            {{ t('view.sprintPlanning.viewDetail') }}
           </AppButton>
         </div>
       </section>

@@ -120,7 +120,7 @@ async function handleDescPasteImage(file: File) {
       xhr.onerror = () => reject(new Error("network error"));
       xhr.send(file);
     });
-    if (!ok) throw new Error("上传失败");
+    if (!ok) throw new Error(t("view.issueDetail.detail.uploadFailed"));
 
     // 3. 确认写入 DB
     const confirmed = await attachmentApi.confirmUpload(ws.value.id, props.projectId, {
@@ -137,16 +137,16 @@ async function handleDescPasteImage(file: File) {
     const list = await attachmentApi.listAttachments(ws.value.id, props.projectId, "issue", props.issueId);
     const withUrl = list.results.find((a) => a.id === _att.id);
     const imageUrl = withUrl?.storage_url ?? "";
-    if (!imageUrl) throw new Error("图片 URL 未就绪");
+    if (!imageUrl) throw new Error(t("view.issueDetail.detail.imageUrlNotReady"));
 
     // 5. 插入图片到编辑器光标处
     const ed = descEditor.value?.editor;
     if (ed) {
       ed.chain().focus().setImage({ src: imageUrl }).run();
     }
-    toast.success("图片已插入");
+    toast.success(t("view.issueDetail.detail.imageInserted"));
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : "图片上传失败";
+    const msg = e instanceof Error ? e.message : t("view.issueDetail.detail.imageUploadFailed");
     descError.value = msg;
     toast.error(msg);
   }
@@ -246,7 +246,7 @@ function openSubIssue(parentId: number) {
 }
 
 function formatSubIssueState(stateId: number): string {
-  return states.value.find((s) => s.id === stateId)?.name ?? "未知";
+  return states.value.find((s) => s.id === stateId)?.name ?? t("view.issueDetail.detail.unknownState");
 }
 
 function formatSubIssueColor(stateId: number): string {
@@ -276,7 +276,7 @@ async function load() {
       loadMembers();
     }
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("view.issueDetail.detail.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -288,21 +288,21 @@ async function doTransition(toStateId: number) {
   showTransitionMenu.value = false;
   try {
     issue.value = await issueApi.transition(ws.value.id, props.projectId, props.issueId, toStateId);
-    toast.success("状态已流转");
+    toast.success(t("view.issueDetail.detail.stateTransitioned"));
   } catch (e: unknown) {
-    transitionError.value = e instanceof Error ? e.message : "流转失败";
+    transitionError.value = e instanceof Error ? e.message : t("view.issueDetail.detail.transitionFailed");
     toast.error(transitionError.value);
   }
 }
 
 async function doDelete() {
-  if (!ws.value || !await confirm({ title: "归档工作项", message: "确定要归档该需求/任务/缺陷吗？", confirmText: "归档", variant: "danger" })) return;
+  if (!ws.value || !await confirm({ title: t("view.issueDetail.detail.archiveTitle"), message: t("view.detail.deleteConfirm"), confirmText: t("view.issueDetail.detail.archiveConfirmText"), variant: "danger" })) return;
   try {
     await issueApi.deleteIssue(ws.value.id, props.projectId, props.issueId);
-    toast.success("需求/任务/缺陷已归档");
+    toast.success(t("view.detail.deleteSuccess"));
     router.push(`/${props.workspaceId}/projects/${props.projectId}/board`);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "删除失败";
+    error.value = e instanceof Error ? e.message : t("view.detail.deleteFailed");
     toast.error(error.value);
   }
 }
@@ -312,7 +312,7 @@ function goBack() {
 }
 
 function stateName(stateId: number): string {
-  return states.value.find((s) => s.id === stateId)?.name ?? "未知";
+  return states.value.find((s) => s.id === stateId)?.name ?? t("view.issueDetail.detail.unknownState");
 }
 
 function stateColor(stateId: number): string {
@@ -320,24 +320,57 @@ function stateColor(stateId: number): string {
 }
 
 function typeLabel(type: string): string {
-  return ({ epic: "史诗", requirement: "需求", task: "任务", defect: "缺陷" } as Record<string, string>)[type] ?? type;
+  const map: Record<string, string> = {
+    epic: t("view.issueDetail.type.epic"),
+    requirement: t("view.issueDetail.type.requirement"),
+    task: t("view.issueDetail.type.task"),
+    defect: t("view.issueDetail.type.defect"),
+  };
+  return map[type] ?? type;
+}
+
+/** 优先级标签（详情页头部展示用） */
+function priorityLabel(priority: string): string {
+  const map: Record<string, string> = {
+    urgent: t("issue.priorityCritical"),
+    high: t("issue.priorityHigh"),
+    medium: t("issue.priorityMedium"),
+    low: t("issue.priorityLow"),
+    none: t("view.placeholder.priority"),
+  };
+  return map[priority] ?? priority;
+}
+
+/** 根因分类标签 */
+function rootCauseLabel(value?: string | null): string {
+  if (!value) return "";
+  const map: Record<string, string> = {
+    code_defect: t("view.issueDetail.detail.rootCauseLabels.codeDefect"),
+    design_defect: t("view.issueDetail.detail.rootCauseLabels.designDefect"),
+    environment: t("view.issueDetail.detail.rootCauseLabels.environment"),
+    data: t("view.issueDetail.detail.rootCauseLabels.data"),
+    requirement: t("view.issueDetail.detail.rootCauseLabels.requirementDeviation"),
+    test_omission: t("view.issueDetail.detail.rootCauseLabels.testOmission"),
+    documentation: t("view.issueDetail.detail.rootCauseLabels.documentation"),
+    other: t("view.issueDetail.detail.rootCauseLabels.other"),
+  };
+  return map[value] ?? value;
 }
 
 /** 延期原因标签映射 */
-const delayReasonLabels: Record<string, string> = {
-  scope_change: "需求范围变更",
-  resource_lack: "资源不足",
-  tech_blocker: "技术阻塞",
-  dependency: "依赖延期",
-  estimation: "估算不准确",
-  priority_shift: "优先级调整",
-  external: "外部因素",
-  other: "其他",
-};
-
 function delayReasonLabel(reason?: string | null): string {
   if (!reason) return "—";
-  return delayReasonLabels[reason] ?? reason;
+  const map: Record<string, string> = {
+    scope_change: t("view.issueDetail.delayReason.scope_change"),
+    resource_lack: t("view.issueDetail.delayReason.resource_lack"),
+    tech_blocker: t("view.issueDetail.delayReason.tech_blocker"),
+    dependency: t("view.issueDetail.delayReason.dependency"),
+    estimation: t("view.issueDetail.delayReason.estimation"),
+    priority_shift: t("view.issueDetail.delayReason.priority_shift"),
+    external: t("view.issueDetail.delayReason.external"),
+    other: t("view.issueDetail.delayReason.other"),
+  };
+  return map[reason] ?? reason;
 }
 
 /** 任务是否延期（目标日期已过且未完成） */
@@ -375,7 +408,7 @@ async function submitTimeLog() {
   if (!ws.value || timeLogSubmitting.value) return;
   const totalMins = newDurationHours.value * 60 + newDurationMinutes.value;
   if (totalMins <= 0 || totalMins > 1440) {
-    timeLogError.value = "请填写有效的工时（1分钟-24小时）";
+    timeLogError.value = t("view.detail.timeLogValidateError");
     return;
   }
   timeLogSubmitting.value = true;
@@ -390,10 +423,10 @@ async function submitTimeLog() {
     newTimeDesc.value = "";
     newDurationHours.value = 1;
     newDurationMinutes.value = 0;
-    toast.success("工时已记录");
+    toast.success(t("view.detail.recordTimeLogSuccess"));
     await loadTimeLogs();
   } catch (e: unknown) {
-    timeLogError.value = e instanceof Error ? e.message : "记录失败";
+    timeLogError.value = e instanceof Error ? e.message : t("view.detail.timeLogFailed");
     toast.error(timeLogError.value);
   } finally {
     timeLogSubmitting.value = false;
@@ -402,27 +435,29 @@ async function submitTimeLog() {
 
 async function deleteTimeLog(logId: number) {
   if (!ws.value) return;
-  if (!await confirm({ title: "删除工时记录", message: "确定删除该条工时记录吗？", confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.issueDetail.detail.deleteTimeLogTitle"), message: t("view.issueDetail.detail.deleteTimeLogConfirm"), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await issueApi.deleteTimeLog(ws.value.id, props.projectId, props.issueId, logId);
-    toast.success("工时记录已删除");
+    toast.success(t("view.detail.timeLogDeleteSuccess"));
     await loadTimeLogs();
   } catch (e: unknown) {
-    timeLogError.value = e instanceof Error ? e.message : "删除失败";
+    timeLogError.value = e instanceof Error ? e.message : t("view.detail.deleteFailed");
     toast.error(timeLogError.value);
   }
 }
 
 function fmtDuration(mins: number): string {
-  if (mins < 60) return `${mins}分钟`;
+  if (mins < 60) return t("view.time.minute", { n: mins });
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return m > 0 ? `${h}小时${m}分钟` : `${h}小时`;
+  return m > 0
+    ? t("view.issueDetail.detail.duration.hoursMinutes", { h, m })
+    : t("view.time.hour", { n: h });
 }
 
 /** 格式化小时数（用于 actual_effort / remaining_effort 等以小时存储的字段）。 */
 function fmtDurationHours(hours: number): string {
-  if (hours < 0.01) return "0 分钟";
+  if (hours < 0.01) return t("view.issueDetail.detail.duration.zeroMinutes");
   const totalMins = Math.round(hours * 60);
   return fmtDuration(totalMins);
 }
@@ -447,7 +482,7 @@ async function saveDesc() {
     );
     editingDesc.value = false;
   } catch (e: unknown) {
-    descError.value = e instanceof Error ? e.message : "保存失败";
+    descError.value = e instanceof Error ? e.message : t("view.issueDetail.detail.saveFailed");
   } finally {
     descSaving.value = false;
   }
@@ -550,7 +585,7 @@ async function saveEdit() {
     );
     cancelEdit();
   } catch (e: unknown) {
-    editError.value = e instanceof Error ? e.message : "保存失败";
+    editError.value = e instanceof Error ? e.message : t("view.issueDetail.detail.saveFailed");
   } finally {
     editSaving.value = false;
   }
@@ -621,10 +656,10 @@ onMounted(() => {
           </span>
           <span v-if="editField === 'priority'" class="edit-row edit-row--inline">
             <select v-model="editValue" class="edit-select" @change="saveEdit">
-              <option value="urgent">{{ t('issue.priority.critical') }}</option>
-              <option value="high">{{ t('issue.priority.high') }}</option>
-              <option value="medium">{{ t('issue.priority.medium') }}</option>
-              <option value="low">{{ t('issue.priority.low') }}</option>
+              <option value="urgent">{{ t('issue.priorityCritical') }}</option>
+              <option value="high">{{ t('issue.priorityHigh') }}</option>
+              <option value="medium">{{ t('issue.priorityMedium') }}</option>
+              <option value="low">{{ t('issue.priorityLow') }}</option>
               <option value="none">{{ t('view.placeholder.priority') }}</option>
             </select>
             <AppButton size="sm" variant="secondary" :disabled="editSaving" @click="cancelEdit">{{ t('common.cancel') }}</AppButton>
@@ -634,17 +669,17 @@ onMounted(() => {
             class="issue-detail__priority editable"
             @click="startEdit('priority', issue.priority)"
           >
-            优先级: {{ ({ urgent: "紧急", high: "高", medium: "中", low: "低", none: "无" } as Record<string, string>)[issue.priority] ?? issue.priority }}
+            {{ t('view.issueDetail.detail.priorityPrefix') }}{{ priorityLabel(issue.priority) }}
             <span class="edit-hint">✎</span>
           </span>
           <span v-else class="issue-detail__priority">
-            优先级: {{ ({ urgent: "紧急", high: "高", medium: "中", low: "低", none: "无" } as Record<string, string>)[issue.priority] ?? issue.priority }}
+            {{ t('view.issueDetail.detail.priorityPrefix') }}{{ priorityLabel(issue.priority) }}
           </span>
-          <span v-if="issue.severity" class="issue-detail__field">严重度: S{{ issue.severity }}</span>
-          <span v-if="issue.found_phase" class="issue-detail__field">发现阶段: {{ issue.found_phase }}</span>
-          <span v-if="issue.point != null" class="issue-detail__field">点数: {{ issue.point }}</span>
+          <span v-if="issue.severity" class="issue-detail__field">{{ t('view.issueDetail.detail.severityPrefix') }} S{{ issue.severity }}</span>
+          <span v-if="issue.found_phase" class="issue-detail__field">{{ t('view.issueDetail.detail.foundPhasePrefix') }} {{ issue.found_phase }}</span>
+          <span v-if="issue.point != null" class="issue-detail__field">{{ t('view.issueDetail.detail.pointPrefix') }} {{ issue.point }}</span>
           <span v-if="issue.sprint_id" class="issue-detail__field">
-            所属迭代:
+            {{ t('view.issueDetail.detail.sprintPrefix') }}
             <router-link :to="`/${workspaceId}/projects/${projectId}/sprints/${issue.sprint_id}`" class="link">
               #{{ issue.sprint_id }}
             </router-link>
@@ -653,15 +688,15 @@ onMounted(() => {
           <template v-if="issue.type_code === 'task' && (isOverdue || issue.delay_reason)">
             <span v-if="editField === 'delay_reason'" class="edit-row edit-row--inline">
               <select v-model="editValue" class="edit-select" @change="saveEdit">
-                <option value="">— 请选择 —</option>
-                <option value="scope_change">需求范围变更</option>
-                <option value="resource_lack">资源不足</option>
-                <option value="tech_blocker">技术阻塞</option>
-                <option value="dependency">依赖延期</option>
-                <option value="estimation">估算不准确</option>
-                <option value="priority_shift">优先级调整</option>
-                <option value="external">外部因素</option>
-                <option value="other">其他</option>
+                <option value="">{{ t('view.issueDetail.detail.delayReasonPlaceholder') }}</option>
+                <option value="scope_change">{{ t('view.issueDetail.delayReason.scope_change') }}</option>
+                <option value="resource_lack">{{ t('view.issueDetail.delayReason.resource_lack') }}</option>
+                <option value="tech_blocker">{{ t('view.issueDetail.delayReason.tech_blocker') }}</option>
+                <option value="dependency">{{ t('view.issueDetail.delayReason.dependency') }}</option>
+                <option value="estimation">{{ t('view.issueDetail.delayReason.estimation') }}</option>
+                <option value="priority_shift">{{ t('view.issueDetail.delayReason.priority_shift') }}</option>
+                <option value="external">{{ t('view.issueDetail.delayReason.external') }}</option>
+                <option value="other">{{ t('view.issueDetail.delayReason.other') }}</option>
               </select>
               <AppButton size="sm" variant="secondary" :disabled="editSaving" @click="cancelEdit">{{ t('common.cancel') }}</AppButton>
             </span>
@@ -670,12 +705,12 @@ onMounted(() => {
               class="issue-detail__field issue-detail__delay-reason editable"
               @click="startEdit('delay_reason', issue.delay_reason ?? '')"
             >
-              延期原因: <strong>{{ delayReasonLabel(issue.delay_reason) }}</strong>
-              <span v-if="isOverdue && !issue.delay_reason" class="delay-reason--required">（必填）</span>
+              {{ t('view.issueDetail.detail.delayReasonPrefix') }} <strong>{{ delayReasonLabel(issue.delay_reason) }}</strong>
+              <span v-if="isOverdue && !issue.delay_reason" class="delay-reason--required">{{ t('view.issueDetail.detail.delayReasonRequired') }}</span>
               <span class="edit-hint">✎</span>
             </span>
             <span v-else class="issue-detail__field">
-              延期原因: <strong>{{ delayReasonLabel(issue.delay_reason) }}</strong>
+              {{ t('view.issueDetail.detail.delayReasonPrefix') }} <strong>{{ delayReasonLabel(issue.delay_reason) }}</strong>
             </span>
           </template>
         </div>
@@ -770,10 +805,10 @@ onMounted(() => {
                   class="editable editable--textarea"
                   @click="startEdit('repr_expect', (issue.reproduce_steps as Record<string, unknown>)?.expected ?? '')"
                 >
-                  {{ (issue.reproduce_steps as Record<string, unknown>)?.expected || '点击设置...' }}
+                  {{ (issue.reproduce_steps as Record<string, unknown>)?.expected || t('view.issueDetail.detail.clickToSet') }}
                   <span class="edit-hint">✎</span>
                 </div>
-                <span v-else>{{ (issue.reproduce_steps as Record<string, unknown>)?.expected || '—' }}</span>
+                <span v-else>{{ (issue.reproduce_steps as Record<string, unknown>)?.expected || t('view.list.emptyCell') }}</span>
               </div>
             </div>
 
@@ -803,34 +838,34 @@ onMounted(() => {
                   class="editable editable--textarea"
                   @click="startEdit('repr_actual', (issue.reproduce_steps as Record<string, unknown>)?.actual ?? '')"
                 >
-                  {{ (issue.reproduce_steps as Record<string, unknown>)?.actual || '点击设置...' }}
+                  {{ (issue.reproduce_steps as Record<string, unknown>)?.actual || t('view.issueDetail.detail.clickToSet') }}
                   <span class="edit-hint">✎</span>
                 </div>
-                <span v-else>{{ (issue.reproduce_steps as Record<string, unknown>)?.actual || '—' }}</span>
+                <span v-else>{{ (issue.reproduce_steps as Record<string, unknown>)?.actual || t('view.list.emptyCell') }}</span>
               </div>
             </div>
 
             <!-- 环境 -->
             <div v-if="issue.environment && issue.environment.value" class="field-row">
-              <span class="field-label">环境:</span>
+              <span class="field-label">{{ t('view.detail.environment') }}:</span>
               <span class="field-value">{{ issue.environment.value }}</span>
             </div>
 
             <!-- 根因分类（行内下拉） -->
             <div class="field-row field-row--editable">
-              <span class="field-label">根因分类:</span>
+              <span class="field-label">{{ t('view.issueDetail.detail.rootCausePrefix') }}</span>
               <div class="field-value field-value--grow">
                 <div v-if="editField === 'root_cause_category'" class="edit-row edit-row--inline">
                   <select v-model="editValue" class="edit-select">
-                    <option value="code_defect">代码缺陷</option>
-                    <option value="design_defect">设计缺陷</option>
-                    <option value="environment">环境问题</option>
-                    <option value="data">数据问题</option>
-                    <option value="requirement">需求理解偏差</option>
-                    <option value="test_omission">测试遗漏</option>
-                    <option value="documentation">文档缺陷</option>
-                    <option value="other">其他</option>
-                    <option value="">未分类</option>
+                    <option value="code_defect">{{ t('view.issueDetail.detail.rootCauseLabels.codeDefect') }}</option>
+                    <option value="design_defect">{{ t('view.issueDetail.detail.rootCauseLabels.designDefect') }}</option>
+                    <option value="environment">{{ t('view.issueDetail.detail.rootCauseLabels.environment') }}</option>
+                    <option value="data">{{ t('view.issueDetail.detail.rootCauseLabels.data') }}</option>
+                    <option value="requirement">{{ t('view.issueDetail.detail.rootCauseLabels.requirementDeviation') }}</option>
+                    <option value="test_omission">{{ t('view.issueDetail.detail.rootCauseLabels.testOmission') }}</option>
+                    <option value="documentation">{{ t('view.issueDetail.detail.rootCauseLabels.documentation') }}</option>
+                    <option value="other">{{ t('view.issueDetail.detail.rootCauseLabels.other') }}</option>
+                    <option value="">{{ t('view.issueDetail.detail.rootCauseLabels.uncategorized') }}</option>
                   </select>
                   <AppButton size="sm" :loading="editSaving" :disabled="editSaving" @click="saveEdit">{{ editSaving ? t('view.detail.saving') : t('common.save') }}</AppButton>
                   <AppButton size="sm" variant="secondary" :disabled="editSaving" @click="cancelEdit">{{ t('common.cancel') }}</AppButton>
@@ -841,22 +876,22 @@ onMounted(() => {
                   @click="startEdit('root_cause_category', issue.root_cause_category ?? '')"
                 >
                   <span v-if="issue.root_cause_category">
-                    {{ ({ code_defect: "代码缺陷", design_defect: "设计缺陷", environment: "环境问题", data: "数据问题", requirement: "需求理解偏差", test_omission: "测试遗漏", documentation: "文档缺陷", other: "其他" } as Record<string, string>)[issue.root_cause_category] ?? issue.root_cause_category }}
+                    {{ rootCauseLabel(issue.root_cause_category) }}
                   </span>
-                  <span v-else class="add-btn" title="设置根因分类"><DynamicIcon name="Plus" :size="14" /></span>
+                  <span v-else class="add-btn" :title="t('view.issueDetail.detail.setRootCause')"><DynamicIcon name="Plus" :size="14" /></span>
                   <span class="edit-hint">✎</span>
                 </div>
-                <span v-else>{{ issue.root_cause_category ? ({ code_defect: "代码缺陷", design_defect: "设计缺陷", environment: "环境问题", data: "数据问题", requirement: "需求理解偏差", test_omission: "测试遗漏", documentation: "文档缺陷", other: "其他" } as Record<string, string>)[issue.root_cause_category] ?? issue.root_cause_category : '—' }}</span>
+                <span v-else>{{ issue.root_cause_category ? rootCauseLabel(issue.root_cause_category) : t('view.list.emptyCell') }}</span>
               </div>
             </div>
 
             <!-- 发现版本（行内下拉） -->
             <div class="field-row field-row--editable">
-              <span class="field-label">发现版本:</span>
+              <span class="field-label">{{ t('view.issueDetail.create.foundVersion') }}:</span>
               <div class="field-value field-value--grow">
                 <div v-if="editField === 'found_version_id'" class="edit-row edit-row--inline">
                   <select v-model="editValue" class="edit-select">
-                    <option :value="''">— 未设置 —</option>
+                    <option :value="''">{{ t('view.issueDetail.detail.unset') }}</option>
                     <option v-for="v in versions" :key="v.id" :value="String(v.id)">
                       {{ v.name }} ({{ v.semver }})
                     </option>
@@ -870,22 +905,22 @@ onMounted(() => {
                   @click="startEdit('found_version_id', issue.found_version_id ?? '')"
                 >
                   <template v-if="issue.found_version_id">
-                    {{ versions.find(v => v.id === issue?.found_version_id)?.name ?? '—' }}
+                    {{ versions.find(v => v.id === issue?.found_version_id)?.name ?? t('view.list.emptyCell') }}
                   </template>
-                  <span v-else class="add-btn" title="设置发现版本"><DynamicIcon name="Plus" :size="14" /></span>
+                  <span v-else class="add-btn" :title="t('view.issueDetail.detail.setFoundVersion')"><DynamicIcon name="Plus" :size="14" /></span>
                   <span class="edit-hint">✎</span>
                 </div>
-                <span v-else>{{ issue?.found_version_id ? versions.find(v => v.id === issue?.found_version_id)?.name ?? `#${issue?.found_version_id}` : '—' }}</span>
+                <span v-else>{{ issue?.found_version_id ? versions.find(v => v.id === issue?.found_version_id)?.name ?? `#${issue?.found_version_id}` : t('view.list.emptyCell') }}</span>
               </div>
             </div>
 
             <!-- 修复版本（行内下拉） -->
             <div class="field-row field-row--editable">
-              <span class="field-label">修复版本:</span>
+              <span class="field-label">{{ t('view.issueDetail.create.fixVersion') }}:</span>
               <div class="field-value field-value--grow">
                 <div v-if="editField === 'fix_version_id'" class="edit-row edit-row--inline">
                   <select v-model="editValue" class="edit-select">
-                    <option :value="''">— 未设置 —</option>
+                    <option :value="''">{{ t('view.issueDetail.detail.unset') }}</option>
                     <option v-for="v in versions" :key="v.id" :value="String(v.id)">
                       {{ v.name }} ({{ v.semver }})
                     </option>
@@ -899,22 +934,22 @@ onMounted(() => {
                   @click="startEdit('fix_version_id', issue.fix_version_id ?? '')"
                 >
                   <template v-if="issue.fix_version_id">
-                    {{ versions.find(v => v.id === issue?.fix_version_id)?.name ?? '—' }}
+                    {{ versions.find(v => v.id === issue?.fix_version_id)?.name ?? t('view.list.emptyCell') }}
                   </template>
-                  <span v-else class="add-btn" title="设置修复版本"><DynamicIcon name="Plus" :size="14" /></span>
+                  <span v-else class="add-btn" :title="t('view.issueDetail.detail.setFixVersion')"><DynamicIcon name="Plus" :size="14" /></span>
                   <span class="edit-hint">✎</span>
                 </div>
-                <span v-else>{{ issue?.fix_version_id ? versions.find(v => v.id === issue?.fix_version_id)?.name ?? `#${issue?.fix_version_id}` : '—' }}</span>
+                <span v-else>{{ issue?.fix_version_id ? versions.find(v => v.id === issue?.fix_version_id)?.name ?? `#${issue?.fix_version_id}` : t('view.list.emptyCell') }}</span>
               </div>
             </div>
 
             <!-- 验证人（行内下拉） -->
             <div class="field-row field-row--editable">
-              <span class="field-label">验证人:</span>
+              <span class="field-label">{{ t('view.issueDetail.create.verifier') }}:</span>
               <div class="field-value field-value--grow">
                 <div v-if="editField === 'verifier_id'" class="edit-row edit-row--inline">
                   <select v-model="editValue" class="edit-select">
-                    <option :value="''">— 未设置 —</option>
+                    <option :value="''">{{ t('view.issueDetail.detail.unset') }}</option>
                     <option v-for="m in members" :key="m.id" :value="String(m.id)">
                       {{ m.display_name ?? m.email }}
                     </option>
@@ -928,12 +963,12 @@ onMounted(() => {
                   @click="startEdit('verifier_id', issue.verifier_id ?? '')"
                 >
                   <template v-if="issue.verifier_id">
-                    {{ members.find(m => m.id === issue?.verifier_id)?.display_name ?? members.find(m => m.id === issue?.verifier_id)?.email ?? `用户 #${issue?.verifier_id}` }}
+                    {{ members.find(m => m.id === issue?.verifier_id)?.display_name ?? members.find(m => m.id === issue?.verifier_id)?.email ?? `${t('view.issueDetail.detail.userPrefix')}${issue?.verifier_id}` }}
                   </template>
-                  <span v-else class="add-btn" title="设置验证人"><DynamicIcon name="Plus" :size="14" /></span>
+                  <span v-else class="add-btn" :title="t('view.issueDetail.detail.setVerifier')"><DynamicIcon name="Plus" :size="14" /></span>
                   <span class="edit-hint">✎</span>
                 </div>
-                <span v-else>{{ issue?.verifier_id ? members.find(m => m.id === issue?.verifier_id)?.display_name ?? `用户 #${issue?.verifier_id}` : '—' }}</span>
+                <span v-else>{{ issue?.verifier_id ? members.find(m => m.id === issue?.verifier_id)?.display_name ?? `${t('view.issueDetail.detail.userPrefix')}${issue?.verifier_id}` : t('view.list.emptyCell') }}</span>
               </div>
             </div>
           </div>
@@ -1101,7 +1136,7 @@ onMounted(() => {
                   variant="ghost"
                   @click="openSubIssue(child.id)"
                 >
-                  <DynamicIcon name="Plus" :size="14" /> 子项
+                  <DynamicIcon name="Plus" :size="14" /> {{ t('view.issueDetail.detail.subItem') }}
                 </AppButton>
               </div>
 
@@ -1152,7 +1187,7 @@ onMounted(() => {
                       variant="ghost"
                       @click="openSubIssue(gc.id)"
                     >
-                      <DynamicIcon name="Plus" :size="14" /> 子项
+                      <DynamicIcon name="Plus" :size="14" /> {{ t('view.issueDetail.detail.subItem') }}
                     </AppButton>
                   </div>
 

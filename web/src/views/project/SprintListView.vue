@@ -9,6 +9,7 @@ import dayjs from "dayjs";
 
 import { sprintApi, type Sprint, type SprintStatus } from "@/api/services/sprint";
 import { useWorkspaceContext } from "@/composables/useWorkspaceContext";
+import { useTranslation } from "@/composables/useTranslation";
 import SprintStatusBadge from "@/components/sprint/SprintStatusBadge.vue";
 import SprintProgressBar from "@/components/sprint/SprintProgressBar.vue";
 import { AppButton, AppErrorState, AppEmptyState, AppPageContainer, AppSkeleton } from "@/components";
@@ -23,6 +24,7 @@ const router = useRouter();
 const projectId = computed(() => Number(route.params.projectId));
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
 const { wsId, ready } = useWorkspaceContext();
+const { t } = useTranslation();
 
 /* ------------------------------------------------------------------ */
 /* 列表状态                                                             */
@@ -64,7 +66,7 @@ async function load(reset = true) {
     total.value = res.total;
     offset.value = reset ? res.results.length : offset.value + res.results.length;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载迭代失败";
+    error.value = e instanceof Error ? e.message : t("sprint.loadSprintsFailed");
   } finally {
     loading.value = false;
   }
@@ -101,7 +103,7 @@ const form = ref(emptyForm());
 
 async function createSprint() {
   if (!form.value.name.trim()) {
-    createError.value = "迭代名称不能为空";
+    createError.value = t("sprint.nameRequired");
     return;
   }
   creating.value = true;
@@ -120,7 +122,7 @@ async function createSprint() {
     resetForm();
     await load(true);
   } catch (e: unknown) {
-    createError.value = e instanceof Error ? e.message : "创建失败";
+    createError.value = e instanceof Error ? e.message : t("sprint.createFailed");
   } finally {
     creating.value = false;
   }
@@ -163,7 +165,7 @@ function openEdit(sp: Sprint) {
 async function saveEdit() {
   if (!editTarget.value) return;
   if (!editForm.value.name.trim()) {
-    editError.value = "迭代名称不能为空";
+    editError.value = t("sprint.nameRequired");
     return;
   }
   savingEdit.value = true;
@@ -182,7 +184,7 @@ async function saveEdit() {
     editTarget.value = null;
     await load(true);
   } catch (e: unknown) {
-    editError.value = e instanceof Error ? e.message : "保存失败";
+    editError.value = e instanceof Error ? e.message : t("sprint.saveFailed");
   } finally {
     savingEdit.value = false;
   }
@@ -210,7 +212,7 @@ async function confirmDelete() {
     deleteTarget.value = null;
     await load(true);
   } catch (e: unknown) {
-    deleteError.value = e instanceof Error ? e.message : "删除失败";
+    deleteError.value = e instanceof Error ? e.message : t("sprint.deleteFailed");
   } finally {
     deleting.value = false;
   }
@@ -249,20 +251,20 @@ watch(ready, (r) => {
     <div class="sprint-list">
     <header class="header">
       <div>
-        <h1>迭代</h1>
-        <p class="hint">管理项目的 Sprint 生命周期 · 共 {{ total }} 个迭代</p>
+        <h1>{{ t('view.sprintList.title') }}</h1>
+        <p class="hint">{{ t('view.sprintList.subtitle', { count: total }) }}</p>
       </div>
       <div class="actions">
-        <AppButton variant="secondary" @click="goPlanning">排期规划</AppButton>
-        <AppButton @click="showCreate = true">新建迭代</AppButton>
+        <AppButton variant="secondary" @click="goPlanning">{{ t('view.sprintList.planning') }}</AppButton>
+        <AppButton @click="showCreate = true">{{ t('view.sprintList.newSprint') }}</AppButton>
       </div>
     </header>
 
     <!-- 筛选与排序工具条 -->
     <div class="toolbar">
-      <div class="filter-tabs" role="tablist" aria-label="按状态筛选迭代">
+      <div class="filter-tabs" role="tablist" :aria-label="t('view.sprintList.filterLabel')">
         <button
-          v-for="f in ([{ key: 'all', label: '全部' }, { key: 'planned', label: '未开始' }, { key: 'active', label: '进行中' }, { key: 'completed', label: '已完成' }] as const)"
+          v-for="f in ([{ key: 'all', label: t('view.sprintList.filterAll') }, { key: 'planned', label: t('view.sprintList.filterPlanned') }, { key: 'active', label: t('view.sprintList.filterActive') }, { key: 'completed', label: t('view.sprintList.filterCompleted') }] as const)"
           :key="f.key"
           class="filter-tab"
           :class="{ active: filterStatus === f.key }"
@@ -274,10 +276,10 @@ watch(ready, (r) => {
         </button>
       </div>
       <label class="sort-select">
-        排序
+        {{ t('view.sprintList.sort') }}
         <select v-model="sortBy">
-          <option value="created_desc">最新创建</option>
-          <option value="start_date">开始日期</option>
+          <option value="created_desc">{{ t('view.sprintList.sortCreatedDesc') }}</option>
+          <option value="start_date">{{ t('sprint.form.startDate') }}</option>
         </select>
       </label>
     </div>
@@ -287,10 +289,10 @@ watch(ready, (r) => {
 
     <AppEmptyState
       v-else-if="!loading && !error && sprints.length === 0"
-      title="暂无迭代"
-      description="当前筛选条件下没有迭代"
+      :title="t('view.sprintList.emptyTitle')"
+      :description="t('view.sprintList.emptyDesc')"
     >
-      <AppButton @click="showCreate = true">创建第一个迭代</AppButton>
+      <AppButton @click="showCreate = true">{{ t('view.sprintList.createFirst') }}</AppButton>
     </AppEmptyState>
 
     <div v-else class="grid">
@@ -312,7 +314,7 @@ watch(ready, (r) => {
           <span>{{ fmtDate(sp.start_date) }}</span>
           <span class="sep">→</span>
           <span>{{ fmtDate(sp.end_date) }}</span>
-          <span v-if="sp.capacity" class="capacity">容量 {{ sp.capacity }}pt</span>
+          <span v-if="sp.capacity" class="capacity">{{ t('view.sprintList.capacity', { count: sp.capacity }) }}</span>
         </div>
         <div v-if="sp.progress" class="progress-row">
           <SprintProgressBar
@@ -325,16 +327,16 @@ watch(ready, (r) => {
         <div class="card-actions" @click="stopProp">
           <button
             class="icon-action"
-            title="编辑迭代"
-            :aria-label="`编辑 ${sp.name}`"
+            :title="t('view.sprintList.editAction')"
+            :aria-label="t('view.sprintList.editAria', { name: sp.name })"
             @click="openEdit(sp)"
           >
             ✏️
           </button>
           <button
             class="icon-action danger"
-            title="归档迭代"
-            :aria-label="`归档 ${sp.name}`"
+            :title="t('view.sprintList.archiveAction')"
+            :aria-label="t('view.sprintList.archiveAria', { name: sp.name })"
             :disabled="sp.status === 'active'"
             @click="askDelete(sp)"
           >
@@ -347,7 +349,7 @@ watch(ready, (r) => {
     <!-- 加载更多 -->
     <div v-if="hasMore" class="load-more">
       <AppButton variant="secondary" :loading="loading" :disabled="loading" @click="loadMore">
-        {{ loading ? "加载中..." : "加载更多" }}
+        {{ loading ? t('view.sprintList.loadingMore') : t('view.sprintList.loadMore') }}
       </AppButton>
     </div>
 
@@ -355,31 +357,31 @@ watch(ready, (r) => {
     <div v-if="showCreate" class="modal-overlay" @click.self="showCreate = false">
       <div class="modal">
         <header>
-          <h2>新建迭代</h2>
+          <h2>{{ t('view.sprintList.newSprint') }}</h2>
           <button class="close" @click="showCreate = false">×</button>
         </header>
         <form @submit.prevent="createSprint">
-          <label>名称 <span class="req">*</span>
-            <input v-model="form.name" placeholder="比如 Sprint 5" maxlength="80" />
+          <label>{{ t('sprint.form.name') }} <span class="req">*</span>
+            <input v-model="form.name" :placeholder="t('sprint.form.nameExample')" maxlength="80" />
           </label>
-          <label>描述
+          <label>{{ t('sprint.form.description') }}
             <textarea v-model="form.description" rows="2" maxlength="500" />
           </label>
-          <label>目标
-            <input v-model="form.goal" placeholder="本轮迭代要达成的目标" maxlength="500" />
+          <label>{{ t('sprint.form.goal') }}
+            <input v-model="form.goal" :placeholder="t('sprint.form.goalHint')" maxlength="500" />
           </label>
           <div class="row">
-            <label>开始日期 <input v-model="form.start_date" type="date" /></label>
-            <label>结束日期 <input v-model="form.end_date" type="date" /></label>
+            <label>{{ t('sprint.form.startDate') }} <input v-model="form.start_date" type="date" /></label>
+            <label>{{ t('sprint.form.endDate') }} <input v-model="form.end_date" type="date" /></label>
           </div>
-          <label>容量（故事点）
-            <input v-model.number="form.capacity" type="number" min="0" step="1" placeholder="推荐基于速率统计设定" />
+          <label>{{ t('sprint.form.capacity') }}
+            <input v-model.number="form.capacity" type="number" min="0" step="1" :placeholder="t('sprint.form.capacityHint')" />
           </label>
           <div v-if="createError" class="error">{{ createError }}</div>
           <footer>
-            <AppButton type="button" variant="secondary" @click="showCreate = false">取消</AppButton>
+            <AppButton type="button" variant="secondary" @click="showCreate = false">{{ t('common.cancel') }}</AppButton>
             <AppButton type="submit" :loading="creating" :disabled="creating">
-              {{ creating ? "创建中..." : "创建" }}
+              {{ creating ? t('sprint.form.creating') : t('sprint.form.create') }}
             </AppButton>
           </footer>
         </form>
@@ -390,32 +392,32 @@ watch(ready, (r) => {
     <div v-if="editTarget" class="modal-overlay" @click.self="editTarget = null">
       <div class="modal">
         <header>
-          <h2>编辑迭代：{{ editTarget.name }}</h2>
+          <h2>{{ t('sprint.form.editTitle', { name: editTarget.name }) }}</h2>
           <button class="close" @click="editTarget = null">×</button>
         </header>
         <form @submit.prevent="saveEdit">
-          <label>名称 <span class="req">*</span>
+          <label>{{ t('sprint.form.name') }} <span class="req">*</span>
             <input v-model="editForm.name" maxlength="80" />
           </label>
-          <label>描述
+          <label>{{ t('sprint.form.description') }}
             <textarea v-model="editForm.description" rows="2" maxlength="500" />
           </label>
-          <label>目标
+          <label>{{ t('sprint.form.goal') }}
             <input v-model="editForm.goal" maxlength="500" />
           </label>
           <div class="row">
-            <label>开始日期 <input v-model="editForm.start_date" type="date" /></label>
-            <label>结束日期 <input v-model="editForm.end_date" type="date" /></label>
+            <label>{{ t('sprint.form.startDate') }} <input v-model="editForm.start_date" type="date" /></label>
+            <label>{{ t('sprint.form.endDate') }} <input v-model="editForm.end_date" type="date" /></label>
           </div>
-          <label>容量（故事点）
+          <label>{{ t('sprint.form.capacity') }}
             <input v-model.number="editForm.capacity" type="number" min="0" step="1" />
           </label>
-          <p class="hint-inline">仅「未开始」状态的迭代可编辑核心字段</p>
+          <p class="hint-inline">{{ t('sprint.form.coreFieldHint') }}</p>
           <div v-if="editError" class="error">{{ editError }}</div>
           <footer>
-            <AppButton type="button" variant="secondary" @click="editTarget = null">取消</AppButton>
+            <AppButton type="button" variant="secondary" @click="editTarget = null">{{ t('common.cancel') }}</AppButton>
             <AppButton type="submit" :loading="savingEdit" :disabled="savingEdit">
-              {{ savingEdit ? "保存中..." : "保存" }}
+              {{ savingEdit ? t('sprint.form.saving') : t('common.save') }}
             </AppButton>
           </footer>
         </form>
@@ -426,18 +428,17 @@ watch(ready, (r) => {
     <div v-if="deleteTarget" class="modal-overlay" @click.self="deleteTarget = null">
       <div class="modal modal-sm">
         <header>
-          <h2>归档迭代</h2>
+          <h2>{{ t('sprint.archive.title') }}</h2>
           <button class="close" @click="deleteTarget = null">×</button>
         </header>
         <p class="confirm-text">
-          确定要归档迭代 <b>{{ deleteTarget.name }}</b> 吗？
-          其中的需求/任务/缺陷将退回 Backlog。此操作不可撤销。
+          {{ t('sprint.archive.confirm', { name: deleteTarget.name }) }}
         </p>
         <div v-if="deleteError" class="error">{{ deleteError }}</div>
         <footer>
-          <AppButton type="button" variant="secondary" @click="deleteTarget = null">取消</AppButton>
+          <AppButton type="button" variant="secondary" @click="deleteTarget = null">{{ t('common.cancel') }}</AppButton>
           <AppButton type="button" variant="danger" :loading="deleting" :disabled="deleting" @click="confirmDelete">
-            {{ deleting ? "归档中..." : "确认归档" }}
+            {{ deleting ? t('sprint.archive.archiving') : t('sprint.archive.confirmBtn') }}
           </AppButton>
         </footer>
       </div>

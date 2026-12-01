@@ -36,8 +36,10 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t, te } = useTranslation();
 const route = useRoute();
 const { wsId } = useWorkspaceContext();
 const wsStore = useWorkspaceStore();
@@ -61,7 +63,7 @@ const projectId = computed(() => Number(route.params.projectId));
 const auth = useAuthStore();
 const currentUserForCollab = computed(() => ({
   id: Number(auth.user?.id ?? 0),
-  name: auth.user?.display_name || auth.user?.email || "匿名",
+  name: auth.user?.display_name || auth.user?.email || t("view.pages.anonymous"),
   color: "",
 }));
 
@@ -144,7 +146,7 @@ async function load() {
       currentPageId.value = pages.value[0].id;
     }
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("view.pages.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -174,7 +176,7 @@ onBeforeUnmount(() => {
 async function createPage(parentId?: number | null) {
   try {
     const page = await pagesApi.create(wsId.value, projectId.value, {
-      name: "未命名文档",
+      name: t("view.pages.unnamedDoc"),
       description_html: "",
       description_json: "",
       parent_id: parentId ?? null,
@@ -182,9 +184,9 @@ async function createPage(parentId?: number | null) {
     pages.value.push(page);
     currentPageId.value = page.id;
     if (parentId) collapsed.value.delete(parentId);
-    toast.success("已创建文档");
+    toast.success(t("view.pages.createSuccess"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "创建失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.createFailed"));
   }
 }
 
@@ -198,12 +200,12 @@ async function renamePage(page: Page, name: string) {
     const idx = pages.value.findIndex((p) => p.id === page.id);
     if (idx >= 0) pages.value[idx] = updated;
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "重命名失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.renameFailed"));
   }
 }
 
 async function deletePage(page: Page) {
-  if (!await confirm({ title: "删除文档", message: `确定删除文档「${page.name}」？子文档也会一并删除。`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.pages.deleteConfirmTitle"), message: t("view.pages.deleteConfirmMessage", { name: page.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await pagesApi.remove(wsId.value, projectId.value, page.id);
     // 级联移除本地子树
@@ -217,9 +219,9 @@ async function deletePage(page: Page) {
     if (currentPageId.value === page.id) {
       currentPageId.value = pages.value.length > 0 ? pages.value[0].id : null;
     }
-    toast.success("已删除文档");
+    toast.success(t("view.pages.deleteSuccess"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.deleteFailed"));
   }
 }
 
@@ -244,7 +246,7 @@ async function saveCurrent() {
     const idx = pages.value.findIndex((p) => p.id === page.id);
     if (idx >= 0) pages.value[idx] = updated;
   } catch (e: unknown) {
-    toast.error("保存失败：" + (e instanceof Error ? e.message : "未知错误"));
+    toast.error(t("view.pages.saveFailedPrefix") + (e instanceof Error ? e.message : t("view.pages.unknownError")));
   } finally {
     saving.value = false;
   }
@@ -265,16 +267,17 @@ function toggleCollapse(id: number) {
 
 // ---- 分类 ----
 const categoryOptions = [
-  { value: "PRD", label: "PRD" },
-  { value: "design", label: "技术方案" },
-  { value: "api", label: "接口文档" },
-  { value: "test", label: "测试报告" },
-  { value: "checklist", label: "交付清单" },
+  { value: "PRD", labelKey: "view.pages.category.prd" },
+  { value: "design", labelKey: "view.pages.category.design" },
+  { value: "api", labelKey: "view.pages.category.api" },
+  { value: "test", labelKey: "view.pages.category.test" },
+  { value: "checklist", labelKey: "view.pages.category.checklist" },
 ];
 
 function categoryLabel(cat?: string | null): string {
   if (!cat) return "—";
-  return categoryOptions.find((c) => c.value === cat)?.label ?? cat;
+  const opt = categoryOptions.find((c) => c.value === cat);
+  return opt ? t(opt.labelKey) : cat;
 }
 
 async function saveCategory(page: Page, category: string) {
@@ -287,9 +290,9 @@ async function saveCategory(page: Page, category: string) {
     const idx = pages.value.findIndex((p) => p.id === page.id);
     if (idx >= 0) pages.value[idx] = updated;
     editCategory.value = null;
-    toast.success("分类已更新");
+    toast.success(t("view.pages.categoryUpdated"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "分类更新失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.categoryUpdateFailed"));
   }
 }
 
@@ -314,7 +317,7 @@ async function viewVersion(versionNumber: number) {
     );
     viewingVersion.value = versionNumber;
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "加载版本失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.loadVersionFailed"));
   }
 }
 
@@ -325,7 +328,7 @@ function closeViewVersion() {
 
 async function rollbackToVersion(versionNumber: number) {
   if (!currentPageId.value) return;
-  if (!await confirm({ title: "回滚版本", message: `确定回滚到版本 v${versionNumber}？当前未保存的更改将丢失。`, confirmText: "回滚", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.pages.rollbackTitle"), message: t("view.pages.rollbackConfirm", { version: versionNumber }), confirmText: t("view.pages.rollback"), variant: "danger" })) return;
   try {
     const page = await versionsApi.rollback(
       wsId.value, projectId.value, currentPageId.value, versionNumber,
@@ -336,9 +339,9 @@ async function rollbackToVersion(versionNumber: number) {
     editorJson.value = page.description_json ? JSON.stringify(page.description_json) : "";
     viewingVersion.value = null;
     viewingVersionContent.value = null;
-    toast.success("已回滚到版本 v" + versionNumber);
+    toast.success(t("view.pages.rollbackSuccess", { version: versionNumber }));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "回滚失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.rollbackFailed"));
   }
 }
 
@@ -359,7 +362,7 @@ async function addLink() {
   if (!currentPageId.value || !linkInputId.value.trim()) return;
   const issueId = Number(linkInputId.value.trim());
   if (isNaN(issueId) || issueId <= 0) {
-    toast.error("请输入有效的需求/任务/缺陷 ID");
+    toast.error(t("view.pages.invalidIssueId"));
     return;
   }
   try {
@@ -368,26 +371,30 @@ async function addLink() {
       linkable_id: issueId,
     });
     linkInputId.value = "";
-    toast.success("关联已添加");
+    toast.success(t("view.pages.linkAdded"));
     await loadLinks();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "关联失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.linkAddFailed"));
   }
 }
 
 async function removeLink(linkId: number) {
-  if (!currentPageId.value || !await confirm({ title: "删除关联", message: "确定删除该关联？", confirmText: "删除", variant: "danger" })) return;
+  if (!currentPageId.value || !await confirm({ title: t("view.pages.linkDeleteTitle"), message: t("view.pages.linkDeleteConfirm"), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await linksApi.remove(wsId.value, projectId.value, currentPageId.value, linkId);
-    toast.success("关联已删除");
+    toast.success(t("view.pages.linkDeleted"));
     await loadLinks();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除关联失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.linkDeleteFailed"));
   }
 }
 
 function linkableLabel(type: string): string {
-  const map: Record<string, string> = { issue: "需求/任务/缺陷", sprint: "迭代", version: "版本" };
+  const map: Record<string, string> = {
+    issue: t("view.pages.linkableIssue"),
+    sprint: t("view.pages.linkableSprint"),
+    version: t("view.pages.linkableVersion"),
+  };
   return map[type] ?? type;
 }
 
@@ -410,7 +417,7 @@ function closeTemplateModal() {
 
 async function createFromTemplate(tmpl: PageTemplate) {
   if (!tmpl.content_html) {
-    toast.error("该模板无内容，无法创建");
+    toast.error(t("view.pages.templateNoContent"));
     return;
   }
   creatingFromTemplate.value = true;
@@ -424,9 +431,9 @@ async function createFromTemplate(tmpl: PageTemplate) {
     pages.value.push(page);
     currentPageId.value = page.id;
     closeTemplateModal();
-    toast.success(`已从模板「${tmpl.name}」创建文档`);
+    toast.success(t("view.pages.templateCreateSuccess", { name: tmpl.name }));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "从模板创建失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.templateCreateFailed"));
   } finally {
     creatingFromTemplate.value = false;
   }
@@ -434,22 +441,17 @@ async function createFromTemplate(tmpl: PageTemplate) {
 
 const templatesByCategory = computed(() => {
   const groups: Record<string, PageTemplate[]> = {};
-  for (const t of templates.value) {
-    const cat = t.category || "其他";
+  for (const tmpl of templates.value) {
+    const cat = tmpl.category || "other";
     if (!groups[cat]) groups[cat] = [];
-    groups[cat].push(t);
+    groups[cat].push(tmpl);
   }
   return groups;
 });
 
 function templateCategoryLabel(cat: string): string {
-  const map: Record<string, string> = {
-    requirement: "需求",
-    technical: "技术",
-    meeting: "会议",
-    review: "复盘",
-  };
-  return map[cat] || cat || "其他";
+  const key = cat === "other" ? "view.pages.otherCategory" : `view.pages.templateCategory.${cat}`;
+  return te(key) ? t(key) : cat;
 }
 
 // ---- 分享链接 ----
@@ -483,9 +485,9 @@ async function createShare() {
     shares.value = [share, ...shares.value];
     sharePasswordInput.value = "";
     shareExpiryInput.value = "";
-    toast.success("分享链接已生成");
+    toast.success(t("view.pages.shareCreated"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "创建分享链接失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.shareCreateFailed"));
   }
 }
 
@@ -496,20 +498,20 @@ async function toggleShareActive(share: PageShare) {
     );
     const idx = shares.value.findIndex((s) => s.id === share.id);
     if (idx >= 0) shares.value[idx] = updated;
-    toast.success(updated.is_active ? "链接已激活" : "链接已停用");
+    toast.success(updated.is_active ? t("view.pages.linkActivated") : t("view.pages.linkDeactivated"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "操作失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.shareToggleFailed"));
   }
 }
 
 async function revokeShare(share: PageShare) {
-  if (!await confirm({ title: "吊销分享链接", message: "确定吊销该分享链接？此操作不可恢复。", confirmText: "吊销", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.pages.revokeTitle"), message: t("view.pages.revokeConfirm"), confirmText: t("view.pages.revoke"), variant: "danger" })) return;
   try {
     await sharesApi.revoke(wsId.value, projectId.value, share.page_id, share.id);
     shares.value = shares.value.filter((s) => s.id !== share.id);
-    toast.success("分享链接已吊销");
+    toast.success(t("view.pages.revokeSuccess"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "吊销失败");
+    toast.error(e instanceof Error ? e.message : t("view.pages.revokeFailed"));
   }
 }
 
@@ -521,17 +523,17 @@ async function copyShareUrl(token: string, index: number) {
   try {
     await navigator.clipboard.writeText(shareUrl(token));
     copiedShareIndex.value = index;
-    toast.success("链接已复制到剪贴板");
+    toast.success(t("view.pages.shareCopied"));
     setTimeout(() => { if (copiedShareIndex.value === index) copiedShareIndex.value = null; }, 2000);
   } catch {
-    toast.error("复制失败，请手动复制");
+    toast.error(t("view.pages.shareCopyFailed"));
   }
 }
 
 function shareStatusLabel(share: PageShare): string {
-  if (!share.is_active) return "已停用";
-  if (share.expires_at && new Date(share.expires_at) < new Date()) return "已过期";
-  return "生效中";
+  if (!share.is_active) return t("view.pages.statusInactive");
+  if (share.expires_at && new Date(share.expires_at) < new Date()) return t("view.pages.statusExpired");
+  return t("view.pages.statusActive");
 }
 
 function shareStatusClass(share: PageShare): string {
@@ -548,11 +550,11 @@ onMounted(load);
     <!-- 头部 -->
     <header class="pages__header">
       <div>
-        <h1>文档</h1>
-        <p class="hint">项目文档与知识库 — 支持嵌套层级与富文本</p>
+        <h1>{{ t("view.pages.title") }}</h1>
+        <p class="hint">{{ t("view.pages.subtitle") }}</p>
       </div>
       <div class="pages__header-right">
-        <span v-if="saving" class="pages__saving">保存中...</span>
+        <span v-if="saving" class="pages__saving">{{ t("view.pages.saving") }}</span>
         <PresenceBar
           v-if="currentPageId"
           :sessions="collaboration.allEditors.value"
@@ -560,8 +562,8 @@ onMounted(load);
           :version="collaboration.version.value"
           :joined="collaboration.joined.value"
         />
-        <AppButton variant="secondary" @click="openTemplateModal">从模板创建</AppButton>
-        <AppButton @click="createPage(null)">+ 新建文档</AppButton>
+        <AppButton variant="secondary" @click="openTemplateModal">{{ t("view.pages.createFromTemplate") }}</AppButton>
+        <AppButton @click="createPage(null)">{{ t("view.pages.newDoc") }}</AppButton>
       </div>
     </header>
 
@@ -570,9 +572,9 @@ onMounted(load);
     <div v-else class="pages__body">
       <!-- 左侧文档树 -->
       <aside class="pages__tree">
-        <div class="pages__tree-title">文档目录</div>
+        <div class="pages__tree-title">{{ t("view.pages.treeTitle") }}</div>
         <div v-if="pages.length === 0 && !loading" class="pages__tree-empty">
-          <AppEmptyState title="暂无文档" description="点击右上角「新建文档」开始记录" />
+          <AppEmptyState :title="t('view.pages.treeEmptyTitle')" :description="t('view.pages.treeEmptyDesc')" />
         </div>
         <ul v-else class="pages__tree-list">
           <li v-for="node in rootNodes" :key="node.id" class="tree-node">
@@ -591,13 +593,13 @@ onMounted(load);
               <InlineEdit
                 class="tree-name"
                 :model-value="node.name"
-                placeholder="未命名"
+                :placeholder="t('view.pages.placeholderName')"
                 :max-length="120"
                 @submit="(v) => renamePage(node, v)"
               />
               <span class="tree-actions">
-                <button class="tree-action" title="新建子文档" @click.stop="createPage(node.id)"><DynamicIcon name="Plus" :size="14" /></button>
-                <button class="tree-action tree-action--danger" title="删除" @click.stop="deletePage(node)">×</button>
+                <button class="tree-action" :title="t('view.pages.newSubdocTitle')" @click.stop="createPage(node.id)"><DynamicIcon name="Plus" :size="14" /></button>
+                <button class="tree-action tree-action--danger" :title="t('common.delete')" @click.stop="deletePage(node)">×</button>
               </span>
             </div>
             <ul v-if="node.children.length > 0 && !collapsed.has(node.id)" class="tree-children">
@@ -617,13 +619,13 @@ onMounted(load);
                   <InlineEdit
                     class="tree-name"
                     :model-value="child.name"
-                    placeholder="未命名"
+                    :placeholder="t('view.pages.placeholderName')"
                     :max-length="120"
                     @submit="(v) => renamePage(child, v)"
                   />
                   <span class="tree-actions">
-                    <button class="tree-action" title="新建子文档" @click.stop="createPage(child.id)"><DynamicIcon name="Plus" :size="14" /></button>
-                    <button class="tree-action tree-action--danger" title="删除" @click.stop="deletePage(child)">×</button>
+                    <button class="tree-action" :title="t('view.pages.newSubdocTitle')" @click.stop="createPage(child.id)"><DynamicIcon name="Plus" :size="14" /></button>
+                    <button class="tree-action tree-action--danger" :title="t('common.delete')" @click.stop="deletePage(child)">×</button>
                   </span>
                 </div>
                 <ul v-if="child.children.length > 0 && !collapsed.has(child.id)" class="tree-children">
@@ -637,8 +639,8 @@ onMounted(load);
                       <span class="tree-file">📄</span>
                       <span class="tree-name">{{ grand.name }}</span>
                       <span class="tree-actions">
-                        <button class="tree-action" title="新建子文档" @click.stop="createPage(grand.id)"><DynamicIcon name="Plus" :size="14" /></button>
-                        <button class="tree-action tree-action--danger" title="删除" @click.stop="deletePage(grand)">×</button>
+                        <button class="tree-action" :title="t('view.pages.newSubdocTitle')" @click.stop="createPage(grand.id)"><DynamicIcon name="Plus" :size="14" /></button>
+                        <button class="tree-action tree-action--danger" :title="t('common.delete')" @click.stop="deletePage(grand)">×</button>
                       </span>
                     </div>
                   </li>
@@ -654,21 +656,21 @@ onMounted(load);
         <AppEmptyState
           v-if="!currentPage"
           icon="📄"
-          title="选择或创建文档"
-          description="从左侧目录选择文档，或点击「新建文档」开始撰写"
+          :title="t('view.pages.selectOrCreateTitle')"
+          :description="t('view.pages.selectOrCreateDesc')"
         >
-          <AppButton @click="createPage(null)">+ 新建文档</AppButton>
+          <AppButton @click="createPage(null)">{{ t("view.pages.newDoc") }}</AppButton>
         </AppEmptyState>
         <div v-else class="pages__doc">
           <div class="pages__doc-title">
             <InlineEdit
               :model-value="currentPage!.name"
-              placeholder="未命名文档"
+              :placeholder="t('view.pages.unnamedDoc')"
               :max-length="120"
               @submit="(v) => renamePage(currentPage!, v)"
             />
             <div class="pages__doc-category">
-              <span class="pages__doc-category-label">分类：</span>
+              <span class="pages__doc-category-label">{{ t("view.pages.categoryLabel") }}</span>
               <span v-if="editCategory === null" class="pages__doc-category-value">
                 <span class="pages__doc-category-badge" :class="currentPage?.category ? '' : 'pages__doc-category-badge--empty'">
                   {{ categoryLabel(currentPage?.category) }}
@@ -677,21 +679,21 @@ onMounted(load);
               </span>
               <span v-else class="pages__doc-category-edit">
                 <select v-model="editCategory" class="edit-select">
-                  <option value="">-- 请选择 --</option>
-                  <option v-for="opt in categoryOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+                  <option value="">{{ t("view.pages.selectPlaceholder") }}</option>
+                  <option v-for="opt in categoryOptions" :key="opt.value" :value="opt.value">{{ t(opt.labelKey) }}</option>
                 </select>
-                <AppButton size="sm" @click="saveCategory(currentPage!, editCategory)">保存</AppButton>
-                <AppButton size="sm" variant="secondary" @click="editCategory = null">取消</AppButton>
+                <AppButton size="sm" @click="saveCategory(currentPage!, editCategory)">{{ t("common.save") }}</AppButton>
+                <AppButton size="sm" variant="secondary" @click="editCategory = null">{{ t("common.cancel") }}</AppButton>
               </span>
             </div>
-            <AppButton size="sm" variant="ghost" class="pages__share-btn" @click="openShareModal">🔗 分享</AppButton>
+            <AppButton size="sm" variant="ghost" class="pages__share-btn" @click="openShareModal">{{ t("view.pages.share") }}</AppButton>
           </div>
           <RichTextEditor
             v-model:content-html="editorHtml"
             v-model:content-json="editorJson"
             variant="full"
             :min-height="'40vh'"
-            placeholder="开始撰写文档..."
+            :placeholder="t('view.pages.editorPlaceholder')"
             :remote-cursors="collaboration.remoteCursors.value"
             :collab-doc-id="currentPageId ? `project_page:${currentPageId}` : undefined"
             :collab-user="currentUserForCollab"
@@ -701,9 +703,9 @@ onMounted(load);
 
           <!-- 版本历史 -->
           <div class="pages__versions">
-            <h4>版本历史</h4>
-            <div v-if="versionsLoading" class="text-muted">加载中...</div>
-            <div v-else-if="versions.length === 0" class="text-muted">暂无历史版本</div>
+            <h4>{{ t("view.pages.versionsTitle") }}</h4>
+            <div v-if="versionsLoading" class="text-muted">{{ t("common.loading") }}</div>
+            <div v-else-if="versions.length === 0" class="text-muted">{{ t("view.pages.noVersions") }}</div>
             <div v-else class="versions-list">
               <div
                 v-for="dv in versions"
@@ -713,38 +715,38 @@ onMounted(load);
               >
                 <span class="version-item__number">v{{ dv.version_number }}</span>
                 <span class="version-item__time">{{ new Date(dv.created_at).toLocaleString() }}</span>
-                <AppButton size="sm" variant="ghost" @click="viewVersion(dv.version_number)">查看</AppButton>
-                <AppButton size="sm" variant="ghost" @click="rollbackToVersion(dv.version_number)">回滚</AppButton>
+                <AppButton size="sm" variant="ghost" @click="viewVersion(dv.version_number)">{{ t("view.pages.view") }}</AppButton>
+                <AppButton size="sm" variant="ghost" @click="rollbackToVersion(dv.version_number)">{{ t("view.pages.rollback") }}</AppButton>
               </div>
             </div>
 
             <!-- 查看版本内容浮层 -->
             <div v-if="viewingVersion && viewingVersionContent" class="version-preview">
               <div class="version-preview__header">
-                <span>版本 v{{ viewingVersion }} {{ new Date(viewingVersionContent.created_at).toLocaleString() }}</span>
-                <AppButton size="sm" variant="secondary" @click="closeViewVersion">关闭</AppButton>
+                <span>{{ t("view.pages.versionLabel") }} v{{ viewingVersion }} {{ new Date(viewingVersionContent.created_at).toLocaleString() }}</span>
+                <AppButton size="sm" variant="secondary" @click="closeViewVersion">{{ t("common.close") }}</AppButton>
               </div>
               <!-- eslint-disable-next-line vue/no-v-html -->
-              <div class="version-preview__content" v-html="viewingVersionContent.content_html || '<p>（空内容）</p>'"></div>
+              <div class="version-preview__content" v-html="viewingVersionContent.content_html || `<p>${t('view.pages.emptyContent')}</p>`"></div>
             </div>
           </div>
 
           <!-- 关联需求/任务/缺陷 -->
           <div class="pages__links">
-            <h4>关联需求/任务/缺陷</h4>
+            <h4>{{ t("view.pages.linksTitle") }}</h4>
             <div class="links-add">
               <input
                 v-model="linkInputId"
                 type="text"
                 class="form-input"
-                placeholder="输入需求/任务/缺陷 ID"
+                :placeholder="t('view.pages.linkInputPlaceholder')"
                 style="width: 160px"
                 @keydown.enter="addLink"
               />
-              <AppButton size="sm" @click="addLink">添加关联</AppButton>
+              <AppButton size="sm" @click="addLink">{{ t("view.pages.addLink") }}</AppButton>
             </div>
-            <div v-if="linksLoading" class="text-muted" style="margin-top: 8px">加载中...</div>
-            <div v-else-if="links.length === 0" class="text-muted" style="margin-top: 8px">暂无关联</div>
+            <div v-if="linksLoading" class="text-muted" style="margin-top: 8px">{{ t("common.loading") }}</div>
+            <div v-else-if="links.length === 0" class="text-muted" style="margin-top: 8px">{{ t("view.pages.noLinks") }}</div>
             <div v-else class="links-list">
               <div v-for="link in links" :key="link.id" class="link-item">
                 <span class="link-item__type">{{ linkableLabel(link.linkable_type) }}</span>
@@ -774,9 +776,9 @@ onMounted(load);
   </div>
 
   <!-- 从模板创建 模态框 -->
-  <AppModal :visible="showTemplateModal" title="选择文档模板" width="640px" @close="closeTemplateModal">
-    <div v-if="templatesLoading" class="text-muted">加载中...</div>
-    <div v-else-if="templates.length === 0" class="text-muted">暂无可用模板</div>
+  <AppModal :visible="showTemplateModal" :title="t('view.pages.templateModalTitle')" width="640px" @close="closeTemplateModal">
+    <div v-if="templatesLoading" class="text-muted">{{ t("common.loading") }}</div>
+    <div v-else-if="templates.length === 0" class="text-muted">{{ t("view.pages.noTemplates") }}</div>
     <div v-else class="template-list">
       <div v-for="(tmpls, cat) in templatesByCategory" :key="cat" class="template-list__group">
         <div class="template-list__cat">{{ templateCategoryLabel(cat as string) }}</div>
@@ -795,26 +797,26 @@ onMounted(load);
             :disabled="creatingFromTemplate || !tmpl.content_html"
             @click="createFromTemplate(tmpl)"
           >
-使用此模板
-</AppButton>
+            {{ t("view.pages.useTemplate") }}
+          </AppButton>
         </div>
       </div>
     </div>
     <template #footer>
-      <AppButton variant="secondary" @click="closeTemplateModal">关闭</AppButton>
+      <AppButton variant="secondary" @click="closeTemplateModal">{{ t("common.close") }}</AppButton>
     </template>
   </AppModal>
 
   <!-- 分享链接管理 模态框 -->
-  <AppModal :visible="showShareModal" title="分享链接管理" width="640px" @close="closeShareModal">
+  <AppModal :visible="showShareModal" :title="t('view.pages.shareModalTitle')" width="640px" @close="closeShareModal">
     <div class="shares-create">
-      <h4>生成分享链接</h4>
+      <h4>{{ t("view.pages.generateShareTitle") }}</h4>
       <div class="shares-create__row">
         <input
           v-model="sharePasswordInput"
           type="password"
           class="form-input"
-          placeholder="访问密码（可选）"
+          :placeholder="t('view.pages.sharePasswordPlaceholder')"
           style="width: 180px"
         />
         <input
@@ -823,17 +825,17 @@ onMounted(load);
           class="form-input"
           style="width: 180px"
         />
-        <AppButton size="sm" @click="createShare">生成链接</AppButton>
+        <AppButton size="sm" @click="createShare">{{ t("view.pages.generateLink") }}</AppButton>
       </div>
       <p class="text-muted" style="margin: 4px 0 0; font-size: 11px">
-        分享链接无需登录即可访问此文档（只读）。
+        {{ t("view.pages.shareHint") }}
       </p>
     </div>
 
     <div class="shares-list-section">
-      <h4>已生成的分享链接</h4>
-      <div v-if="sharesLoading" class="text-muted">加载中...</div>
-      <div v-else-if="shares.length === 0" class="text-muted">暂无分享链接</div>
+      <h4>{{ t("view.pages.generatedSharesTitle") }}</h4>
+      <div v-if="sharesLoading" class="text-muted">{{ t("common.loading") }}</div>
+      <div v-else-if="shares.length === 0" class="text-muted">{{ t("view.pages.noShares") }}</div>
       <div v-else class="shares-list">
         <div
           v-for="(share, idx) in shares"
@@ -845,23 +847,23 @@ onMounted(load);
             <span class="share-row__token">{{ share.token.slice(0, 12) }}…</span>
             <span class="share-row__status" :class="shareStatusClass(share)">{{ shareStatusLabel(share) }}</span>
             <span v-if="share.expires_at" class="share-row__expiry">
-              过期：{{ new Date(share.expires_at).toLocaleString() }}
+              {{ t("view.pages.expiredAt") }}{{ new Date(share.expires_at).toLocaleString() }}
             </span>
           </div>
           <div class="share-row__actions">
             <AppButton size="sm" variant="ghost" @click="copyShareUrl(share.token, idx)">
-              {{ copiedShareIndex === idx ? '已复制' : '复制链接' }}
+              {{ copiedShareIndex === idx ? t('view.pages.copied') : t('view.pages.copyLink') }}
             </AppButton>
             <AppButton size="sm" variant="secondary" @click="toggleShareActive(share)">
-              {{ share.is_active ? '停用' : '激活' }}
+              {{ share.is_active ? t('view.pages.disable') : t('view.pages.activate') }}
             </AppButton>
-            <AppButton size="sm" variant="danger" @click="revokeShare(share)">吊销</AppButton>
+            <AppButton size="sm" variant="danger" @click="revokeShare(share)">{{ t("view.pages.revoke") }}</AppButton>
           </div>
         </div>
       </div>
     </div>
     <template #footer>
-      <AppButton variant="secondary" @click="closeShareModal">关闭</AppButton>
+      <AppButton variant="secondary" @click="closeShareModal">{{ t("common.close") }}</AppButton>
       </template>
       </AppModal>
 </template>

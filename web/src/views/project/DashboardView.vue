@@ -18,8 +18,10 @@ import DashWidgetCard from "@/components/dashboard/DashWidgetCard.vue";
 import EmptyStateWidget from "@/components/dashboard/EmptyStateWidget.vue";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const wsStore = useWorkspaceStore();
 
@@ -223,7 +225,7 @@ async function doSave(widgetId: number, payload: { grid_x: number; grid_y: numbe
   try {
     await dashboardApi.updateWidget(wsId.value, projectId.value, widgetId, payload);
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "布局保存失败");
+    toast.error(e instanceof Error ? e.message : t("dashboard.view.layoutSaveFailed"));
     // 失败时回滚：重新加载
     await load();
   } finally {
@@ -306,10 +308,10 @@ onUnmounted(() => {
 
 // --- 时间范围（localStorage 持久化） ---
 const TIME_RANGES = [
-  { value: "7d", label: "7 天" },
-  { value: "30d", label: "30 天" },
-  { value: "90d", label: "90 天" },
-  { value: "all", label: "全部" },
+  { value: "7d", labelKey: "dashboard.view.timeRange.d7" },
+  { value: "30d", labelKey: "dashboard.view.timeRange.d30" },
+  { value: "90d", labelKey: "dashboard.view.timeRange.d90" },
+  { value: "all", labelKey: "dashboard.view.timeRange.all" },
 ];
 const STORAGE_KEY = "dashboard_time_range";
 function loadTimeRange(): string {
@@ -342,7 +344,7 @@ async function load() {
   try {
     dashboardData.value = await dashboardApi.getOverview(wsId.value, projectId.value);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("dashboard.view.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -375,22 +377,27 @@ async function handleAddWidget() {
     showAddModal.value = false;
     selectedWidgetType.value = "";
     customTitle.value = "";
-    toast.success("Widget 已添加");
+    toast.success(t("dashboard.view.widgetAdded"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "添加失败");
+    toast.error(e instanceof Error ? e.message : t("dashboard.view.widgetAddFailed"));
   }
 }
 
 async function handleRemove(widgetId: number) {
   if (!wsId.value) return;
-  if (!await confirm({ title: "删除组件", message: "确定要删除这个 widget 吗？", confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("dashboard.view.removeTitle"),
+    message: t("dashboard.view.removeMessage"),
+    confirmText: t("dashboard.view.removeConfirm"),
+    variant: "danger",
+  })) return;
   try {
     await dashboardApi.deleteWidget(wsId.value, projectId.value, widgetId);
-    toast.success("Widget 已删除");
+    toast.success(t("dashboard.view.widgetRemoved"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除失败");
+    toast.error(e instanceof Error ? e.message : t("dashboard.view.removeFailed"));
   }
 }
 
@@ -402,10 +409,10 @@ async function loadTemplates() {
     if (templates.length > 0) {
       applyTemplate(templates[0]);
     } else {
-      toast.error("暂无可用模板");
+      toast.error(t("dashboard.view.noTemplates"));
     }
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "加载模板失败");
+    toast.error(e instanceof Error ? e.message : t("dashboard.view.templateLoadFailed"));
   } finally {
     templatesLoading.value = false;
     templatesDropdownOpen.value = false;
@@ -415,17 +422,19 @@ async function loadTemplates() {
 function applyTemplate(template: { name?: string; layout: Record<string, any> }) {
   const layoutWidgets = template.layout?.widgets;
   if (!Array.isArray(layoutWidgets)) return;
-  toast.success(`已应用模板: ${template.name ?? "未命名模板"}`);
+  toast.success(
+    t("dashboard.view.templateApplied", { name: template.name ?? t("dashboard.view.unnamedTemplate") }),
+  );
 }
 
 async function handleResolve(alertId: number) {
   if (!wsId.value) return;
   try {
     await dashboardApi.resolveAlert(wsId.value, projectId.value, alertId);
-    toast.success("告警已处理");
+    toast.success(t("dashboard.view.alertResolved"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "处理失败");
+    toast.error(e instanceof Error ? e.message : t("dashboard.view.resolveFailed"));
   }
 }
 
@@ -443,7 +452,7 @@ onMounted(() => {
     <!-- ===== 顶部栏 ===== -->
     <header class="dashboard__header">
       <div class="dashboard__header-left">
-        <h1 class="dashboard__title">项目仪表盘</h1>
+        <h1 class="dashboard__title">{{ t("dashboard.view.title") }}</h1>
         <div class="dashboard__time-range">
           <button
             v-for="opt in TIME_RANGES"
@@ -452,38 +461,38 @@ onMounted(() => {
             :class="{ 'time-btn--active': timeRange === opt.value }"
             @click="setTimeRange(opt.value)"
           >
-            {{ opt.label }}
+            {{ t(opt.labelKey) }}
           </button>
         </div>
       </div>
       <div class="dashboard__header-right">
         <button class="action-btn action-btn--ghost" @click="toggleFullscreen">
-          {{ isFullscreen ? "⤓ 退出全屏" : "⤢ 全屏" }}
+          {{ isFullscreen ? t("dashboard.view.fullscreenExit") : t("dashboard.view.fullscreenEnter") }}
         </button>
         <!-- 自动轮播按钮（多项目切换） -->
         <button
           class="action-btn action-btn--ghost"
           :class="{ 'action-btn--active': autoRotate }"
           :disabled="projectList.length < 2"
-          :title="projectList.length < 2 ? '需要至少 2 个项目' : '自动轮播'"
+          :title="projectList.length < 2 ? t('dashboard.view.autoRotateDisabledHint') : t('dashboard.view.autoRotateHint')"
           @click="toggleAutoRotate"
         >
-          {{ autoRotate ? "⏸ 停止轮播" : "▶ 自动轮播" }}
+          {{ autoRotate ? t("dashboard.view.autoRotateStop") : t("dashboard.view.autoRotate") }}
         </button>
         <button
           v-if="!isEditMode"
           class="action-btn action-btn--ghost"
           @click="isEditMode = true"
         >
-          ✦ 编辑布局
+          {{ t("dashboard.view.editLayout") }}
         </button>
         <button v-else class="action-btn action-btn--edit-done" @click="exitEditMode">
-          ✓ 完成布局
+          {{ t("dashboard.view.finishLayout") }}
         </button>
-        <button class="action-btn" @click="showAddModal = true">+ 添加 Widget</button>
+        <button class="action-btn" @click="showAddModal = true">+ {{ t("dashboard.view.addWidget") }}</button>
         <div class="template-dropdown">
           <button class="action-btn action-btn--ghost" @click="templatesDropdownOpen = !templatesDropdownOpen">
-            布局模板
+            {{ t("dashboard.view.templates") }}
           </button>
           <div v-if="templatesDropdownOpen" class="template-dropdown__menu">
             <button
@@ -491,7 +500,7 @@ onMounted(() => {
               :disabled="templatesLoading"
               @click="loadTemplates"
             >
-              {{ templatesLoading ? "加载中..." : "加载推荐模板" }}
+              {{ templatesLoading ? t("dashboard.view.loadingTemplates") : t("dashboard.view.loadRecommendedTemplate") }}
             </button>
           </div>
         </div>
@@ -509,7 +518,7 @@ onMounted(() => {
     <!-- ===== 保存状态指示器 ===== -->
     <transition name="fade">
       <span v-if="savingIds.size > 0" class="dashboard__save-indicator">
-        保存中…
+        {{ t("dashboard.view.saving") }}
       </span>
     </transition>
 
@@ -567,14 +576,14 @@ onMounted(() => {
     <EmptyStateWidget v-if="!loading && !error && !hasWidgets" class="dashboard__empty" @add="showAddModal = true" />
 
     <!-- ===== 浮动操作按钮 ===== -->
-    <button class="fab" title="快速添加 Widget" @click="showAddModal = true">
+    <button class="fab" :title="t('dashboard.view.fabTitle')" @click="showAddModal = true">
       +
     </button>
 
     <!-- ===== 添加 Widget Modal ===== -->
-    <AppModal :visible="showAddModal" title="添加 Widget" @close="showAddModal = false">
+    <AppModal :visible="showAddModal" :title="t('dashboard.view.modal.title')" @close="showAddModal = false">
       <div class="add-widget-modal">
-        <p class="add-widget-modal__label">选择 Widget 类型</p>
+        <p class="add-widget-modal__label">{{ t("dashboard.view.modal.selectType") }}</p>
         <div class="add-widget-modal__grid">
           <button
             v-for="(label, type) in WIDGET_NAME_MAP"
@@ -587,23 +596,23 @@ onMounted(() => {
           </button>
         </div>
         <label class="add-widget-modal__custom-title">
-          <span class="add-widget-modal__label">自定义标题（可选）</span>
+          <span class="add-widget-modal__label">{{ t("dashboard.view.modal.customTitle") }}</span>
           <input
             v-model="customTitle"
             type="text"
             class="add-widget-modal__input"
-            placeholder="留空则使用默认名称"
+            :placeholder="t('dashboard.view.modal.customTitlePlaceholder')"
           />
         </label>
       </div>
       <template #footer>
-        <button class="action-btn action-btn--ghost" @click="showAddModal = false">取消</button>
+        <button class="action-btn action-btn--ghost" @click="showAddModal = false">{{ t("dashboard.view.modal.cancel") }}</button>
         <button
           class="action-btn"
           :disabled="!selectedWidgetType"
           @click="handleAddWidget"
         >
-          确认添加
+          {{ t("dashboard.view.modal.confirmAdd") }}
         </button>
       </template>
     </AppModal>

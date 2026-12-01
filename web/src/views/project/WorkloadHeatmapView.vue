@@ -5,12 +5,12 @@
     <!-- 页头 -->
     <div class="wh-header">
       <div class="wh-header__left">
-        <h2 class="wh-title">工作量热力图</h2>
-        <p class="wh-subtitle">项目成员在指定日期范围内的工时分布</p>
+        <h2 class="wh-title">{{ t("view.workloadHeatmap.title") }}</h2>
+        <p class="wh-subtitle">{{ t("view.workloadHeatmap.subtitle") }}</p>
       </div>
       <div class="wh-header__right">
         <div class="wh-date-range">
-          <label>日期范围</label>
+          <label>{{ t("view.workloadHeatmap.dateRange") }}</label>
           <div class="wh-date-inputs">
             <input
               v-model="dateFrom"
@@ -19,7 +19,7 @@
               :max="dateTo || undefined"
               @change="loadData"
             />
-            <span class="wh-date-sep">至</span>
+            <span class="wh-date-sep">{{ t("view.workloadHeatmap.to") }}</span>
             <input
               v-model="dateTo"
               type="date"
@@ -27,9 +27,9 @@
               :min="dateFrom || undefined"
               @change="loadData"
             />
-            <button class="wh-btn wh-btn--ghost" @click="setRange(7)">近 7 天</button>
-            <button class="wh-btn wh-btn--ghost" @click="setRange(30)">近 30 天</button>
-            <button class="wh-btn wh-btn--ghost" @click="setRange(90)">近 90 天</button>
+            <button class="wh-btn wh-btn--ghost" @click="setRange(7)">{{ t("view.workloadHeatmap.last7Days") }}</button>
+            <button class="wh-btn wh-btn--ghost" @click="setRange(30)">{{ t("view.workloadHeatmap.last30Days") }}</button>
+            <button class="wh-btn wh-btn--ghost" @click="setRange(90)">{{ t("view.workloadHeatmap.last90Days") }}</button>
           </div>
         </div>
       </div>
@@ -38,19 +38,19 @@
     <!-- 汇总卡片 -->
     <div v-if="data" class="wh-summary">
       <div class="wh-summary__card">
-        <span class="wh-summary__label">总工时</span>
+        <span class="wh-summary__label">{{ t("view.workloadHeatmap.totalHours") }}</span>
         <span class="wh-summary__value">{{ formatHours(data.summary.total_hours) }}</span>
       </div>
       <div class="wh-summary__card">
-        <span class="wh-summary__label">参与人数</span>
-        <span class="wh-summary__value">{{ data.summary.total_members }} 人</span>
+        <span class="wh-summary__label">{{ t("view.workloadHeatmap.members") }}</span>
+        <span class="wh-summary__value">{{ data.summary.total_members }} {{ t("view.workloadHeatmap.personUnit") }}</span>
       </div>
       <div class="wh-summary__card">
-        <span class="wh-summary__label">活跃天数</span>
-        <span class="wh-summary__value">{{ data.summary.total_days }} 天</span>
+        <span class="wh-summary__label">{{ t("view.workloadHeatmap.activeDays") }}</span>
+        <span class="wh-summary__value">{{ data.summary.total_days }} {{ t("view.workloadHeatmap.dayUnit") }}</span>
       </div>
       <div class="wh-summary__card">
-        <span class="wh-summary__label">日均工时</span>
+        <span class="wh-summary__label">{{ t("view.workloadHeatmap.dailyAvg") }}</span>
         <span class="wh-summary__value">{{ formatHours(data.summary.daily_average_hours) }}</span>
       </div>
     </div>
@@ -58,13 +58,13 @@
     <!-- 加载状态 -->
     <div v-if="loading" class="wh-loading">
       <span class="wh-spinner"></span>
-      <span>加载中...</span>
+      <span>{{ t("view.workloadHeatmap.loading") }}</span>
     </div>
 
     <!-- 空状态 -->
     <div v-else-if="data && data.entries.length === 0" class="wh-empty">
-      <p>该日期范围内暂无工时记录</p>
-      <p class="wh-empty__hint">成员在工作项上登记工时后，热力图将自动展示</p>
+      <p>{{ t("view.workloadHeatmap.empty") }}</p>
+      <p class="wh-empty__hint">{{ t("view.workloadHeatmap.emptyHint") }}</p>
     </div>
 
     <!-- 热力图主体 -->
@@ -91,7 +91,7 @@
             :key="member.user_id"
             class="wh-grid-row"
           >
-            <div class="wh-member-label" :title="`用户 ${member.user_id}`">
+            <div class="wh-member-label" :title="t('view.workloadHeatmap.userTooltip', { id: member.user_id })">
               <span class="wh-member-avatar">{{ getAvatar(member.user_id) }}</span>
               <span class="wh-member-name">#{{ member.user_id }}</span>
               <span class="wh-member-hours">{{ formatHours(member.total_hours) }}</span>
@@ -112,20 +112,20 @@
 
       <!-- 图例 -->
       <div class="wh-legend">
-        <span class="wh-legend-label">少</span>
+        <span class="wh-legend-label">{{ t("view.workloadHeatmap.legendLess") }}</span>
         <div
           v-for="level in 5"
           :key="level"
           class="wh-legend-cell"
           :class="`wh-cell--level-${level - 1}`"
         ></div>
-        <span class="wh-legend-label">多</span>
+        <span class="wh-legend-label">{{ t("view.workloadHeatmap.legendMore") }}</span>
       </div>
     </div>
 
     <!-- 成员排行 -->
     <div v-if="data && data.members.length > 0" class="wh-ranking">
-      <h3 class="wh-ranking__title">成员工时排行</h3>
+      <h3 class="wh-ranking__title">{{ t("view.workloadHeatmap.rankingTitle") }}</h3>
       <div class="wh-ranking__list">
         <div
           v-for="(member, idx) in data.members"
@@ -144,7 +144,7 @@
             ></div>
           </div>
           <span class="wh-ranking__hours">{{ formatHours(member.total_hours) }}</span>
-          <span class="wh-ranking__days">{{ member.day_count }} 天</span>
+          <span class="wh-ranking__days">{{ member.day_count }} {{ t("view.workloadHeatmap.dayUnit") }}</span>
         </div>
       </div>
     </div>
@@ -157,8 +157,10 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { workloadApi, type WorkloadHeatmapData } from "@/api/services/workload";
+import { useTranslation } from "@/composables/useTranslation";
 
 const route = useRoute();
+const { t } = useTranslation();
 const wsId = Number(route.params.workspaceId);
 const projectId = Number(route.params.projectId);
 
@@ -186,8 +188,8 @@ function formatDate(d: Date): string {
 }
 
 function formatHours(h: number): string {
-  if (h < 1) return `${Math.round(h * 60)} 分钟`;
-  return `${h.toFixed(1)} 小时`;
+  if (h < 1) return `${Math.round(h * 60)} ${t("view.workloadHeatmap.minuteUnit")}`;
+  return `${h.toFixed(1)} ${t("view.workloadHeatmap.hourUnit")}`;
 }
 
 // 生成日期范围内的所有日期
@@ -242,7 +244,7 @@ const months = computed(() => {
 
 function formatMonthLabel(ym: string): string {
   const [y, m] = ym.split("-");
-  return `${y}年${Number(m)}月`;
+  return t("view.workloadHeatmap.monthLabel", { year: y, month: Number(m) });
 }
 
 // 构建查找表：user_id -> date -> entry
@@ -295,8 +297,12 @@ function getLevel(hours: number): number {
 
 function getCellTooltip(userId: number, day: string): string {
   const entry = entryMap.value.get(userId)?.get(day);
-  if (!entry) return `${day}\n#${userId}\n无记录`;
-  return `${day}\n#${userId}\n${formatHours(entry.total_hours)} (${entry.log_count} 条记录, ${entry.issue_count} 个工作项)`;
+  if (!entry) return `${day}\n#${userId}\n${t("view.workloadHeatmap.noRecord")}`;
+  return `${day}\n#${userId}\n${t("view.workloadHeatmap.tooltipDetail", {
+    hours: formatHours(entry.total_hours),
+    logs: entry.log_count,
+    issues: entry.issue_count,
+  })}`;
 }
 
 function getAvatar(userId: number): string {

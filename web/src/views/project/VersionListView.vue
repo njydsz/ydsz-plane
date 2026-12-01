@@ -10,10 +10,12 @@ import { useRoute, useRouter } from "vue-router";
 import { versionApi, type Version, type VersionStatus } from "@/api/services/version";
 import { AppBadge, AppButton, AppEmptyState, AppErrorState, AppPageContainer, AppSkeleton, ProgressBar } from "@/components";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
 const route = useRoute();
 const router = useRouter();
+const { t } = useTranslation();
 
 const projectId = computed(() => Number(route.params.projectId));
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
@@ -39,12 +41,12 @@ let wsIdVal = 0;
 
 const STATUS_GROUPS = ["active", "planning", "released", "archived"] as const;
 
-const statusLabel: Record<VersionStatus, string> = {
-  planning: "规划中",
-  active: "进行中",
-  released: "已发布",
-  archived: "已归档",
-};
+const statusLabel = computed<Record<VersionStatus, string>>(() => ({
+  planning: t("version.list.status.planning"),
+  active: t("version.list.status.active"),
+  released: t("version.list.status.released"),
+  archived: t("version.list.status.archived"),
+}));
 
 const statusBadgeVariant: Record<VersionStatus, "warning" | "success" | "info" | "default"> = {
   planning: "warning",
@@ -76,7 +78,7 @@ async function load() {
     versions.value = res.results;
     total.value = res.total;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载版本列表失败";
+    error.value = e instanceof Error ? e.message : t("version.list.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -84,7 +86,7 @@ async function load() {
 
 async function createVersion() {
   if (!form.value.name.trim() || !form.value.semver.trim()) {
-    createError.value = "版本名称和语义版本号不能为空";
+    createError.value = t("version.list.nameSemverRequired");
     return;
   }
   creating.value = true;
@@ -104,14 +106,14 @@ async function createVersion() {
     versions.value = [v, ...versions.value];
     total.value++;
   } catch (e: unknown) {
-    createError.value = e instanceof Error ? e.message : "创建失败";
+    createError.value = e instanceof Error ? e.message : t("version.list.createFailed");
   } finally {
     creating.value = false;
   }
 }
 
 async function deleteVersion(v: Version) {
-  if (!await confirm({ title: "删除版本", message: `确定删除版本「${v.name}」吗？此操作不可撤销。`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("version.list.deleteTitle"), message: t("version.list.deleteConfirm", { name: v.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   deletingId.value = v.id;
   try {
     const wsId = await resolveWsId();
@@ -119,7 +121,7 @@ async function deleteVersion(v: Version) {
     versions.value = versions.value.filter((x) => x.id !== v.id);
     total.value--;
   } catch (e: unknown) {
-    alert(e instanceof Error ? e.message : "删除失败");
+    alert(e instanceof Error ? e.message : t("version.list.deleteFailed"));
   } finally {
     deletingId.value = null;
   }
@@ -156,8 +158,8 @@ onMounted(load);
     <!-- Header -->
     <header class="header">
       <div>
-        <h1 class="header__title">版本</h1>
-        <p class="header__hint">规划与追踪版本发布节奏</p>
+        <h1 class="header__title">{{ t('version.list.title') }}</h1>
+        <p class="header__hint">{{ t('version.list.subtitle') }}</p>
       </div>
       <div class="header__actions">
         <AppButton
@@ -165,7 +167,7 @@ onMounted(load);
           size="sm"
           @click="showCreate = true"
         >
-          + 新建版本
+          {{ t('version.list.createBtn') }}
         </AppButton>
       </div>
     </header>
@@ -173,16 +175,16 @@ onMounted(load);
     <!-- Create panel -->
     <div v-if="showCreate" class="create-panel" @keydown.escape="showCreate = false">
       <div class="create-panel__inner">
-        <h3 class="create-panel__title">新建版本</h3>
+        <h3 class="create-panel__title">{{ t('version.list.newVersion') }}</h3>
         <form class="create-form" @submit.prevent="createVersion">
           <div class="create-form__row">
             <label class="create-form__field">
               <span class="create-form__label">
-                版本名称 <span class="create-form__required">*</span>
+                {{ t('version.list.nameLabel') }} <span class="create-form__required">*</span>
               </span>
               <input
                 v-model="form.name"
-                placeholder="例如：v1.0 正式版"
+                :placeholder="t('version.list.namePlaceholder')"
                 maxlength="120"
                 class="create-form__input"
                 autofocus
@@ -190,18 +192,18 @@ onMounted(load);
             </label>
             <label class="create-form__field">
               <span class="create-form__label">
-                语义版本号 <span class="create-form__required">*</span>
+                {{ t('version.list.semverLabel') }} <span class="create-form__required">*</span>
               </span>
               <input
                 v-model="form.semver"
-                placeholder="例如：1.0.0"
+                :placeholder="t('version.list.semverPlaceholder')"
                 maxlength="50"
                 class="create-form__input create-form__input--mono"
               />
             </label>
           </div>
           <label class="create-form__field">
-            <span class="create-form__label">目标日期</span>
+            <span class="create-form__label">{{ t('version.list.targetDate') }}</span>
             <input
               v-model="form.target_date"
               type="date"
@@ -210,7 +212,7 @@ onMounted(load);
           </label>
           <div class="create-form__row">
             <label class="create-form__field">
-              <span class="create-form__label">开始时间</span>
+              <span class="create-form__label">{{ t('version.list.startDate') }}</span>
               <input
                 v-model="form.start_date"
                 type="date"
@@ -218,7 +220,7 @@ onMounted(load);
               />
             </label>
             <label class="create-form__field">
-              <span class="create-form__label">结束时间</span>
+              <span class="create-form__label">{{ t('version.list.endDate') }}</span>
               <input
                 v-model="form.end_date"
                 type="date"
@@ -227,10 +229,10 @@ onMounted(load);
             </label>
           </div>
           <label class="create-form__field">
-            <span class="create-form__label">描述（可选）</span>
+            <span class="create-form__label">{{ t('version.list.descriptionOptional') }}</span>
             <textarea
               v-model="form.description"
-              placeholder="版本目标与范围简述"
+              :placeholder="t('version.list.descriptionPlaceholder')"
               maxlength="2000"
               rows="2"
               class="create-form__input"
@@ -239,10 +241,10 @@ onMounted(load);
           <div v-if="createError" class="create-form__error">{{ createError }}</div>
           <div class="create-form__footer">
             <AppButton variant="secondary" size="sm" @click="showCreate = false">
-              取消
+              {{ t('common.cancel') }}
             </AppButton>
             <AppButton variant="primary" size="sm" type="submit" :loading="creating">
-              创建
+              {{ t('common.create') }}
             </AppButton>
           </div>
         </form>
@@ -256,7 +258,7 @@ onMounted(load);
         :class="{ 'tabs__tab--active': filterStatus === '' }"
         @click="setFilter('')"
       >
-        全部
+        {{ t('common.all') }}
         <span class="tabs__count">{{ total }}</span>
       </button>
       <button
@@ -284,11 +286,11 @@ onMounted(load);
     <AppEmptyState
       v-else-if="versions.length === 0"
       icon="📦"
-      :title="filterStatus ? `暂无「${statusLabel[filterStatus as VersionStatus]}」状态的版本` : '暂无版本'"
-      description="点击「新建版本」开始规划第一个版本"
+      :title="filterStatus ? t('version.list.emptyFiltered', { status: statusLabel[filterStatus as VersionStatus] }) : t('version.list.empty')"
+      :description="t('version.list.emptyDesc')"
     >
       <AppButton variant="primary" size="sm" @click="showCreate = true">
-        新建版本
+        {{ t('version.list.newVersion') }}
       </AppButton>
     </AppEmptyState>
 
@@ -319,7 +321,12 @@ onMounted(load);
             :percent="Math.round((v.progress.completion_rate ?? 0) * 100)"
             size="sm"
             :color="(v.progress.completion_rate ?? 0) >= 0.8 ? 'var(--success-500)' : 'var(--warning-500)'"
-            :label="`${v.progress.done_points}/${v.progress.total_points} 故事点  ·  ${v.progress.done_issues}/${v.progress.total_issues} 需求/任务/缺陷`"
+            :label="t('version.list.progressLabel', {
+              donePoints: v.progress.done_points,
+              totalPoints: v.progress.total_points,
+              doneIssues: v.progress.done_issues,
+              totalIssues: v.progress.total_issues,
+            })"
           />
         </div>
 
@@ -329,10 +336,10 @@ onMounted(load);
             📅 {{ v.start_date }} ~ {{ v.end_date }}
           </span>
           <span v-if="v.target_date" class="card__date">
-            🎯 目标 {{ v.target_date }}
+            🎯 {{ t('version.list.targetShort') }} {{ v.target_date }}
           </span>
           <span class="card__sprint-count">
-            {{ v.sprints?.length ?? 0 }} 个迭代
+            {{ t('version.list.sprintCount', { count: v.sprints?.length ?? 0 }) }}
           </span>
           <span
 v-if="v.quality" class="card__quality" :class="{
@@ -340,7 +347,7 @@ v-if="v.quality" class="card__quality" :class="{
             'card__quality--fail': !v.quality.pass_quality_gate,
           }"
 >
-            {{ v.quality.pass_quality_gate ? '✓ 质量通过' : '✗ 质量未通过' }}
+            {{ v.quality.pass_quality_gate ? t('version.list.qualityPass') : t('version.list.qualityFail') }}
           </span>
         </div>
 
@@ -351,7 +358,7 @@ v-if="v.quality" class="card__quality" :class="{
             class="card__action"
             @click="openDelivery(v)"
           >
-            交付报告
+            {{ t('version.list.deliveryReport') }}
           </button>
           <button
             v-if="v.status === 'planning' || v.status === 'archived'"
@@ -359,7 +366,7 @@ v-if="v.quality" class="card__quality" :class="{
             :disabled="deletingId === v.id"
             @click="deleteVersion(v)"
           >
-            {{ deletingId === v.id ? '删除中...' : '删除' }}
+            {{ deletingId === v.id ? t('version.list.deleting') : t('common.delete') }}
           </button>
         </div>
       </article>

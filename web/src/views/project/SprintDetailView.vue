@@ -20,6 +20,7 @@ import {
   type SprintVelocity,
 } from "@/api/services/sprint";
 import { useWorkspaceContext } from "@/composables/useWorkspaceContext";
+import { useTranslation } from "@/composables/useTranslation";
 import SprintStatusBadge from "@/components/sprint/SprintStatusBadge.vue";
 import SprintAnalyticsView from "./SprintAnalyticsView.vue";
 import { AppButton, AppLoadingState, AppErrorState, AppEmptyState } from "@/components";
@@ -35,6 +36,7 @@ const projectId = computed(() => Number(route.params.projectId));
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
 const sprintId = computed(() => Number(route.params.sprintId));
 const { wsId, ready } = useWorkspaceContext();
+const { t } = useTranslation();
 
 /* ------------------------------------------------------------------ */
 /* 状态                                                                 */
@@ -76,7 +78,7 @@ async function load() {
     const listRes = await sprintApi.listSprints(wsId.value, projectId.value, { status: "planned" });
     plannedSprints.value = listRes.results.filter((s) => s.id !== sprintId.value);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("sprint.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -94,7 +96,7 @@ async function startSprint() {
     sprint.value = await sprintApi.startSprint(wsId.value, projectId.value, sprint.value.id);
     await load();
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "启动失败";
+    error.value = e instanceof Error ? e.message : t("sprint.startFailed");
   } finally {
     busy.value = false;
   }
@@ -119,7 +121,7 @@ function openComplete() {
 async function submitComplete() {
   if (!sprint.value) return;
   if (strategy.value === "next_sprint" && nextSprintId.value == null) {
-    completeError.value = "请选择目标迭代";
+    completeError.value = t("sprint.selectTarget");
     return;
   }
   busy.value = true;
@@ -132,7 +134,7 @@ async function submitComplete() {
     showComplete.value = false;
     await load();
   } catch (e: unknown) {
-    completeError.value = e instanceof Error ? e.message : "结束失败";
+    completeError.value = e instanceof Error ? e.message : t("sprint.completeFailed");
   } finally {
     busy.value = false;
   }
@@ -170,7 +172,7 @@ function openEdit() {
 async function saveEdit() {
   if (!sprint.value) return;
   if (!editForm.value.name.trim()) {
-    editError.value = "迭代名称不能为空";
+    editError.value = t("sprint.nameRequired");
     return;
   }
   busy.value = true;
@@ -188,7 +190,7 @@ async function saveEdit() {
     showEdit.value = false;
     await load();
   } catch (e: unknown) {
-    editError.value = e instanceof Error ? e.message : "保存失败";
+    editError.value = e instanceof Error ? e.message : t("sprint.saveFailed");
   } finally {
     busy.value = false;
   }
@@ -198,7 +200,15 @@ async function saveEdit() {
 /* 工具                                                                 */
 /* ------------------------------------------------------------------ */
 
-const typeLabel: Record<string, string> = { epic: "史", requirement: "需", task: "任", defect: "缺" };
+function typeShort(tc: string): string {
+  const m: Record<string, string> = {
+    epic: "sprint.typeShort.epic",
+    requirement: "sprint.typeShort.requirement",
+    task: "sprint.typeShort.task",
+    defect: "sprint.typeShort.defect",
+  };
+  return m[tc] ? t(m[tc]) : "?";
+}
 
 function fmtDate(s?: string) {
   return s ? s.slice(0, 10) : "?";
@@ -233,20 +243,20 @@ watch(ready, (r) => {
         <template v-if="sprint">
           <!-- planned：编辑 + 启动 -->
           <template v-if="sprint.status === 'planned'">
-            <AppButton variant="secondary" :disabled="busy" @click="openEdit">编辑</AppButton>
+            <AppButton variant="secondary" :disabled="busy" @click="openEdit">{{ t('common.edit') }}</AppButton>
             <AppButton :loading="busy" :disabled="busy" @click="startSprint">
-              {{ busy ? "处理中..." : "启动迭代" }}
+              {{ busy ? t('view.sprintDetail.processing') : t('view.sprintDetail.start') }}
             </AppButton>
           </template>
           <!-- active：站会 / 排期规划 / 结束 -->
           <template v-else-if="sprint.status === 'active'">
             <AppButton variant="secondary" @click="router.push(`/${workspaceId}/projects/${projectId}/sprints/${sprint.id}/standup`)">
-              站会模式
+              {{ t('view.sprintDetail.standupMode') }}
             </AppButton>
-            <AppButton variant="secondary" @click="goPlanning">排期规划</AppButton>
-            <AppButton variant="danger" :disabled="busy" @click="openComplete">结束迭代</AppButton>
+            <AppButton variant="secondary" @click="goPlanning">{{ t('view.sprintDetail.planning') }}</AppButton>
+            <AppButton variant="danger" :disabled="busy" @click="openComplete">{{ t('view.sprintDetail.complete') }}</AppButton>
           </template>
-          <AppButton v-else variant="secondary" disabled>已结束</AppButton>
+          <AppButton v-else variant="secondary" disabled>{{ t('view.sprintDetail.ended') }}</AppButton>
         </template>
       </div>
     </header>
@@ -255,10 +265,10 @@ watch(ready, (r) => {
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
     <AppEmptyState
       v-else-if="!sprint"
-      title="迭代不存在或已被删除"
-      description="请检查迭代 ID 是否正确"
+      :title="t('view.sprintDetail.notFoundTitle')"
+      :description="t('view.sprintDetail.notFoundDesc')"
     >
-      <AppButton variant="secondary" @click="router.back()">返回</AppButton>
+      <AppButton variant="secondary" @click="router.back()">{{ t('common.back') }}</AppButton>
     </AppEmptyState>
 
     <div v-else class="content">
@@ -274,29 +284,29 @@ watch(ready, (r) => {
 
       <!-- 需求/任务/缺陷列表 -->
       <section class="issues-card">
-        <h2>需求/任务/缺陷 ({{ issues.length }})</h2>
+        <h2>{{ t('view.sprintDetail.issuesTitle', { count: issues.length }) }}</h2>
         <div class="issues-list">
           <div v-for="iss in issues" :key="iss.issue_id" class="issue-row" :class="{ 'issue-row--midway': iss.added_midway }">
             <span class="type-badge" :class="`type-${iss.type_code}`">
-              {{ typeLabel[iss.type_code] ?? "?" }}
+              {{ typeShort(iss.type_code) }}
             </span>
             <span class="name">{{ iss.name }}</span>
-            <span v-if="iss.added_midway" class="midway-badge" title="迭代启动后中途加入">中途加入</span>
+            <span v-if="iss.added_midway" class="midway-badge" :title="t('view.sprintDetail.midwayBadgeTitle')">{{ t('view.sprintDetail.midwayBadge') }}</span>
             <span :style="{ color: iss.state_color }" class="state">{{ iss.state_name }}</span>
             <span v-if="iss.point != null" class="point">{{ iss.point }}pt</span>
           </div>
-          <div v-if="issues.length === 0" class="empty">暂无需求/任务/缺陷。前往 <a @click="goPlanning">排期规划</a></div>
+          <div v-if="issues.length === 0" class="empty">{{ t('view.sprintDetail.noIssuesPrefix') }} <a @click="goPlanning">{{ t('view.sprintDetail.planningLink') }}</a></div>
         </div>
       </section>
 
       <!-- 复盘数据 -->
       <section v-if="sprint.review_snapshot" class="review-card">
-        <h2>复盘数据</h2>
+        <h2>{{ t('view.sprintDetail.reviewTitle') }}</h2>
         <div class="review-stats">
-          <div class="stat"><span class="num">{{ (sprint.review_snapshot.completion_rate * 100).toFixed(0) }}%</span><span class="label">完成率</span></div>
-          <div class="stat"><span class="num">{{ sprint.review_snapshot.completed_points }}/{{ sprint.review_snapshot.committed_points }}</span><span class="label">完成/承诺 故事点</span></div>
-          <div class="stat"><span class="num">{{ sprint.review_snapshot.completed_issues }}/{{ sprint.review_snapshot.committed_issues }}</span><span class="label">完成/承诺 需求/任务/缺陷</span></div>
-          <div class="stat"><span class="num">+{{ sprint.review_snapshot.joined_issues }}</span><span class="label">中途加入</span></div>
+          <div class="stat"><span class="num">{{ (sprint.review_snapshot.completion_rate * 100).toFixed(0) }}%</span><span class="label">{{ t('view.sprintDetail.completionRate') }}</span></div>
+          <div class="stat"><span class="num">{{ sprint.review_snapshot.completed_points }}/{{ sprint.review_snapshot.committed_points }}</span><span class="label">{{ t('view.sprintDetail.pointsCommitted') }}</span></div>
+          <div class="stat"><span class="num">{{ sprint.review_snapshot.completed_issues }}/{{ sprint.review_snapshot.committed_issues }}</span><span class="label">{{ t('view.sprintDetail.issuesCommitted') }}</span></div>
+          <div class="stat"><span class="num">+{{ sprint.review_snapshot.joined_issues }}</span><span class="label">{{ t('view.sprintDetail.joinedMidway') }}</span></div>
         </div>
       </section>
     </div>
@@ -305,28 +315,28 @@ watch(ready, (r) => {
     <div v-if="showEdit" class="modal-overlay" @click.self="showEdit = false">
       <div class="modal">
         <header>
-          <h2>编辑迭代</h2>
+          <h2>{{ t('sprint.form.editModalTitle') }}</h2>
           <button class="close" @click="showEdit = false">×</button>
         </header>
         <form @submit.prevent="saveEdit">
-          <label>名称 <span class="req">*</span>
+          <label>{{ t('sprint.form.name') }} <span class="req">*</span>
             <input v-model="editForm.name" maxlength="80" />
           </label>
-          <label>目标
+          <label>{{ t('sprint.form.goal') }}
             <input v-model="editForm.goal" maxlength="500" />
           </label>
           <div class="row">
-            <label>开始日期 <input v-model="editForm.start_date" type="date" /></label>
-            <label>结束日期 <input v-model="editForm.end_date" type="date" /></label>
+            <label>{{ t('sprint.form.startDate') }} <input v-model="editForm.start_date" type="date" /></label>
+            <label>{{ t('sprint.form.endDate') }} <input v-model="editForm.end_date" type="date" /></label>
           </div>
-          <label>容量（故事点）
+          <label>{{ t('sprint.form.capacity') }}
             <input v-model.number="editForm.capacity" type="number" min="0" step="1" />
           </label>
           <div v-if="editError" class="error">{{ editError }}</div>
           <footer>
-            <AppButton type="button" variant="secondary" @click="showEdit = false">取消</AppButton>
+            <AppButton type="button" variant="secondary" @click="showEdit = false">{{ t('common.cancel') }}</AppButton>
             <AppButton type="submit" :loading="busy" :disabled="busy">
-              {{ busy ? "保存中..." : "保存" }}
+              {{ busy ? t('sprint.form.saving') : t('common.save') }}
             </AppButton>
           </footer>
         </form>
@@ -337,45 +347,45 @@ watch(ready, (r) => {
     <div v-if="showComplete" class="modal-overlay" @click.self="showComplete = false">
       <div class="modal">
         <header>
-          <h2>结束迭代</h2>
+          <h2>{{ t('view.sprintDetail.complete') }}</h2>
           <button class="close" @click="showComplete = false">×</button>
         </header>
         <form @submit.prevent="submitComplete">
-          <p class="hint">选择未完成任务的处理策略：</p>
+          <p class="hint">{{ t('view.sprintDetail.completeHint') }}</p>
           <label class="radio">
             <input v-model="strategy" type="radio" value="backlog" />
             <div>
-              <strong>退回 Backlog</strong>
-              <span>未完成任务从当前迭代移除，回到 Backlog 池</span>
+              <strong>{{ t('view.sprintDetail.backlogOption') }}</strong>
+              <span>{{ t('view.sprintDetail.backlogDesc') }}</span>
             </div>
           </label>
           <label class="radio">
             <input v-model="strategy" type="radio" value="next_sprint" />
             <div>
-              <strong>移至下一迭代</strong>
-              <span>未完成任务结转至指定的计划中迭代</span>
+              <strong>{{ t('view.sprintDetail.nextSprintOption') }}</strong>
+              <span>{{ t('view.sprintDetail.nextSprintDesc') }}</span>
             </div>
           </label>
           <label v-if="strategy === 'next_sprint'" class="next-select">
-            目标迭代
+            {{ t('view.sprintDetail.targetSprint') }}
             <select v-model.number="nextSprintId">
               <option v-for="sp in plannedSprints" :key="sp.id" :value="sp.id">{{ sp.name }}</option>
-              <option v-if="plannedSprints.length === 0" value="" disabled>暂无计划中的迭代，请先创建</option>
+              <option v-if="plannedSprints.length === 0" value="" disabled>{{ t('view.sprintDetail.noPlannedSprint') }}</option>
             </select>
           </label>
           <label class="radio">
             <input v-model="strategy" type="radio" value="keep" />
             <div>
-              <strong>仅归档</strong>
-              <span>保留在原迭代但关闭关联</span>
+              <strong>{{ t('view.sprintDetail.keepOption') }}</strong>
+              <span>{{ t('view.sprintDetail.keepDesc') }}</span>
             </div>
           </label>
 
           <div v-if="completeError" class="error">{{ completeError }}</div>
           <footer>
-            <AppButton type="button" variant="secondary" @click="showComplete = false">取消</AppButton>
+            <AppButton type="button" variant="secondary" @click="showComplete = false">{{ t('common.cancel') }}</AppButton>
             <AppButton type="submit" variant="danger" :loading="busy" :disabled="busy">
-              {{ busy ? "处理中..." : "确认结束" }}
+              {{ busy ? t('view.sprintDetail.processing') : t('view.sprintDetail.confirmEnd') }}
             </AppButton>
           </footer>
         </form>

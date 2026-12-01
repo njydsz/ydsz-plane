@@ -15,11 +15,13 @@ import { computed, onMounted, ref } from "vue";
 import { moduleApi, type CreateModuleInput, type Module, type UpdateModuleInput } from "@/api/services/module";
 import { workspaceApi, type Member } from "@/api/services/workspace";
 import { AppButton, AppCard, AppEmptyState, AppErrorState, AppLoadingState, AppPageContainer, DynamicIcon } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 import { toast } from "@/lib/toast";
 
 import ModuleFormModal from "./ModuleFormModal.vue";
 
 // ---- route props ----
+const { t } = useTranslation();
 const props = defineProps<{
   workspaceId: number;
   projectId: number;
@@ -49,7 +51,7 @@ async function loadAll() {
     modules.value = mods;
     members.value = mems;
   } catch (e: any) {
-    error.value = e?.message ?? "加载模块列表失败";
+    error.value = e?.message ?? t("module.list.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -75,15 +77,15 @@ async function handleSubmit(payload: CreateModuleInput | UpdateModuleInput) {
   try {
     if (editingModule.value) {
       await moduleApi.update(props.workspaceId, props.projectId, editingModule.value.id, payload);
-      toast.success("模块已更新");
+      toast.success(t("module.list.updateSuccess"));
     } else {
       await moduleApi.create(props.workspaceId, props.projectId, payload as CreateModuleInput);
-      toast.success("模块已创建");
+      toast.success(t("module.list.createSuccess"));
     }
     showForm.value = false;
     await loadAll();
   } catch (e: any) {
-    toast.error(e?.message ?? "保存失败");
+    toast.error(e?.message ?? t("module.list.saveFailed"));
   }
 }
 
@@ -100,11 +102,11 @@ async function confirmDelete() {
   deleting.value = true;
   try {
     await moduleApi.remove(props.workspaceId, props.projectId, deleteTarget.value.id);
-    toast.success("模块已删除");
+    toast.success(t("module.list.deleteSuccess"));
     deleteTarget.value = null;
     await loadAll();
   } catch (e: any) {
-    toast.error(e?.message ?? "删除失败");
+    toast.error(e?.message ?? t("module.list.deleteFailed"));
   } finally {
     deleting.value = false;
   }
@@ -118,10 +120,10 @@ async function toggleArchive(mod: Module) {
   try {
     const newStatus = mod.status === "archived" ? "active" : "archived";
     await moduleApi.update(props.workspaceId, props.projectId, mod.id, { status: newStatus });
-    toast.success(newStatus === "archived" ? "模块已归档" : "模块已恢复");
+    toast.success(newStatus === "archived" ? t("module.list.archiveSuccess") : t("module.list.restoreSuccess"));
     await loadAll();
   } catch (e: any) {
-    toast.error(e?.message ?? "操作失败");
+    toast.error(e?.message ?? t("common.failed"));
   } finally {
     archivingId.value = null;
   }
@@ -138,13 +140,13 @@ const activeCount = computed(() => modules.value.filter((m) => m.status !== "arc
     <!-- 顶部标题 + 操作栏 -->
     <header class="modules-view__header">
       <div>
-        <h1 class="modules-view__title">模块管理</h1>
+        <h1 class="modules-view__title">{{ t('module.list.title') }}</h1>
         <p class="modules-view__subtitle">
-          管理项目模块，为需求/任务/缺陷划分分类维度 · 共 {{ modules.length }} 个模块（{{ activeCount }} 个启用）
+          {{ t('module.list.subtitle', { total: modules.length, active: activeCount }) }}
         </p>
       </div>
       <AppButton variant="primary" size="sm" @click="openCreate">
-        <DynamicIcon name="Plus" :size="14" /> 新建模块
+        <DynamicIcon name="Plus" :size="14" /> {{ t('module.list.newModule') }}
       </AppButton>
     </header>
 
@@ -164,7 +166,7 @@ const activeCount = computed(() => modules.value.filter((m) => m.status !== "arc
       <AppEmptyState
         v-if="modules.length === 0"
         scenario="modules"
-        cta-text="新建第一个模块"
+        :cta-text="t('module.list.firstModuleCta')"
         class="table-card__empty"
         @cta-click="openCreate"
       />
@@ -174,12 +176,12 @@ const activeCount = computed(() => modules.value.filter((m) => m.status !== "arc
         <table class="module-table">
           <thead>
             <tr>
-              <th class="col--name">模块名称</th>
-              <th class="col--desc">描述</th>
-              <th class="col--lead">负责人</th>
-              <th class="col--count">关联需求/任务/缺陷数</th>
-              <th class="col--status">状态</th>
-              <th class="col--actions">操作</th>
+              <th class="col--name">{{ t('module.list.nameCol') }}</th>
+              <th class="col--desc">{{ t('common.description') }}</th>
+              <th class="col--lead">{{ t('module.list.leadCol') }}</th>
+              <th class="col--count">{{ t('module.list.issueCountCol') }}</th>
+              <th class="col--status">{{ t('common.status') }}</th>
+              <th class="col--actions">{{ t('common.actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -219,7 +221,7 @@ const activeCount = computed(() => modules.value.filter((m) => m.status !== "arc
                   class="status-tag"
                   :class="mod.status === 'archived' ? 'status--archived' : 'status--active'"
                 >
-                  {{ mod.status === "archived" ? "已归档" : "启用中" }}
+                  {{ mod.status === "archived" ? t('module.list.archivedStatus') : t('module.list.activeStatus') }}
                 </span>
               </td>
 
@@ -227,25 +229,25 @@ const activeCount = computed(() => modules.value.filter((m) => m.status !== "arc
               <td class="cell--actions">
                 <button
                   class="op-btn"
-                  title="编辑"
+                  :title="t('common.edit')"
                   @click="openEdit(mod)"
                 >
-                  编辑
+                  {{ t('common.edit') }}
                 </button>
                 <button
                   class="op-btn"
                   :disabled="archivingId === mod.id"
-                  :title="mod.status === 'archived' ? '恢复' : '归档'"
+                  :title="mod.status === 'archived' ? t('module.list.restore') : t('module.list.archive')"
                   @click="toggleArchive(mod)"
                 >
-                  {{ archivingId === mod.id ? "处理中…" : mod.status === "archived" ? "恢复" : "归档" }}
+                  {{ archivingId === mod.id ? t('module.list.processing') : (mod.status === "archived" ? t('module.list.restore') : t('module.list.archive')) }}
                 </button>
                 <button
                   class="op-btn op-btn--danger"
-                  title="删除"
+                  :title="t('common.delete')"
                   @click="askDelete(mod)"
                 >
-                  删除
+                  {{ t('common.delete') }}
                 </button>
               </td>
             </tr>
@@ -278,10 +280,10 @@ const activeCount = computed(() => modules.value.filter((m) => m.status !== "arc
           aria-describedby="delete-confirm-desc"
         >
           <header class="confirm-dialog__header">
-            <h2 id="delete-confirm-title" class="confirm-dialog__title">确认删除模块</h2>
+            <h2 id="delete-confirm-title" class="confirm-dialog__title">{{ t('module.list.deleteTitle') }}</h2>
             <button
               class="confirm-dialog__close"
-              aria-label="关闭"
+              :aria-label="t('common.close')"
               @click="deleteTarget = null"
             >
               <DynamicIcon name="X" :size="18" />
@@ -289,9 +291,7 @@ const activeCount = computed(() => modules.value.filter((m) => m.status !== "arc
           </header>
           <div class="confirm-dialog__body">
             <p id="delete-confirm-desc" class="confirm-dialog__text">
-              确定要删除模块
-              <strong>「{{ deleteTarget.name }}」</strong>
-              吗？删除后不可撤销。关联需求/任务/缺陷的模块引用会自动清除。
+              {{ t('module.list.deleteConfirm', { name: deleteTarget.name }) }}
             </p>
           </div>
           <footer class="confirm-dialog__footer">
@@ -300,7 +300,7 @@ const activeCount = computed(() => modules.value.filter((m) => m.status !== "arc
               variant="secondary"
               @click="deleteTarget = null"
             >
-              取消
+              {{ t('common.cancel') }}
             </AppButton>
             <AppButton
               type="button"
@@ -309,7 +309,7 @@ const activeCount = computed(() => modules.value.filter((m) => m.status !== "arc
               :disabled="deleting"
               @click="confirmDelete"
             >
-              {{ deleting ? "删除中…" : "确认删除" }}
+              {{ deleting ? t('module.list.deleting') : t('module.list.confirmDeleteBtn') }}
             </AppButton>
           </footer>
         </div>

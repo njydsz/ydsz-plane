@@ -5,12 +5,12 @@
     <!-- 页头 -->
     <div class="tpl-header">
       <div class="tpl-header__left">
-        <h2 class="tpl-title">内容模板库</h2>
-        <p class="tpl-subtitle">管理需求/任务/缺陷模板，创建时从模板快速填充</p>
+        <h2 class="tpl-title">{{ t('view.contentTemplate.title') }}</h2>
+        <p class="tpl-subtitle">{{ t('view.contentTemplate.subtitle') }}</p>
       </div>
       <div class="tpl-header__right">
         <button class="tpl-btn tpl-btn--primary" @click="openCreateModal">
-          + 新建模板
+          {{ t('view.contentTemplate.newTemplate') }}
         </button>
       </div>
     </div>
@@ -24,20 +24,20 @@
         :class="{ 'tpl-tab--active': activeType === tab.key }"
         @click="activeType = tab.key"
       >
-        {{ tab.label }}
+        {{ t(tab.labelKey) }}
       </button>
     </div>
 
     <!-- 加载状态 -->
     <div v-if="loading" class="tpl-loading">
       <span class="tpl-spinner"></span>
-      <span>加载中...</span>
+      <span>{{ t('common.loading') }}</span>
     </div>
 
     <!-- 空状态 -->
     <div v-else-if="filteredTemplates.length === 0" class="tpl-empty">
-      <p>暂无{{ typeLabel }}模板</p>
-      <p class="tpl-empty__hint">点击"新建模板"按钮，将常用工作项结构保存为模板</p>
+      <p>{{ t('view.contentTemplate.emptyTitle', { type: typeLabel }) }}</p>
+      <p class="tpl-empty__hint">{{ t('view.contentTemplate.emptyHint') }}</p>
     </div>
 
     <!-- 模板列表 -->
@@ -49,20 +49,20 @@
       >
         <div class="tpl-card__header">
           <span class="tpl-card__name">{{ tpl.name }}</span>
-          <span v-if="tpl.is_default" class="tpl-card__badge">默认</span>
+          <span v-if="tpl.is_default" class="tpl-card__badge">{{ t('view.contentTemplate.defaultBadge') }}</span>
         </div>
         <div class="tpl-card__type">{{ typeLabel }}</div>
         <!-- eslint-disable-next-line vue/no-v-html -- 模板预存用户提交的 HTML，预览截断展示 -->
         <div v-if="tpl.content_html" class="tpl-card__preview" v-html="truncateHtml(tpl.content_html, 120)"></div>
         <div class="tpl-card__meta">
-          创建于 {{ formatDate(tpl.created_at) }}
+          {{ t('view.contentTemplate.createdAtLabel', { date: formatDate(tpl.created_at) }) }}
         </div>
         <div class="tpl-card__actions">
           <button class="tpl-btn tpl-btn--ghost tpl-btn--sm" @click="openEditModal(tpl)">
-            编辑
+            {{ t('common.edit') }}
           </button>
           <button class="tpl-btn tpl-btn--ghost tpl-btn--sm tpl-btn--danger" @click="confirmDelete(tpl)">
-            删除
+            {{ t('common.delete') }}
           </button>
         </div>
       </div>
@@ -72,78 +72,76 @@
     <div v-if="showModal" class="tpl-modal-overlay" @click.self="closeModal">
       <div class="tpl-modal">
         <div class="tpl-modal__header">
-          <h3>{{ editingTpl ? "编辑模板" : "新建模板" }}</h3>
+          <h3>{{ editingTpl ? t('view.contentTemplate.editTemplate') : t('view.contentTemplate.createTemplate') }}</h3>
           <button class="tpl-modal__close" @click="closeModal">×</button>
         </div>
         <div class="tpl-modal__body">
           <div class="tpl-form-group">
-            <label>模板名称 <span class="tpl-required">*</span></label>
+            <label>{{ t('view.contentTemplate.templateName') }} <span class="tpl-required">*</span></label>
             <input
               v-model="form.name"
               type="text"
               class="tpl-input"
-              placeholder="如：标准需求模板、紧急缺陷模板"
+              :placeholder="t('view.contentTemplate.templateNamePlaceholder')"
               maxlength="255"
             />
           </div>
           <div class="tpl-form-group">
-            <label>模板类型 <span class="tpl-required">*</span></label>
+            <label>{{ t('view.contentTemplate.templateType') }} <span class="tpl-required">*</span></label>
             <div class="tpl-type-select">
               <button
-                v-for="t in types"
-                :key="t.key"
+                v-for="typeItem in types"
+                :key="typeItem.key"
                 class="tpl-type-btn"
-                :class="{ 'tpl-type-btn--active': form.template_type === t.key }"
+                :class="{ 'tpl-type-btn--active': form.template_type === typeItem.key }"
                 :disabled="editingTpl !== null"
-                @click="form.template_type = t.key"
+                @click="form.template_type = typeItem.key"
               >
-                {{ t.label }}
+                {{ t(typeItem.labelKey) }}
               </button>
             </div>
           </div>
           <div class="tpl-form-group">
-            <label>标题模板</label>
+            <label>{{ t('view.contentTemplate.titleTemplate') }}</label>
             <input
               v-model="form.content_json.name"
               type="text"
               class="tpl-input"
-              placeholder="支持变量：{date} {project} {user}"
+              :placeholder="t('view.contentTemplate.titleTemplatePlaceholder')"
             />
           </div>
           <div class="tpl-form-group">
-            <label>描述内容 (HTML)</label>
+            <label>{{ t('view.contentTemplate.descriptionHtml') }}</label>
             <textarea
               v-model="form.content_html"
               class="tpl-textarea"
               rows="6"
-              placeholder="模板描述内容，支持 HTML 格式"
+              :placeholder="t('view.contentTemplate.descriptionPlaceholder')"
             ></textarea>
           </div>
           <div class="tpl-form-group">
-            <label>优先级</label>
+            <label>{{ t('issue.priority') }}</label>
             <select v-model="form.content_json.priority" class="tpl-input">
-              <option value="">不设置</option>
-              <option value="urgent">紧急</option>
-              <option value="high">高</option>
-              <option value="medium">中</option>
-              <option value="low">低</option>
+              <option v-for="opt in priorityOptions" :key="opt.value" :value="opt.value">
+                {{ t(opt.labelKey) }}
+              </option>
             </select>
           </div>
           <div class="tpl-form-group tpl-form-group--row">
             <label class="tpl-checkbox-label">
               <input v-model="form.is_default" type="checkbox" />
-              <span>设为默认模板</span>
+              <span>{{ t('view.contentTemplate.setDefault') }}</span>
             </label>
           </div>
         </div>
         <div class="tpl-modal__footer">
-          <button class="tpl-btn tpl-btn--ghost" @click="closeModal">取消</button>
+          <button class="tpl-btn tpl-btn--ghost" @click="closeModal">{{ t('common.cancel') }}</button>
           <button
             class="tpl-btn tpl-btn--primary"
             :disabled="saving || !form.name"
             @click="saveTpl"
           >
-            {{ saving ? "保存中..." : "保存" }}
+            {{ saving ? t('common.saving') : t('common.save') }}
           </button>
         </div>
       </div>
@@ -159,8 +157,10 @@ import { useRoute } from "vue-router";
 import { contentTemplateApi, type ContentTemplate, type CreateTemplateRequest } from "@/api/services/contentTemplate";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const wsId = Number(route.params.workspaceId);
 const projectId = Number(route.params.projectId);
@@ -174,16 +174,24 @@ const showModal = ref(false);
 const editingTpl = ref<ContentTemplate | null>(null);
 
 const tabs = [
-  { key: "" as const, label: "全部" },
-  { key: "requirement" as const, label: "需求" },
-  { key: "task" as const, label: "任务" },
-  { key: "defect" as const, label: "缺陷" },
+  { key: "" as const, labelKey: "common.all" },
+  { key: "requirement" as const, labelKey: "issue.typeRequirement" },
+  { key: "task" as const, labelKey: "issue.typeTask" },
+  { key: "defect" as const, labelKey: "issue.typeDefect" },
 ];
 
 const types = [
-  { key: "requirement" as const, label: "需求" },
-  { key: "task" as const, label: "任务" },
-  { key: "defect" as const, label: "缺陷" },
+  { key: "requirement" as const, labelKey: "issue.typeRequirement" },
+  { key: "task" as const, labelKey: "issue.typeTask" },
+  { key: "defect" as const, labelKey: "issue.typeDefect" },
+];
+
+const priorityOptions = [
+  { value: "", labelKey: "view.contentTemplate.priorityUnset" },
+  { value: "urgent", labelKey: "issue.priorityCritical" },
+  { value: "high", labelKey: "issue.priorityHigh" },
+  { value: "medium", labelKey: "issue.priorityMedium" },
+  { value: "low", labelKey: "issue.priorityLow" },
 ];
 
 const form = ref<CreateTemplateRequest & { content_html: string }>({
@@ -200,8 +208,8 @@ const filteredTemplates = computed(() => {
 });
 
 const typeLabel = computed(() => {
-  const t = types.find((x) => x.key === activeType.value);
-  return t ? t.label : "";
+  const item = types.find((x) => x.key === activeType.value);
+  return item ? t(item.labelKey) : "";
 });
 
 async function load() {
@@ -209,7 +217,11 @@ async function load() {
   try {
     templates.value = await contentTemplateApi.list(wsId, projectId, activeType.value || undefined);
   } catch (err) {
-    toast.error(`加载模板失败: ${err instanceof Error ? err.message : "未知错误"}`);
+    toast.error(
+      t("view.contentTemplate.loadFailed", {
+        message: err instanceof Error ? err.message : t("view.contentTemplate.unknownError"),
+      }),
+    );
   } finally {
     loading.value = false;
   }
@@ -260,7 +272,7 @@ async function saveTpl() {
         content_html: form.value.content_html,
         is_default: form.value.is_default,
       });
-      toast.success("模板已更新");
+      toast.success(t("view.contentTemplate.updateSuccess"));
     } else {
       await contentTemplateApi.create(wsId, projectId, {
         name: form.value.name,
@@ -269,25 +281,33 @@ async function saveTpl() {
         content_html: form.value.content_html,
         is_default: form.value.is_default,
       });
-      toast.success("模板已创建");
+      toast.success(t("view.contentTemplate.createSuccess"));
     }
     closeModal();
     await load();
   } catch (err) {
-    toast.error(`保存失败: ${err instanceof Error ? err.message : "未知错误"}`);
+    toast.error(
+      t("view.contentTemplate.saveFailed", {
+        message: err instanceof Error ? err.message : t("view.contentTemplate.unknownError"),
+      }),
+    );
   } finally {
     saving.value = false;
   }
 }
 
 async function confirmDelete(tpl: ContentTemplate) {
-  if (!await confirm({ title: "删除模板", message: `确定删除模板"${tpl.name}"？`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.contentTemplate.deleteTitle"), message: t("view.contentTemplate.confirmDelete", { name: tpl.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await contentTemplateApi.delete(wsId, projectId, tpl.id);
-    toast.success("模板已删除");
+    toast.success(t("view.contentTemplate.deleteSuccess"));
     await load();
   } catch (err) {
-    toast.error(`删除失败: ${err instanceof Error ? err.message : "未知错误"}`);
+    toast.error(
+      t("view.contentTemplate.deleteFailed", {
+        message: err instanceof Error ? err.message : t("view.contentTemplate.unknownError"),
+      }),
+    );
   }
 }
 

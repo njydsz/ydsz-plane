@@ -28,6 +28,7 @@ import {
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
+import { useTranslation } from "@/composables/useTranslation";
 
 /* ---- ECharts 按需注册（tree-shaking）---- */
 use([
@@ -64,6 +65,8 @@ const props = defineProps<{
   loading?: boolean;
   error?: string | null;
 }>();
+
+const { t } = useTranslation();
 
 defineEmits<{
   retry: [];
@@ -133,8 +136,8 @@ const option = computed<EChartsOption>(() => {
   if (!hasData) {
     return {
       title: {
-        text: "暂无燃尽图数据",
-        subtext: "启动迭代后将自动生成每日快照",
+        text: t("view.burndown.emptyTitle"),
+        subtext: t("view.burndown.emptySubtext"),
         left: "center",
         top: "center",
         textStyle: { color: "var(--text-tertiary)", fontSize: 14, fontWeight: "normal" as const },
@@ -151,12 +154,12 @@ const option = computed<EChartsOption>(() => {
     if (startIdx >= 0) {
       markLines.push({
         type: "line",
-        name: "迭代启动",
+        name: t("view.burndown.sprintStart"),
         markLine: {
           silent: true,
           symbol: "none",
           lineStyle: { type: "solid", color: "var(--success-500)", width: 1.5 },
-          label: { show: true, formatter: "启动", color: "var(--success-500)", fontSize: 11 },
+          label: { show: true, formatter: t("view.burndown.markStart"), color: "var(--success-500)", fontSize: 11 },
           data: [{ xAxis: startIdx }],
         },
       });
@@ -167,12 +170,12 @@ const option = computed<EChartsOption>(() => {
     if (endIdx >= 0) {
       markLines.push({
         type: "line",
-        name: "迭代结束",
+        name: t("view.burndown.sprintEnd"),
         markLine: {
           silent: true,
           symbol: "none",
           lineStyle: { type: "dashed", color: "var(--danger-500)", width: 1.5 },
-          label: { show: true, formatter: "截止", color: "var(--danger-500)", fontSize: 11 },
+          label: { show: true, formatter: t("view.burndown.markEnd"), color: "var(--danger-500)", fontSize: 11 },
           data: [{ xAxis: endIdx }],
         },
       });
@@ -207,7 +210,7 @@ const option = computed<EChartsOption>(() => {
       },
     },
     legend: {
-      data: ["理想线", "剩余点数", "已完成点数"],
+      data: [t("view.burndown.legendIdeal"), t("view.burndown.legendRemaining"), t("view.burndown.legendDone")],
       bottom: 0,
       textStyle: { fontSize: 12, color: "var(--text-secondary)" },
       itemWidth: 18,
@@ -230,7 +233,7 @@ const option = computed<EChartsOption>(() => {
     },
     yAxis: {
       type: "value",
-      name: "故事点 (pt)",
+      name: t("view.burndown.yAxis"),
       nameTextStyle: { fontSize: 11, color: "var(--text-tertiary)" },
       axisLabel: { fontSize: 10, color: "var(--text-tertiary)" },
       splitLine: { lineStyle: { color: "var(--border-subtle)", type: "dashed" } },
@@ -254,7 +257,7 @@ const option = computed<EChartsOption>(() => {
       : undefined,
     series: [
       {
-        name: "理想线",
+        name: t("view.burndown.legendIdeal"),
         type: "line",
         data: idealData,
         lineStyle: { color: "var(--warning-500)", type: "dashed", width: 1.5 },
@@ -263,7 +266,7 @@ const option = computed<EChartsOption>(() => {
         smooth: false,
       },
       {
-        name: "剩余点数",
+        name: t("view.burndown.legendRemaining"),
         type: "line",
         data: remainingData,
         lineStyle: { color: "var(--brand-500)", width: 2.5 },
@@ -286,7 +289,7 @@ const option = computed<EChartsOption>(() => {
         },
       },
       {
-        name: "已完成点数",
+        name: t("view.burndown.legendDone"),
         type: "line",
         data: doneData,
         lineStyle: { color: "var(--success-500)", width: 2.5 },
@@ -310,7 +313,7 @@ defineExpose({ chartRef });
 <template>
   <div ref="containerRef" class="burndown-chart" :style="{ minHeight: chartHeight }">
     <!-- 加载态 -->
-    <AppLoadingState v-if="loading" text="加载燃尽图数据..." />
+    <AppLoadingState v-if="loading" :text="t('view.burndown.loading')" />
 
     <!-- 错误态 -->
     <AppErrorState

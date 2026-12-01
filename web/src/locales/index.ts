@@ -53,16 +53,53 @@ export const availableLocales: { code: SupportedLocale; name: string }[] = [
   { code: "ja-JP", name: "日本語" },
 ];
 
+/**
+ * 深度合并翻译对象（partials 机制）。
+ *
+ * 约定：新增文案统一写入 `locales/partials/*.ts`（默认导出 { "zh-CN": {...}, "en-US": {...}, "ja-JP": {...} }），
+ * 由 Vite import.meta.glob 自动收集并深度合并进基础语言包——支持多人/多批次并行补充文案而不冲突。
+ * - 数组视为整体替换；
+ * - 对象递归合并；
+ * - 其余类型直接覆盖。
+ */
+function deepMerge<T>(base: T, patch: unknown): T {
+  if (typeof patch !== "object" || patch === null || Array.isArray(patch)) return patch as T;
+  if (typeof base !== "object" || base === null || Array.isArray(base)) return patch as T;
+  const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+  for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
+    out[k] = k in out ? deepMerge(out[k], v) : v;
+  }
+  return out as T;
+}
+
+/** 自动收集所有 partials（每个文件默认导出一种或多种语言的增量文案） */
+const partials = import.meta.glob("./partials/*.ts", { eager: true }) as Record<
+  string,
+  Partial<Record<SupportedLocale, Record<string, unknown>>>
+>;
+
+/** 合并基础语言包 + partials，得到最终 messages */
+function buildMessages(): Record<SupportedLocale, Record<string, unknown>> {
+  const base: Record<SupportedLocale, Record<string, unknown>> = {
+    "zh-CN": zhCN as Record<string, unknown>,
+    "en-US": enUS as Record<string, unknown>,
+    "ja-JP": jaJP as Record<string, unknown>,
+  };
+  for (const mod of Object.values(partials)) {
+    for (const loc of Object.keys(base) as SupportedLocale[]) {
+      const patch = mod[loc];
+      if (patch && typeof patch === "object") base[loc] = deepMerge(base[loc], patch);
+    }
+  }
+  return base;
+}
+
 /** 创建 i18n 实例 */
 export const i18n = createI18n({
   legacy: false, // 使用 Composition API 模式
   locale: detectLocale(),
   fallbackLocale: "zh-CN",
-  messages: {
-    "zh-CN": zhCN,
-    "en-US": enUS,
-    "ja-JP": jaJP,
-  },
+  messages: buildMessages(),
   // 全球配置
   silentTranslationWarn: import.meta.env.PROD, // 生产环境静默缺失翻译警告
   missingWarn: import.meta.env.DEV, // 开发环境显示缺失翻译警告

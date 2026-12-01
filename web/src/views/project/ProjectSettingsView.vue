@@ -12,8 +12,10 @@ import { ApiError } from "@/api/client";
 import { AppButton, AppLoadingState, AppErrorState } from "@/components";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const router = useRouter();
 const workspaceId = Number(route.params.workspaceId);
@@ -57,9 +59,9 @@ const saveSuccess = ref("");
 const coverImgError = ref(false);
 
 const networkOptions = [
-  { value: "public", label: "公开 — 空间内所有成员可见" },
-  { value: "internal", label: "内部 — 仅项目成员可见（对外隐藏）" },
-  { value: "private", label: "私有 — 仅 Owner/Admin 可见" },
+  { value: "public", labelKey: "view.projectSettings.networkPublic" },
+  { value: "internal", labelKey: "view.projectSettings.networkInternal" },
+  { value: "private", labelKey: "view.projectSettings.networkPrivate" },
 ];
 
 const colorPresets = [
@@ -85,7 +87,7 @@ async function loadProject() {
       moduleToggles.estimate = project.value.modules.estimate;
     }
   } catch (e: any) {
-    error.value = e.message ?? "加载失败";
+    error.value = e.message ?? t("view.projectSettings.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -95,7 +97,7 @@ async function save() {
   saveError.value = "";
   saveSuccess.value = "";
   if (!form.name.trim()) {
-    saveError.value = "项目名称不能为空";
+    saveError.value = t("view.projectSettings.nameRequired");
     return;
   }
 
@@ -115,10 +117,10 @@ async function save() {
       },
     });
     project.value = updated;
-    saveSuccess.value = "保存成功";
+    saveSuccess.value = t("common.saveSuccess");
     setTimeout(() => { saveSuccess.value = ""; }, 2000);
   } catch (e) {
-    saveError.value = e instanceof ApiError ? e.message : "保存失败";
+    saveError.value = e instanceof ApiError ? e.message : t("view.projectSettings.saveFailed");
   } finally {
     saving.value = false;
   }
@@ -127,9 +129,9 @@ async function save() {
 // === Danger Zone: 归档 & 删除 ===
 async function archiveProject() {
   if (!await confirm({
-    title: "归档项目",
-    message: "确定要归档该项目？\n\n项目归档后将从项目列表中隐藏，但成员仍可通过链接访问内容，且随时可恢复。",
-    confirmText: "归档",
+    title: t("project.settings.archiveProject"),
+    message: t("view.projectSettings.archiveConfirmMessage"),
+    confirmText: t("project.settings.archiveProject"),
     variant: "danger",
   })) return;
   archiveLoading.value = true;
@@ -138,7 +140,11 @@ async function archiveProject() {
     await workspaceApi.archiveProject(ws.id, projectId);
     router.push(`/${workspaceId}`);
   } catch (e: any) {
-    alert(`归档失败：${e.message ?? "未知错误"}`);
+    alert(
+      t("view.projectSettings.archiveFailed", {
+        message: e.message ?? t("view.projectSettings.unknownError"),
+      }),
+    );
   } finally {
     archiveLoading.value = false;
   }
@@ -164,7 +170,11 @@ async function confirmDelete() {
     showDeleteModal.value = false;
     router.push(`/${workspaceId}`);
   } catch (e: any) {
-    alert(`删除失败：${e.message ?? "未知错误"}`);
+    alert(
+      t("view.projectSettings.deleteFailed", {
+        message: e.message ?? t("view.projectSettings.unknownError"),
+      }),
+    );
   } finally {
     deleteLoading.value = false;
   }
@@ -179,8 +189,8 @@ onMounted(loadProject);
     <AppErrorState v-else-if="error" :message="error" @retry="loadProject" />
     <div v-else-if="project" class="settings">
     <header class="settings__header">
-      <h1>{{ project.name }} 设置</h1>
-      <p class="meta">#{{ project.identifier }} · 项目配置与管理</p>
+      <h1>{{ t('view.projectSettings.title', { name: project.name }) }}</h1>
+      <p class="meta">{{ t('view.projectSettings.meta', { identifier: project.identifier }) }}</p>
     </header>
 
     <nav class="settings-tabs">
@@ -189,59 +199,59 @@ onMounted(loadProject);
         class="tab"
         exact-active-class="tab--active"
       >
-基本信息
+{{ t('view.projectSettings.tabGeneral') }}
 </router-link>
       <router-link
         :to="`/${route.params.workspaceId}/projects/${route.params.projectId}/settings/members`"
         class="tab"
         active-class="tab--active"
       >
-成员管理
+{{ t('view.projectSettings.tabMembers') }}
 </router-link>
       <router-link
         :to="`/${route.params.workspaceId}/projects/${route.params.projectId}/settings/modules`"
         class="tab"
         active-class="tab--active"
       >
-模块管理
+{{ t('view.projectSettings.tabModules') }}
 </router-link>
     </nav>
 
     <section class="panel">
-      <h2 class="panel__title">基本信息</h2>
+      <h2 class="panel__title">{{ t('view.projectSettings.tabGeneral') }}</h2>
 
       <div class="form-grid">
         <!-- 名称 -->
         <label class="form-item">
-          <span class="form-item__label">项目名称</span>
+          <span class="form-item__label">{{ t('project.create.name') }}</span>
           <input v-model="form.name" type="text" maxlength="128" />
         </label>
 
         <!-- 标识符（只读） -->
         <div class="form-item">
-          <span class="form-item__label">标识符</span>
+          <span class="form-item__label">{{ t('view.projectSettings.identifierLabel') }}</span>
           <span class="form-item__value">{{ project.identifier }}</span>
         </div>
 
         <!-- 描述 -->
         <label class="form-item form-item--full">
-          <span class="form-item__label">描述</span>
-          <textarea v-model="form.description" rows="3" maxlength="500" placeholder="项目的简要描述" />
+          <span class="form-item__label">{{ t('common.description') }}</span>
+          <textarea v-model="form.description" rows="3" maxlength="500" :placeholder="t('view.projectSettings.descriptionPlaceholder')" />
         </label>
 
         <!-- 网络类型 -->
         <label class="form-item">
-          <span class="form-item__label">可见范围</span>
+          <span class="form-item__label">{{ t('view.projectSettings.visibility') }}</span>
           <select v-model="form.network">
             <option v-for="n in networkOptions" :key="n.value" :value="n.value">
-              {{ n.label }}
+              {{ t(n.labelKey) }}
             </option>
           </select>
         </label>
 
         <!-- 颜色 -->
         <div class="form-item">
-          <span class="form-item__label">主题色</span>
+          <span class="form-item__label">{{ t('view.projectSettings.colorLabel') }}</span>
           <div class="color-picker">
             <button
               v-for="c in colorPresets"
@@ -250,25 +260,25 @@ onMounted(loadProject);
               class="color-swatch"
               :class="{ active: form.color === c }"
               :style="{ background: c }"
-              :aria-label="`选择颜色 ${c}`"
+              :aria-label="t('view.projectSettings.chooseColor', { color: c })"
               @click="form.color = c"
             />
             <label class="color-custom">
               <input v-model="form.color" type="color" />
-              <span>自定义</span>
+              <span>{{ t('view.projectSettings.customColor') }}</span>
             </label>
           </div>
         </div>
 
         <!-- Slug（只读） -->
         <div class="form-item">
-          <span class="form-item__label">链接标识</span>
+          <span class="form-item__label">{{ t('workspace.create.slug') }}</span>
           <span class="form-item__value mono">{{ project.slug }}</span>
         </div>
 
         <!-- 创建时间（只读） -->
         <div class="form-item">
-          <span class="form-item__label">创建时间</span>
+          <span class="form-item__label">{{ t('common.createdAt') }}</span>
           <span class="form-item__value">{{ project.created_at.slice(0, 10) }}</span>
         </div>
       </div>
@@ -276,11 +286,11 @@ onMounted(loadProject);
 
     <!-- 封面图 -->
     <section class="panel" style="margin-top: 24px">
-      <h2 class="panel__title">封面图</h2>
-      <p class="panel__desc">设置项目封面图片 URL，将在项目卡片和项目仪表盘顶部展示。</p>
+      <h2 class="panel__title">{{ t('view.projectSettings.coverTitle') }}</h2>
+      <p class="panel__desc">{{ t('view.projectSettings.coverDesc') }}</p>
       <div class="cover-form">
         <label class="form-item form-item--full">
-          <span class="form-item__label">封面图片 URL</span>
+          <span class="form-item__label">{{ t('view.projectSettings.coverUrlLabel') }}</span>
           <input
             v-model="form.coverImageUrl"
             type="text"
@@ -292,44 +302,44 @@ onMounted(loadProject);
           <div v-if="form.coverImageUrl.trim()" class="cover-preview__img-wrap">
             <img
               :src="form.coverImageUrl.trim()"
-              alt="封面预览"
+              :alt="t('view.projectSettings.coverPreviewAlt')"
               class="cover-preview__img"
               @error="coverImgError = true"
               @load="coverImgError = false"
             />
-            <span v-if="coverImgError" class="cover-preview__error">图片加载失败，请检查 URL 是否正确</span>
+            <span v-if="coverImgError" class="cover-preview__error">{{ t('view.projectSettings.coverLoadError') }}</span>
           </div>
-          <div v-else class="cover-preview__placeholder">暂无封面图</div>
+          <div v-else class="cover-preview__placeholder">{{ t('view.projectSettings.coverEmpty') }}</div>
         </div>
         <div class="cover-actions">
-          <AppButton variant="secondary" type="button" @click="form.coverImageUrl = ''">清除封面</AppButton>
+          <AppButton variant="secondary" type="button" @click="form.coverImageUrl = ''">{{ t('view.projectSettings.clearCover') }}</AppButton>
         </div>
       </div>
     </section>
 
     <!-- 功能模块开关 -->
     <section class="panel" style="margin-top: 24px">
-      <h2 class="panel__title">功能模块开关</h2>
-      <p class="panel__desc">启用或禁用项目中的功能模块，关闭后在导航中隐藏对应入口。</p>
+      <h2 class="panel__title">{{ t('view.projectSettings.modulesTitle') }}</h2>
+      <p class="panel__desc">{{ t('view.projectSettings.modulesDesc') }}</p>
       <div class="toggle-grid">
         <label class="toggle-item">
           <div class="toggle-info">
-            <span class="toggle-name">迭代 (Sprint)</span>
-            <span class="toggle-desc">敏捷迭代规划与进度管理</span>
+            <span class="toggle-name">{{ t('view.projectSettings.moduleSprintName') }}</span>
+            <span class="toggle-desc">{{ t('view.projectSettings.moduleSprintDesc') }}</span>
           </div>
           <input v-model="moduleToggles.sprint" type="checkbox" class="toggle-switch" />
         </label>
         <label class="toggle-item">
           <div class="toggle-info">
-            <span class="toggle-name">版本 (Version)</span>
-            <span class="toggle-desc">发布里程碑与迭代聚合管理</span>
+            <span class="toggle-name">{{ t('view.projectSettings.moduleVersionName') }}</span>
+            <span class="toggle-desc">{{ t('view.projectSettings.moduleVersionDesc') }}</span>
           </div>
           <input v-model="moduleToggles.version" type="checkbox" class="toggle-switch" />
         </label>
         <label class="toggle-item">
           <div class="toggle-info">
-            <span class="toggle-name">估算 (Estimate)</span>
-            <span class="toggle-desc">故事点与工时估算体系</span>
+            <span class="toggle-name">{{ t('view.projectSettings.moduleEstimateName') }}</span>
+            <span class="toggle-desc">{{ t('view.projectSettings.moduleEstimateDesc') }}</span>
           </div>
           <input v-model="moduleToggles.estimate" type="checkbox" class="toggle-switch" />
         </label>
@@ -341,19 +351,19 @@ onMounted(loadProject);
       <p v-if="saveError" class="msg error">{{ saveError }}</p>
       <p v-if="saveSuccess" class="msg success">{{ saveSuccess }}</p>
       <AppButton :loading="saving" :disabled="saving" @click="save">
-        {{ saving ? "保存中..." : "保存所有变更" }}
+        {{ saving ? t('common.saving') : t('view.projectSettings.saveAll') }}
       </AppButton>
     </div>
 
     <!-- ========== 危险操作 Danger Zone ========== -->
     <section v-if="canManage" class="settings-section settings-section--danger">
-      <h3 class="settings-section__title">危险操作</h3>
-      <p class="settings-section__hint">以下操作影响整个项目，请谨慎操作。</p>
+      <h3 class="settings-section__title">{{ t('project.settings.danger') }}</h3>
+      <p class="settings-section__hint">{{ t('view.projectSettings.dangerHint') }}</p>
 
       <div class="danger-row">
         <div class="danger-row__info">
-          <strong>归档项目</strong>
-          <p>项目归档后将从列表中隐藏，但成员仍可通过链接访问。随时可恢复。</p>
+          <strong>{{ t('project.settings.archiveProject') }}</strong>
+          <p>{{ t('view.projectSettings.archiveDesc') }}</p>
         </div>
         <AppButton
           variant="danger"
@@ -361,21 +371,23 @@ onMounted(loadProject);
           :disabled="!canManage || archiveLoading"
           @click="archiveProject"
         >
-          {{ archiveLoading ? "归档中..." : "归档" }}
+          {{ archiveLoading ? t('view.projectSettings.archiving') : t('project.settings.archiveProject') }}
         </AppButton>
       </div>
 
       <div class="danger-row">
         <div class="danger-row__info">
-          <strong>永久删除</strong>
-          <p>项目及其所有需求/任务/缺陷、文档等将被永久删除，<strong>不可恢复</strong>。</p>
+          <strong>{{ t('view.projectSettings.permanentDelete') }}</strong>
+          <p>
+            {{ t('view.projectSettings.permanentDeleteDescPrefix') }}<strong>{{ t('view.projectSettings.permanentDeleteDescEmphasis') }}</strong>{{ t('view.projectSettings.permanentDeleteDescSuffix') }}
+          </p>
         </div>
         <AppButton
           variant="danger"
           :disabled="!canManage || deleteLoading"
           @click="openDeleteModal"
         >
-          永久删除
+          {{ t('view.projectSettings.permanentDelete') }}
         </AppButton>
       </div>
     </section>
@@ -397,16 +409,16 @@ onMounted(loadProject);
       aria-labelledby="delete-modal-title"
       aria-describedby="delete-modal-desc"
     >
-      <h2 id="delete-modal-title" class="modal-dialog__title">永久删除项目</h2>
+      <h2 id="delete-modal-title" class="modal-dialog__title">{{ t('view.projectSettings.deleteModalTitle') }}</h2>
       <div id="delete-modal-desc" class="modal-dialog__body">
         <p class="modal-dialog__warn">
-          <strong>此操作不可恢复。</strong>
-          项目 <code>{{ project?.name }}</code> 及其所有需求/任务/缺陷、文档、迭代等将被永久删除。
+          <strong>{{ t('view.projectSettings.deleteModalWarn1') }}</strong>
+          {{ t('view.projectSettings.deleteModalWarn2Prefix') }} <code>{{ project?.name }}</code> {{ t('view.projectSettings.deleteModalWarn2Suffix') }}
         </p>
         <p class="modal-dialog__hint">
-          请输入项目名称
+          {{ t('view.projectSettings.deleteModalHintPrefix') }}
           <code class="modal-dialog__code">{{ project?.name }}</code>
-          以确认删除：
+          {{ t('view.projectSettings.deleteModalHintSuffix') }}
         </p>
         <input
           v-model="deleteConfirmInput"
@@ -419,7 +431,7 @@ onMounted(loadProject);
       </div>
       <div class="modal-dialog__footer">
         <AppButton variant="secondary" :disabled="deleteLoading" @click="closeDeleteModal">
-          取消
+          {{ t('common.cancel') }}
         </AppButton>
         <AppButton
           variant="danger"
@@ -427,7 +439,7 @@ onMounted(loadProject);
           :disabled="deleteConfirmInput !== project?.name || deleteLoading"
           @click="confirmDelete"
         >
-          {{ deleteLoading ? "删除中..." : "确认永久删除" }}
+          {{ deleteLoading ? t('view.projectSettings.deleting') : t('view.projectSettings.confirmPermanentDelete') }}
         </AppButton>
       </div>
     </div>

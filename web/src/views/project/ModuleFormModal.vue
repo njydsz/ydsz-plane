@@ -17,6 +17,7 @@ import {
 } from "@/api/services/module";
 import type { Member } from "@/api/services/workspace";
 import { AppButton, DynamicIcon } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 
 const props = defineProps<{
   /** 是否可见 */
@@ -34,6 +35,7 @@ const emit = defineEmits<{
 
 /** 是否为编辑模式 */
 const isEdit = computed(() => !!props.module?.id);
+const { t } = useTranslation();
 
 const submitting = ref(false);
 const errorMsg = reactive({ text: "" });
@@ -66,7 +68,7 @@ watch(
 
 function handleSubmit() {
   if (!form.name.trim()) {
-    errorMsg.text = "模块名称不能为空";
+    errorMsg.text = t("module.form.nameRequired");
     return;
   }
   submitting.value = false; // reset
@@ -113,13 +115,13 @@ function onMemberSelect(e: Event) {
         class="modal"
         role="dialog"
         aria-modal="true"
-        :aria-label="isEdit ? '编辑模块' : '新建模块'"
+        :aria-label="isEdit ? t('module.form.editTitle') : t('module.form.createTitle')"
       >
         <header class="modal__header">
-          <h2 class="modal__title">{{ isEdit ? "编辑模块" : "新建模块" }}</h2>
+          <h2 class="modal__title">{{ isEdit ? t('module.form.editTitle') : t('module.form.createTitle') }}</h2>
           <button
             class="modal__close"
-            aria-label="关闭"
+            :aria-label="t('common.close')"
             @click="emit('close')"
           >
             <DynamicIcon name="X" :size="18" />
@@ -133,13 +135,13 @@ function onMemberSelect(e: Event) {
             <!-- 模块名称 -->
             <label class="form__field">
               <span class="form__label">
-                模块名称 <span class="form__required">*</span>
+                {{ t('module.settings.nameLabel') }} <span class="form__required">*</span>
               </span>
               <input
                 v-model="form.name"
                 type="text"
                 maxlength="128"
-                placeholder="例如：用户模块、支付模块"
+                :placeholder="t('module.form.namePlaceholder')"
                 autocomplete="off"
                 class="form__input"
                 autofocus
@@ -148,25 +150,25 @@ function onMemberSelect(e: Event) {
 
             <!-- 描述 -->
             <label class="form__field">
-              <span class="form__label">描述</span>
+              <span class="form__label">{{ t('common.description') }}</span>
               <textarea
                 v-model="form.description"
                 maxlength="500"
                 rows="3"
-                placeholder="模块用途简介（可选）"
+                :placeholder="t('module.form.descriptionPlaceholder')"
                 class="form__input form__textarea"
               ></textarea>
             </label>
 
             <!-- 负责人 -->
             <label class="form__field">
-              <span class="form__label">负责人</span>
+              <span class="form__label">{{ t('module.settings.leadLabel') }}</span>
               <select
                 class="form__input form__select"
                 :value="form.lead_id ?? ''"
                 @change="onMemberSelect"
               >
-                <option value="">未指定</option>
+                <option value="">{{ t('module.form.unassigned') }}</option>
                 <option
                   v-for="m in members"
                   :key="m.id"
@@ -185,7 +187,7 @@ function onMemberSelect(e: Event) {
             variant="secondary"
             @click="emit('close')"
           >
-            取消
+            {{ t('common.cancel') }}
           </AppButton>
           <AppButton
             type="submit"
@@ -193,7 +195,7 @@ function onMemberSelect(e: Event) {
             :disabled="submitting || !form.name.trim()"
             @click="handleSubmit"
           >
-            {{ submitting ? "保存中..." : isEdit ? "保存修改" : "创建" }}
+            {{ submitting ? t('common.saving') : isEdit ? t('module.form.saveChanges') : t('common.create') }}
           </AppButton>
         </footer>
       </div>

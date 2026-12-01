@@ -4,9 +4,10 @@
  *
  * 展示当前需求/任务/缺陷的关联/被关联列表，支持新增关联与删除。
  */
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 
 import { issueApi, type IssueRelation } from "@/api/services/issue";
+import { useTranslation } from "@/composables/useTranslation";
 import { AppButton, AppLoadingState, AppErrorState, DynamicIcon } from "@/components";
 
 const props = defineProps<{
@@ -14,6 +15,8 @@ const props = defineProps<{
   projectId: number;
   issueId: number;
 }>();
+
+const { t } = useTranslation();
 
 const relations = ref<IssueRelation[]>([]);
 const loading = ref(false);
@@ -24,16 +27,29 @@ const loadError = ref("");
 const error = ref("");
 const submitting = ref(false);
 
-const relationLabels: Record<string, string> = {
-  duplicate: "重复",
-  relates_to: "关联到",
-  blocked_by: "被阻塞",
-  start_before: "开始前于",
-  finish_before: "完成前于",
-  implemented_by: "被实现",
-};
+/** 关联类型标签 */
+function relationLabel(type: string): string {
+  const map: Record<string, string> = {
+    duplicate: t("view.relationPanel.typeDuplicate"),
+    relates_to: t("view.relationPanel.typeRelatesTo"),
+    blocked_by: t("view.relationPanel.typeBlockedBy"),
+    start_before: t("view.relationPanel.typeStartBefore"),
+    finish_before: t("view.relationPanel.typeFinishBefore"),
+    implemented_by: t("view.relationPanel.typeImplementedBy"),
+  };
+  return map[type] ?? type;
+}
 
-const typeOptions = Object.entries(relationLabels).map(([k, v]) => ({ value: k, label: v }));
+const typeOptions = computed(() =>
+  Object.entries({
+    duplicate: t("view.relationPanel.typeDuplicate"),
+    relates_to: t("view.relationPanel.typeRelatesTo"),
+    blocked_by: t("view.relationPanel.typeBlockedBy"),
+    start_before: t("view.relationPanel.typeStartBefore"),
+    finish_before: t("view.relationPanel.typeFinishBefore"),
+    implemented_by: t("view.relationPanel.typeImplementedBy"),
+  }).map(([value, label]) => ({ value, label })),
+);
 
 async function load() {
   loading.value = true;
@@ -42,7 +58,7 @@ async function load() {
     const res = await issueApi.listRelations(props.workspaceId, props.projectId, props.issueId);
     relations.value = res.results;
   } catch (e: unknown) {
-    loadError.value = e instanceof Error ? e.message : "加载关联关系失败";
+    loadError.value = e instanceof Error ? e.message : t("view.relationPanel.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -61,7 +77,7 @@ async function createRel() {
     targetIssueId.value = null;
     await load();
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "添加关联失败";
+    error.value = e instanceof Error ? e.message : t("view.relationPanel.createFailed");
   } finally {
     submitting.value = false;
   }
@@ -83,10 +99,10 @@ onMounted(() => {
 
 <template>
   <div class="relation-panel">
-    <h3>关联关系</h3>
+    <h3>{{ t('view.relationPanel.title') }}</h3>
 
     <AppButton v-if="!showForm" size="sm" class="btn--outline" @click="showForm = true">
-      <DynamicIcon name="Plus" :size="14" /> 添加关联
+      <DynamicIcon name="Plus" :size="14" /> {{ t('view.relationPanel.add') }}
     </AppButton>
 
     <!-- 添加关联表单 -->
@@ -97,7 +113,7 @@ onMounted(() => {
           v-model.number="targetIssueId"
           type="number"
           class="relation-input"
-          placeholder="目标需求/任务/缺陷 ID"
+          :placeholder="t('view.relationPanel.targetPlaceholder')"
           min="1"
         />
         <select v-model="relationType" class="relation-select">
@@ -107,15 +123,15 @@ onMounted(() => {
         </select>
       </div>
       <div class="relation-form__actions">
-        <AppButton size="sm" variant="secondary" :disabled="submitting" @click="showForm = false">取消</AppButton>
+        <AppButton size="sm" variant="secondary" :disabled="submitting" @click="showForm = false">{{ t('common.cancel') }}</AppButton>
         <AppButton size="sm" :loading="submitting" :disabled="!targetIssueId || submitting" @click="createRel">
-          {{ submitting ? "添加中..." : "确认" }}
+          {{ submitting ? t('view.relationPanel.submitting') : t('common.confirm') }}
         </AppButton>
       </div>
     </div>
 
     <!-- 关联列表 -->
-    <AppLoadingState v-if="loading" text="加载关联关系..." />
+    <AppLoadingState v-if="loading" :text="t('view.relationPanel.loading')" />
     <AppErrorState
       v-else-if="loadError"
       :message="loadError"
@@ -124,15 +140,15 @@ onMounted(() => {
     <div v-else-if="relations.length > 0" class="relation-list">
       <div v-for="rel in relations" :key="rel.id" class="relation-item">
         <div class="relation-item__info">
-          <span class="relation-item__type">{{ relationLabels[rel.relation_type] ?? rel.relation_type }}</span>
+          <span class="relation-item__type">{{ relationLabel(rel.relation_type) }}</span>
           <span class="relation-item__target">
             #{{ rel.source_issue_id === props.issueId ? rel.target_issue_id : rel.source_issue_id }}
           </span>
         </div>
-        <button class="relation-item__remove" title="移除关联" @click="removeRel(rel.id)"><DynamicIcon name="X" :size="14" /></button>
+        <button class="relation-item__remove" :title="t('view.relationPanel.remove')" @click="removeRel(rel.id)"><DynamicIcon name="X" :size="14" /></button>
       </div>
     </div>
-    <div v-else-if="!showForm" class="text-muted">暂无关联关系</div>
+    <div v-else-if="!showForm" class="text-muted">{{ t('view.relationPanel.empty') }}</div>
   </div>
 </template>
 

@@ -11,12 +11,14 @@ import { useRoute } from "vue-router";
 import { moduleApi, type CreateModuleInput, type Module, type UpdateModuleInput } from "@/api/services/module";
 import { workspaceApi, type Member } from "@/api/services/workspace";
 import { AppButton, AppErrorState, AppLoadingState, AppModal, AppPageContainer, DynamicIcon } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 import { toast } from "@/lib/toast";
 
 /** 模板中使用 setTimeout 时需显式暴露，避免组件实例类型上找不到该全局函数。 */
 const setTimeout = (fn: () => void, ms: number) => window.setTimeout(fn, ms);
 
 const route = useRoute();
+const { t } = useTranslation();
 const workspaceId = Number(route.params.workspaceId);
 const projectId = Number(route.params.projectId);
 
@@ -31,7 +33,7 @@ async function loadModules() {
   try {
     modules.value = await moduleApi.list(workspaceId, projectId);
   } catch (e: any) {
-    error.value = e.message ?? "加载失败";
+    error.value = e.message ?? t("module.settings.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -93,11 +95,11 @@ async function doCreate() {
     if (createForm.description.trim()) input.description = createForm.description.trim();
     if (createForm.lead_id) input.lead_id = createForm.lead_id;
     await moduleApi.create(workspaceId, projectId, input);
-    toast.success("模块创建成功");
+    toast.success(t("module.settings.createSuccess"));
     showCreate.value = false;
     await loadModules();
   } catch (e: any) {
-    toast.error(e.message ?? "创建失败");
+    toast.error(e.message ?? t("module.settings.createFailed"));
   } finally {
     creating.value = false;
   }
@@ -134,11 +136,11 @@ async function saveEdit(modId: number) {
     }
     input.lead_id = editForm.lead_id;
     await moduleApi.update(workspaceId, projectId, modId, input);
-    toast.success("模块更新成功");
+    toast.success(t("module.settings.updateSuccess"));
     editingId.value = null;
     await loadModules();
   } catch (e: any) {
-    toast.error(e.message ?? "更新失败");
+    toast.error(e.message ?? t("module.settings.updateFailed"));
   } finally {
     saving.value = false;
   }
@@ -150,9 +152,9 @@ async function toggleStatus(mod: Module) {
     const newStatus = mod.status === "active" ? "archived" : "active";
     await moduleApi.update(workspaceId, projectId, mod.id, { status: newStatus });
     mod.status = newStatus;
-    toast.success(newStatus === "active" ? "模块已启用" : "模块已禁用");
+    toast.success(newStatus === "active" ? t("module.settings.toggleEnabled") : t("module.settings.toggleDisabled"));
   } catch (e: any) {
-    toast.error(e.message ?? "操作失败");
+    toast.error(e.message ?? t("common.failed"));
   }
 }
 
@@ -165,11 +167,11 @@ async function confirmDelete() {
   deleting.value = true;
   try {
     await moduleApi.remove(workspaceId, projectId, deleteTarget.value.id);
-    toast.success("模块已删除");
+    toast.success(t("module.settings.deleteSuccess"));
     deleteTarget.value = null;
     await loadModules();
   } catch (e: any) {
-    toast.error(e.message ?? "删除失败");
+    toast.error(e.message ?? t("module.settings.deleteFailed"));
   } finally {
     deleting.value = false;
   }
@@ -209,8 +211,8 @@ onMounted(() => {
   <AppPageContainer max="900px">
     <div class="module-settings">
     <div class="settings__header">
-      <h1>模块管理</h1>
-      <p class="meta">管理项目模块，为需求/任务/缺陷划分分类维度</p>
+      <h1>{{ t('module.settings.title') }}</h1>
+      <p class="meta">{{ t('module.settings.subtitle') }}</p>
     </div>
 
     <AppLoadingState v-if="loading" />
@@ -219,38 +221,38 @@ onMounted(() => {
     <div v-else class="content">
       <!-- 操作栏 -->
       <div class="toolbar">
-        <AppButton @click="openCreate">添加模块</AppButton>
+        <AppButton @click="openCreate">{{ t('module.settings.addBtn') }}</AppButton>
       </div>
 
       <!-- 内联创建表单 -->
       <div v-if="showCreate" class="panel create-panel">
-        <h3 class="panel__title">新建模块</h3>
+        <h3 class="panel__title">{{ t('module.settings.createTitle') }}</h3>
         <div class="form-grid">
           <label class="form-item">
-            <span class="form-item__label">模块名称 <span class="required">*</span></span>
-            <input v-model="createForm.name" type="text" maxlength="128" placeholder="输入模块名称" />
+            <span class="form-item__label">{{ t('module.settings.nameLabel') }} <span class="required">*</span></span>
+            <input v-model="createForm.name" type="text" maxlength="128" :placeholder="t('module.settings.namePlaceholder')" />
           </label>
           <label class="form-item">
-            <span class="form-item__label">描述</span>
-            <input v-model="createForm.description" type="text" maxlength="500" placeholder="模块用途简介" />
+            <span class="form-item__label">{{ t('common.description') }}</span>
+            <input v-model="createForm.description" type="text" maxlength="500" :placeholder="t('module.settings.descriptionPlaceholder')" />
           </label>
           <div class="form-item">
-            <span class="form-item__label">负责人</span>
+            <span class="form-item__label">{{ t('module.settings.leadLabel') }}</span>
             <div class="member-picker">
               <div
 class="picker-input" tabindex="0" @focus="showMemberDropdown = 1"
                 @blur="setTimeout(() => showMemberDropdown = null, 200)"
 >
                 <span v-if="createForm.lead_id" class="selected-member">{{ getMemberName(createForm.lead_id) }}</span>
-                <input v-else v-model="memberSearch" type="text" placeholder="搜索成员..." @focus="showMemberDropdown = 1" />
+                <input v-else v-model="memberSearch" type="text" :placeholder="t('module.settings.searchMember')" @focus="showMemberDropdown = 1" />
                 <button v-if="createForm.lead_id" type="button" class="clear-btn" @click="clearLead('create')"><DynamicIcon name="X" :size="12" /></button>
               </div>
               <div v-if="showMemberDropdown === 1" class="picker-dropdown">
-                <div v-if="filteredMembers.length === 0" class="dropdown-empty">无匹配成员</div>
+                <div v-if="filteredMembers.length === 0" class="dropdown-empty">{{ t('module.settings.noMatchingMembers') }}</div>
                 <button
-v-for="m in filteredMembers" :key="m.id" type="button" class="dropdown-item"
+                  v-for="m in filteredMembers" :key="m.id" type="button" class="dropdown-item"
                   :class="{ active: createForm.lead_id === m.id }" @mousedown.prevent="selectMember('create', m)"
->
+                >
                   <span class="member-avatar">{{ m.display_name.charAt(0) }}</span>
                   <span class="member-name">{{ m.display_name }}</span>
                   <span class="member-email">{{ m.email }}</span>
@@ -261,29 +263,29 @@ v-for="m in filteredMembers" :key="m.id" type="button" class="dropdown-item"
         </div>
         <div class="actions">
           <AppButton :loading="creating" :disabled="creating || !createForm.name.trim()" @click="doCreate">
-            {{ creating ? "创建中..." : "确认创建" }}
+            {{ creating ? t('module.settings.creating') : t('module.settings.confirmCreate') }}
           </AppButton>
-          <AppButton variant="secondary" @click="cancelCreate">取消</AppButton>
+          <AppButton variant="secondary" @click="cancelCreate">{{ t('common.cancel') }}</AppButton>
         </div>
       </div>
 
       <!-- 模块列表 -->
       <div class="panel">
-        <h3 class="panel__title">模块列表</h3>
+        <h3 class="panel__title">{{ t('module.settings.listTitle') }}</h3>
         <div v-if="modules.length === 0" class="empty-state">
-          暂无模块，点击"添加模块"创建第一个
+          {{ t('module.settings.empty') }}
         </div>
         <div v-else class="table-wrap">
           <table class="module-table">
             <thead>
               <tr>
-                <th class="col--name">模块名称</th>
-                <th class="col--desc">描述</th>
-                <th class="col--lead">负责人</th>
-                <th class="col--status">状态</th>
-                <th class="col--count">需求/任务/缺陷</th>
-                <th class="col--sort">排序</th>
-                <th class="col--actions">操作</th>
+                <th class="col--name">{{ t('module.settings.nameLabel') }}</th>
+                <th class="col--desc">{{ t('common.description') }}</th>
+                <th class="col--lead">{{ t('module.settings.leadLabel') }}</th>
+                <th class="col--status">{{ t('common.status') }}</th>
+                <th class="col--count">{{ t('module.settings.workItemsCol') }}</th>
+                <th class="col--sort">{{ t('module.settings.sortCol') }}</th>
+                <th class="col--actions">{{ t('common.actions') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -295,17 +297,17 @@ v-for="m in filteredMembers" :key="m.id" type="button" class="dropdown-item"
                   <td>{{ getMemberName(mod.lead_id) }}</td>
                   <td>
                     <span class="status-tag" :class="mod.status === 'active' ? 'status--active' : 'status--archived'">
-                      {{ mod.status === "active" ? "启用" : "禁用" }}
+                      {{ mod.status === "active" ? t('common.enable') : t('common.disable') }}
                     </span>
                   </td>
                   <td>{{ mod.issue_count ?? 0 }}</td>
                   <td>{{ mod.sort_order }}</td>
                   <td class="cell--actions">
-                    <AppButton size="sm" variant="secondary" @click="startEdit(mod)">编辑</AppButton>
+                    <AppButton size="sm" variant="secondary" @click="startEdit(mod)">{{ t('common.edit') }}</AppButton>
                     <AppButton size="sm" variant="secondary" @click="toggleStatus(mod)">
-                      {{ mod.status === "active" ? "禁用" : "启用" }}
+                      {{ mod.status === "active" ? t('common.disable') : t('common.enable') }}
                     </AppButton>
-                    <AppButton size="sm" variant="danger" @click="deleteTarget = mod">删除</AppButton>
+                    <AppButton size="sm" variant="danger" @click="deleteTarget = mod">{{ t('common.delete') }}</AppButton>
                   </td>
                 </tr>
                 <!-- 编辑行 -->
@@ -314,7 +316,7 @@ v-for="m in filteredMembers" :key="m.id" type="button" class="dropdown-item"
                     <input v-model="editForm.name" type="text" maxlength="128" class="inline-input" />
                   </td>
                   <td>
-                    <input v-model="editForm.description" type="text" maxlength="500" class="inline-input" placeholder="可选" />
+                    <input v-model="editForm.description" type="text" maxlength="500" class="inline-input" :placeholder="t('common.optional')" />
                   </td>
                   <td>
                     <div class="member-picker">
@@ -323,15 +325,15 @@ class="picker-input" tabindex="0" @focus="showMemberDropdown = 2"
                         @blur="setTimeout(() => showMemberDropdown = null, 200)"
 >
                         <span v-if="editForm.lead_id" class="selected-member">{{ getMemberName(editForm.lead_id) }}</span>
-                        <input v-else v-model="memberSearch" type="text" placeholder="搜索..." @focus="showMemberDropdown = 2" />
+                        <input v-else v-model="memberSearch" type="text" :placeholder="t('module.settings.searchMemberShort')" @focus="showMemberDropdown = 2" />
                         <button v-if="editForm.lead_id" type="button" class="clear-btn" @click="clearLead('edit')"><DynamicIcon name="X" :size="12" /></button>
                       </div>
                       <div v-if="showMemberDropdown === 2" class="picker-dropdown">
-                        <div v-if="filteredMembers.length === 0" class="dropdown-empty">无匹配成员</div>
+                        <div v-if="filteredMembers.length === 0" class="dropdown-empty">{{ t('module.settings.noMatchingMembers') }}</div>
                         <button
-v-for="m in filteredMembers" :key="m.id" type="button" class="dropdown-item"
+                          v-for="m in filteredMembers" :key="m.id" type="button" class="dropdown-item"
                           :class="{ active: editForm.lead_id === m.id }" @mousedown.prevent="selectMember('edit', m)"
->
+                        >
                           <span class="member-avatar">{{ m.display_name.charAt(0) }}</span>
                           <span class="member-name">{{ m.display_name }}</span>
                           <span class="member-email">{{ m.email }}</span>
@@ -342,9 +344,9 @@ v-for="m in filteredMembers" :key="m.id" type="button" class="dropdown-item"
                   <td colspan="3"></td>
                   <td class="cell--actions">
                     <AppButton size="sm" :loading="saving" :disabled="saving || !editForm.name.trim()" @click="saveEdit(mod.id)">
-                      {{ saving ? "保存中..." : "保存" }}
+                      {{ saving ? t('common.saving') : t('common.save') }}
                     </AppButton>
-                    <AppButton size="sm" variant="secondary" @click="cancelEdit">取消</AppButton>
+                    <AppButton size="sm" variant="secondary" @click="cancelEdit">{{ t('common.cancel') }}</AppButton>
                   </td>
                 </tr>
               </template>
@@ -355,14 +357,14 @@ v-for="m in filteredMembers" :key="m.id" type="button" class="dropdown-item"
     </div>
 
     <!-- 删除确认弹窗 -->
-    <AppModal :visible="deleteTarget !== null" title="确认删除" @close="deleteTarget = null">
+    <AppModal :visible="deleteTarget !== null" :title="t('common.confirmDelete')" @close="deleteTarget = null">
       <p class="delete-confirm-text">
-        确定要删除模块「{{ deleteTarget?.name }}」吗？此操作不可撤销。
+        {{ t('module.settings.deleteConfirm', { name: deleteTarget?.name }) }}
       </p>
       <template #footer>
-        <AppButton variant="secondary" @click="deleteTarget = null">取消</AppButton>
+        <AppButton variant="secondary" @click="deleteTarget = null">{{ t('common.cancel') }}</AppButton>
         <AppButton variant="danger" :loading="deleting" :disabled="deleting" @click="confirmDelete">
-          {{ deleting ? "删除中..." : "确认删除" }}
+          {{ deleting ? t('module.settings.deleting') : t('common.confirmDelete') }}
         </AppButton>
       </template>
     </AppModal>

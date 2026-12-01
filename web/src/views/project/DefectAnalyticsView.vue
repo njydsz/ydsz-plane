@@ -16,8 +16,10 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { AppButton, AppEmptyState, AppErrorState, AppLoadingState, AppPageContainer } from "@/components";
 import ChartWidget from "@/components/dashboard/ChartWidget.vue";
 import { toast } from "@/lib/toast";
+import { useTranslation } from "@/composables/useTranslation";
 
 const route = useRoute();
+const { t } = useTranslation();
 const wsStore = useWorkspaceStore();
 
 const projectId = computed(() => Number(route.params.projectId));
@@ -31,10 +33,10 @@ const rootCause = ref<RootCauseAnalysis | null>(null);
 
 /** 时间范围快捷选项 */
 const TIME_RANGES = [
-  { value: "30d", label: "30 天" },
-  { value: "90d", label: "90 天" },
-  { value: "180d", label: "半年" },
-  { value: "all", label: "全部" },
+  { value: "30d", labelKey: "view.defectAnalytics.range30" },
+  { value: "90d", labelKey: "view.defectAnalytics.range90" },
+  { value: "180d", labelKey: "view.defectAnalytics.range180" },
+  { value: "all", labelKey: "view.defectAnalytics.rangeAll" },
 ];
 
 function getDateRange(range: string): { from?: string; to?: string } {
@@ -83,7 +85,7 @@ async function load() {
     defectAge.value = da;
     rootCause.value = rc;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("view.defectAnalytics.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -103,7 +105,7 @@ async function handleExport() {
     a.click();
     URL.revokeObjectURL(url);
   } catch {
-    toast.error("导出失败");
+    toast.error(t("view.defectAnalytics.exportFailed"));
   }
 }
 
@@ -120,7 +122,7 @@ watch([wsId], () => {
 const SEVERITY_COLORS = ["var(--danger-500)", "var(--warning-500)", "var(--warning-500)", "var(--warning-500)", "var(--success-500)"];
 
 function severityChartOption(data: SeverityCount[]): EChartsCoreOption {
-  if (!data.length) return emptyChartOption;
+  if (!data.length) return emptyChartOption();
   return {
     tooltip: { trigger: "item", formatter: "{b}: {c} ({d}%)" },
     legend: { orient: "horizontal", bottom: 0, textStyle: { color: "var(--text-secondary)", fontSize: 12 } },
@@ -140,7 +142,7 @@ function severityChartOption(data: SeverityCount[]): EChartsCoreOption {
 }
 
 function phaseChartOption(data: PhaseCount[]): EChartsCoreOption {
-  if (!data.length) return emptyChartOption;
+  if (!data.length) return emptyChartOption();
   return {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
     grid: { left: 90, right: 24, top: 16, bottom: 24 },
@@ -160,14 +162,14 @@ function phaseChartOption(data: PhaseCount[]): EChartsCoreOption {
 }
 
 function moduleChartOption(data: ModuleCount[]): EChartsCoreOption {
-  if (!data.length) return emptyChartOption;
+  if (!data.length) return emptyChartOption();
   return {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
     grid: { left: 90, right: 24, top: 16, bottom: 24 },
     xAxis: { type: "value", axisLabel: { color: "var(--text-secondary)" } },
     yAxis: {
       type: "category",
-      data: data.map((d) => d.module_name || "未分类"),
+      data: data.map((d) => d.module_name || t("view.defectAnalytics.unclassified")),
       axisLabel: { color: "var(--text-secondary)" },
     },
     series: [{
@@ -180,7 +182,7 @@ function moduleChartOption(data: ModuleCount[]): EChartsCoreOption {
 }
 
 function rootCauseChartOption(data: RootCauseCount[]): EChartsCoreOption {
-  if (!data.length) return emptyChartOption;
+  if (!data.length) return emptyChartOption();
   return {
     tooltip: { trigger: "item", formatter: "{b}: {c} ({d}%)" },
     legend: { orient: "horizontal", bottom: 0, textStyle: { color: "var(--text-secondary)", fontSize: 12 } },
@@ -191,7 +193,7 @@ function rootCauseChartOption(data: RootCauseCount[]): EChartsCoreOption {
       itemStyle: { borderRadius: 4, borderColor: "var(--surface-1)", borderWidth: 2 },
       label: { show: false },
       data: data.map((d, i) => ({
-        name: d.root_cause || "未分类",
+        name: d.root_cause || t("view.defectAnalytics.unclassified"),
         value: d.count,
         itemStyle: { color: `var(--chart-${(i % 6) + 1})` },
       })),
@@ -200,7 +202,7 @@ function rootCauseChartOption(data: RootCauseCount[]): EChartsCoreOption {
 }
 
 function ageChartOption(data: AgeBucket[]): EChartsCoreOption {
-  if (!data.length) return emptyChartOption;
+  if (!data.length) return emptyChartOption();
   return {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
     grid: { left: 40, right: 24, top: 16, bottom: 32 },
@@ -220,10 +222,14 @@ function ageChartOption(data: AgeBucket[]): EChartsCoreOption {
 }
 
 function trendChartOption(data: TrendPoint[]): EChartsCoreOption {
-  if (!data.length) return emptyChartOption;
+  if (!data.length) return emptyChartOption();
   return {
     tooltip: { trigger: "axis" },
-    legend: { data: ["新增", "解决"], top: 0, textStyle: { color: "var(--text-secondary)" } },
+    legend: {
+      data: [t("view.defectAnalytics.newLabel"), t("view.defectAnalytics.resolvedLabel")],
+      top: 0,
+      textStyle: { color: "var(--text-secondary)" },
+    },
     grid: { left: 40, right: 24, top: 32, bottom: 32 },
     xAxis: {
       type: "category",
@@ -233,41 +239,52 @@ function trendChartOption(data: TrendPoint[]): EChartsCoreOption {
     },
     yAxis: { type: "value", axisLabel: { color: "var(--text-secondary)" } },
     series: [
-      { name: "新增", type: "line", smooth: true, data: data.map((d) => d.opened), itemStyle: { color: "var(--danger-500)" }, areaStyle: { opacity: 0.1 } },
-      { name: "解决", type: "line", smooth: true, data: data.map((d) => d.resolved), itemStyle: { color: "var(--success-500)" }, areaStyle: { opacity: 0.1 } },
+      { name: t("view.defectAnalytics.newLabel"), type: "line", smooth: true, data: data.map((d) => d.opened), itemStyle: { color: "var(--danger-500)" }, areaStyle: { opacity: 0.1 } },
+      { name: t("view.defectAnalytics.resolvedLabel"), type: "line", smooth: true, data: data.map((d) => d.resolved), itemStyle: { color: "var(--success-500)" }, areaStyle: { opacity: 0.1 } },
     ],
   };
 }
 
-const emptyChartOption: EChartsCoreOption = {
-  title: { text: "暂无数据", left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } },
-};
+function emptyChartOption(): EChartsCoreOption {
+  return {
+    title: { text: t("view.defectAnalytics.emptyChart"), left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } },
+  };
+}
 
 // --- 新增图表 ---
 
 function defectAgeChartOption(data: DefectAgeStat[]): EChartsCoreOption {
-  if (!data.length) return emptyChartOption;
+  if (!data.length) return emptyChartOption();
   return {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-    legend: { data: ["最低(天)", "平均(天)", "最高(天)", "中位(天)"], top: 0, textStyle: { color: "var(--text-secondary)", fontSize: 11 } },
+    legend: {
+      data: [
+        t("view.defectAnalytics.minDays"),
+        t("view.defectAnalytics.avgDays"),
+        t("view.defectAnalytics.maxDays"),
+        t("view.defectAnalytics.medianDays"),
+      ],
+      top: 0,
+      textStyle: { color: "var(--text-secondary)", fontSize: 11 },
+    },
     grid: { left: 80, right: 24, top: 36, bottom: 24 },
     xAxis: {
       type: "category",
       data: data.map((d) => d.state_name),
       axisLabel: { color: "var(--text-secondary)", fontSize: 11 },
     },
-    yAxis: { type: "value", axisLabel: { color: "var(--text-secondary)" }, name: "天数" },
+    yAxis: { type: "value", axisLabel: { color: "var(--text-secondary)" }, name: t("view.defectAnalytics.ageYAxis") },
     series: [
-      { name: "最低(天)", type: "bar", data: data.map((d) => d.min_days), itemStyle: { color: "var(--success-500)" }, barGap: "10%" },
-      { name: "平均(天)", type: "bar", data: data.map((d) => d.avg_days), itemStyle: { color: "var(--brand-600)" } },
-      { name: "最高(天)", type: "bar", data: data.map((d) => d.max_days), itemStyle: { color: "var(--danger-500)" } },
-      { name: "中位(天)", type: "bar", data: data.map((d) => d.median_days), itemStyle: { color: "var(--warning-500)" } },
+      { name: t("view.defectAnalytics.minDays"), type: "bar", data: data.map((d) => d.min_days), itemStyle: { color: "var(--success-500)" }, barGap: "10%" },
+      { name: t("view.defectAnalytics.avgDays"), type: "bar", data: data.map((d) => d.avg_days), itemStyle: { color: "var(--brand-600)" } },
+      { name: t("view.defectAnalytics.maxDays"), type: "bar", data: data.map((d) => d.max_days), itemStyle: { color: "var(--danger-500)" } },
+      { name: t("view.defectAnalytics.medianDays"), type: "bar", data: data.map((d) => d.median_days), itemStyle: { color: "var(--warning-500)" } },
     ],
   };
 }
 
 function rootCausePieOption(data: RootCauseStat[]): EChartsCoreOption {
-  if (!data.length) return emptyChartOption;
+  if (!data.length) return emptyChartOption();
   return {
     tooltip: { trigger: "item", formatter: "{b}: {c} ({d}%)" },
     legend: { orient: "horizontal", bottom: 0, textStyle: { color: "var(--text-secondary)", fontSize: 12 } },
@@ -278,7 +295,7 @@ function rootCausePieOption(data: RootCauseStat[]): EChartsCoreOption {
       itemStyle: { borderRadius: 4, borderColor: "var(--surface-1)", borderWidth: 2 },
       label: { show: true, formatter: "{b}\n{d}%", fontSize: 11 },
       data: data.map((d, i) => ({
-        name: d.root_cause === "unfilled" ? "未分类" : d.root_cause,
+        name: d.root_cause === "unfilled" ? t("view.defectAnalytics.unclassified") : d.root_cause,
         value: d.count,
         itemStyle: { color: `var(--chart-${(i % 6) + 1})` },
       })),
@@ -302,8 +319,8 @@ const OVERDUE_COLORS: Record<number, string> = {
     <!-- 顶部栏 -->
     <header class="page-header">
       <div>
-        <h1 class="page-title">缺陷分析</h1>
-        <p class="page-subtitle">多维度缺陷统计与趋势分析</p>
+        <h1 class="page-title">{{ t("view.defectAnalytics.title") }}</h1>
+        <p class="page-subtitle">{{ t("view.defectAnalytics.subtitle") }}</p>
       </div>
       <div class="header-actions">
         <!-- 时间范围选择 -->
@@ -314,12 +331,12 @@ const OVERDUE_COLORS: Record<number, string> = {
             :class="['range-tab', { active: selectedRange === r.value }]"
             @click="setRange(r.value)"
           >
-            {{ r.label }}
+            {{ t(r.labelKey) }}
           </button>
         </div>
         <!-- 导出按钮 -->
         <AppButton variant="secondary" :disabled="loading || !analytics" @click="handleExport">
-          导出 CSV
+          {{ t("view.defectAnalytics.exportCsv") }}
         </AppButton>
       </div>
     </header>
@@ -329,82 +346,82 @@ const OVERDUE_COLORS: Record<number, string> = {
     <!-- 加载错误 -->
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
     <!-- 空数据 -->
-    <AppEmptyState v-else-if="analytics && analytics.total_defects === 0" description="当前时间范围内无缺陷数据" />
+    <AppEmptyState v-else-if="analytics && analytics.total_defects === 0" :description="t('view.defectAnalytics.emptyDesc')" />
     <!-- 图表内容 -->
     <template v-else-if="analytics">
       <!-- 关键指标卡片 -->
       <section class="kpi-grid">
         <div class="kpi-card">
-          <span class="kpi-label">缺陷总数</span>
+          <span class="kpi-label">{{ t("view.defectAnalytics.kpiTotal") }}</span>
           <span class="kpi-value">{{ analytics.total_defects }}</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">未解决</span>
+          <span class="kpi-label">{{ t("view.defectAnalytics.kpiOpen") }}</span>
           <span class="kpi-value text-danger">{{ analytics.open_defects }}</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">已解决</span>
+          <span class="kpi-label">{{ t("view.defectAnalytics.kpiResolved") }}</span>
           <span class="kpi-value text-success">{{ analytics.resolved_defects }}</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">平均缺陷龄</span>
-          <span class="kpi-value">{{ analytics.avg_age_days.toFixed(1) }}<small>天</small></span>
+          <span class="kpi-label">{{ t("view.defectAnalytics.kpiAvgAge") }}</span>
+          <span class="kpi-value">{{ analytics.avg_age_days.toFixed(1) }}<small>{{ t("view.defectAnalytics.dayUnit") }}</small></span>
         </div>
       </section>
 
       <!-- 趋势折线图 -->
       <section class="chart-card chart-wide">
-        <h3 class="chart-title">缺陷趋势（新增 vs 解决）</h3>
+        <h3 class="chart-title">{{ t("view.defectAnalytics.chartTrend") }}</h3>
         <ChartWidget :option="trendChartOption(analytics.trend)" :height="280" />
       </section>
 
       <!-- 2×2 网格：严重程度、发现阶段、模块、根因 -->
       <section class="chart-grid">
         <div class="chart-card">
-          <h3 class="chart-title">严重程度分布</h3>
+          <h3 class="chart-title">{{ t("view.defectAnalytics.chartSeverity") }}</h3>
           <ChartWidget :option="severityChartOption(analytics.severity_dist)" :height="260" />
         </div>
         <div class="chart-card">
-          <h3 class="chart-title">发现阶段分布</h3>
+          <h3 class="chart-title">{{ t("view.defectAnalytics.chartPhase") }}</h3>
           <ChartWidget :option="phaseChartOption(analytics.phase_dist)" :height="260" />
         </div>
         <div class="chart-card">
-          <h3 class="chart-title">模块分布</h3>
+          <h3 class="chart-title">{{ t("view.defectAnalytics.chartModule") }}</h3>
           <ChartWidget :option="moduleChartOption(analytics.module_dist)" :height="260" />
         </div>
         <div class="chart-card">
-          <h3 class="chart-title">根因分类</h3>
+          <h3 class="chart-title">{{ t("view.defectAnalytics.chartRootCause") }}</h3>
           <ChartWidget :option="rootCauseChartOption(analytics.root_cause_dist)" :height="260" />
         </div>
       </section>
 
       <!-- 缺陷龄分布 -->
       <section class="chart-card chart-wide">
-        <h3 class="chart-title">缺陷龄分布（天）</h3>
+        <h3 class="chart-title">{{ t("view.defectAnalytics.chartAge") }}</h3>
         <ChartWidget :option="ageChartOption(analytics.age_buckets)" :height="260" />
       </section>
 
       <!-- 缺陷龄按状态分析（新增） -->
       <section v-if="defectAge && defectAge.state_stats.length" class="chart-card chart-wide">
         <h3 class="chart-title">
-          缺陷滞留时长（按状态）
-          <span v-if="defectAge.overdue_count" class="badge-overdue">{{ defectAge.overdue_count }} 个超7天</span>
+          {{ t("view.defectAnalytics.chartAgeByState") }}
+          <span v-if="defectAge.overdue_count" class="badge-overdue">{{ t('view.defectAnalytics.overdueBadge', { count: defectAge.overdue_count }) }}</span>
         </h3>
         <ChartWidget :option="defectAgeChartOption(defectAge.state_stats)" :height="320" />
       </section>
 
       <!-- 超阈值缺陷列表（新增） -->
       <section v-if="defectAge && defectAge.overdue_items.length" class="chart-card chart-wide">
-        <h3 class="chart-title">超7天滞留缺陷 (Top {{ defectAge.overdue_items.length }})</h3>
+        <h3 class="chart-title">{{ t("view.defectAnalytics.overdueTitle", { count: defectAge.overdue_items.length }) }}</h3>
         <div class="overdue-table-wrap">
           <table class="overdue-table">
             <thead>
               <tr>
-                <th>编号</th>
-                <th>标题</th>
-                <th>严重程度</th>
-                <th>当前状态</th>
-                <th>已滞留</th>
+                <th>{{ t("view.defectAnalytics.thId") }}</th>
+                <th>{{ t("view.defectAnalytics.thTitle") }}</th>
+                <th>{{ t("view.defectAnalytics.thSeverity") }}</th>
+                <th>{{ t("view.defectAnalytics.thStatus") }}</th>
+                <th>{{ t("view.defectAnalytics.thAge") }}</th>
               </tr>
             </thead>
             <tbody>
@@ -418,7 +435,7 @@ const OVERDUE_COLORS: Record<number, string> = {
                 </td>
                 <td>{{ item.state_name }}</td>
                 <td class="text-danger">
-                  <strong>{{ item.age_days }}</strong> 天
+                  <strong>{{ item.age_days }}</strong> {{ t("view.defectAnalytics.dayUnit") }}
                 </td>
               </tr>
             </tbody>
@@ -428,25 +445,25 @@ const OVERDUE_COLORS: Record<number, string> = {
 
       <!-- 根因分布饼图（含占比，新增） -->
       <section v-if="rootCause && rootCause.items.length" class="chart-card chart-wide">
-        <h3 class="chart-title">根因分类分布（含占比）</h3>
+        <h3 class="chart-title">{{ t("view.defectAnalytics.rootCauseDistTitle") }}</h3>
         <div class="root-cause-layout">
           <div class="pie-wrap">
             <ChartWidget :option="rootCausePieOption(rootCause.items)" :height="300" />
           </div>
           <div class="root-cause-table">
             <table>
-              <thead><tr><th>根因</th><th>数量</th><th>占比</th></tr></thead>
+              <thead><tr><th>{{ t("view.defectAnalytics.thRootCause") }}</th><th>{{ t("view.defectAnalytics.thCount") }}</th><th>{{ t("view.defectAnalytics.thPercent") }}</th></tr></thead>
               <tbody>
                 <tr v-for="(rc, i) in rootCause.items" :key="rc.root_cause">
                   <td>
                     <span class="legend-dot" :style="{ background: `var(--chart-${(i % 6) + 1})` }"></span>
-                    {{ rc.root_cause === "unfilled" ? "未分类" : rc.root_cause }}
+                    {{ rc.root_cause === "unfilled" ? t("view.defectAnalytics.unclassified") : rc.root_cause }}
                   </td>
                   <td>{{ rc.count }}</td>
                   <td>{{ rc.percentage }}%</td>
                 </tr>
                 <tr class="total-row">
-                  <td><strong>合计</strong></td>
+                  <td><strong>{{ t("view.defectAnalytics.total") }}</strong></td>
                   <td><strong>{{ rootCause.total_count }}</strong></td>
                   <td><strong>100%</strong></td>
                 </tr>

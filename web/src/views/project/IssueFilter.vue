@@ -9,11 +9,12 @@
  *   - 统一走 lib/prefs.ts 的 localStorage（替代旧的双重存储）
  *   - 服务端偏好按 view_type 自动选择
  */
-import { onMounted, ref, watch } from "vue";
+import { onMounted, computed, ref, watch } from "vue";
 
 import type { IssueType, StateGroup } from "@/api/services/issue";
 import { preferenceApi } from "@/api/services/preference";
 import { useWorkspaceContext } from "@/composables/useWorkspaceContext";
+import { useTranslation } from "@/composables/useTranslation";
 import {
   type FilterState,
   safeParseFilters,
@@ -35,44 +36,45 @@ const emit = defineEmits<{
 }>();
 
 const viewType = props.viewType ?? "list";
+const { t } = useTranslation();
 
 // ---- 过滤状态（强类型 FilterState） ----
 const filters = ref<FilterState>({});
 
 // ---- 选项 ----
-const stateGroupOptions: { value: StateGroup | ""; label: string }[] = [
-  { value: "", label: "全部状态" },
-  { value: "backlog", label: "待办" },
-  { value: "started", label: "进行中" },
-  { value: "completed", label: "已完成" },
-  { value: "cancelled", label: "已取消" },
-];
+const stateGroupOptions = computed<{ value: StateGroup | ""; label: string }[]>(() => [
+  { value: "", label: t("view.issueFilter.allStates") },
+  { value: "backlog", label: t("view.issueFilter.stateBacklog") },
+  { value: "started", label: t("view.issueFilter.stateStarted") },
+  { value: "completed", label: t("view.issueFilter.stateCompleted") },
+  { value: "cancelled", label: t("view.issueFilter.stateCancelled") },
+]);
 
-const typeOptions: { value: IssueType | ""; label: string }[] = [
-  { value: "", label: "全部类型" },
-  { value: "epic", label: "史诗" },
-  { value: "requirement", label: "需求" },
-  { value: "task", label: "任务" },
-  { value: "defect", label: "缺陷" },
-];
+const typeOptions = computed<{ value: IssueType | ""; label: string }[]>(() => [
+  { value: "", label: t("view.issueFilter.allTypes") },
+  { value: "epic", label: t("view.issueDetail.type.epic") },
+  { value: "requirement", label: t("view.issueDetail.type.requirement") },
+  { value: "task", label: t("view.issueDetail.type.task") },
+  { value: "defect", label: t("view.issueDetail.type.defect") },
+]);
 
-const priorityOptions: { value: string; label: string }[] = [
-  { value: "", label: "全部优先级" },
-  { value: "urgent", label: "紧急" },
-  { value: "high", label: "高" },
-  { value: "medium", label: "中" },
-  { value: "low", label: "低" },
-  { value: "none", label: "无" },
-];
+const priorityOptions = computed<{ value: string; label: string }[]>(() => [
+  { value: "", label: t("view.issueFilter.allPriorities") },
+  { value: "urgent", label: t("issue.priorityCritical") },
+  { value: "high", label: t("issue.priorityHigh") },
+  { value: "medium", label: t("issue.priorityMedium") },
+  { value: "low", label: t("issue.priorityLow") },
+  { value: "none", label: t("view.placeholder.priority") },
+]);
 
-const severityOptions: { value: number | null; label: string }[] = [
-  { value: null, label: "全部严重级别" },
-  { value: 5, label: "≥S5 致命" },
-  { value: 4, label: "≥S4 严重" },
-  { value: 3, label: "≥S3 一般" },
-  { value: 2, label: "≥S2 轻微" },
-  { value: 1, label: "≥S1 建议" },
-];
+const severityOptions = computed<{ value: number | null; label: string }[]>(() => [
+  { value: null, label: t("view.issueFilter.allSeverities") },
+  { value: 5, label: t("view.issueFilter.severityFrom5") },
+  { value: 4, label: t("view.issueFilter.severityFrom4") },
+  { value: 3, label: t("view.issueFilter.severityFrom3") },
+  { value: 2, label: t("view.issueFilter.severityFrom2") },
+  { value: 1, label: t("view.issueFilter.severityFrom1") },
+]);
 
 // ---- 派生辅助 ----
 function hasActive(): boolean {
@@ -215,7 +217,7 @@ defineExpose({
         <input
           :value="filters.search ?? ''"
           class="filter-input"
-          placeholder="搜索需求/任务/缺陷..."
+          :placeholder="t('view.issueFilter.searchPlaceholder')"
           @input="setSearch(($event.target as HTMLInputElement).value); onSearchInput()"
         />
       </div>
@@ -278,7 +280,7 @@ defineExpose({
 
       <!-- 清除 -->
       <button v-if="hasActive()" class="filter-clear" @click="clearFilters">
-        清除过滤
+        {{ t('view.issueFilter.clearFilters') }}
         <span v-if="activeCount() > 0" class="filter-count">{{ activeCount() }}</span>
       </button>
     </div>

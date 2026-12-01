@@ -12,6 +12,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { sprintApi, type Sprint, type SprintIssueView } from "@/api/services/sprint";
 import { workspaceApi } from "@/api/services/workspace";
+import { useTranslation } from "@/composables/useTranslation";
 import { AppButton, AppLoadingState, AppErrorState, AppEmptyState } from "@/components";
 
 const route = useRoute();
@@ -20,6 +21,8 @@ const router = useRouter();
 const projectId = computed(() => Number(route.params.projectId));
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
 const sprintId = computed(() => Number(route.params.sprintId));
+
+const { t } = useTranslation();
 
 const sprint = ref<Sprint | null>(null);
 const issues = ref<SprintIssueView[]>([]);
@@ -53,7 +56,7 @@ async function load() {
     sprint.value = spRes;
     issues.value = issRes.results;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("sprint.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -113,9 +116,9 @@ const grouped = computed<GroupedIssues>(() => {
 });
 
 const sectionDefs = computed(() => [
-  { key: "blocked", label: "阻塞项", color: "var(--danger-500)", items: grouped.value.blocked },
-  { key: "today", label: "今日计划", color: "var(--warning-500)", items: grouped.value.today },
-  { key: "yesterday", label: "昨日完成", color: "var(--success-500)", items: grouped.value.yesterday },
+  { key: "blocked", label: t('view.sprintStandup.blocked'), color: "var(--danger-500)", items: grouped.value.blocked },
+  { key: "today", label: t('view.sprintStandup.today'), color: "var(--warning-500)", items: grouped.value.today },
+  { key: "yesterday", label: t('view.sprintStandup.yesterday'), color: "var(--success-500)", items: grouped.value.yesterday },
 ]);
 
 /* ------------------------------------------------------------------ */
@@ -136,22 +139,22 @@ function toggleExpand(id: number) {
 
 function typeLabel(tc: string): string {
   const m: Record<string, string> = {
-    epic: "史诗",
-    requirement: "需求",
-    task: "任务",
-    defect: "缺陷",
+    epic: "view.sprintStandup.type.epic",
+    requirement: "view.sprintStandup.type.requirement",
+    task: "view.sprintStandup.type.task",
+    defect: "view.sprintStandup.type.defect",
   };
-  return m[tc] ?? tc;
+  return m[tc] ? t(m[tc]) : tc;
 }
 
 function priorityLabel(p: string): string {
   const m: Record<string, string> = {
-    urgent: "紧急",
-    high: "高",
-    medium: "中",
-    low: "低",
+    urgent: "view.sprintStandup.priority.urgent",
+    high: "view.sprintStandup.priority.high",
+    medium: "view.sprintStandup.priority.medium",
+    low: "view.sprintStandup.priority.low",
   };
-  return m[p] ?? p;
+  return m[p] ? t(m[p]) : p;
 }
 
 function fmtDate(d?: string): string {
@@ -176,9 +179,9 @@ onMounted(load);
     <!-- Header -->
     <header class="header">
       <div class="title-row">
-        <button class="back-btn" title="返回迭代详情" @click="router.push(`/${workspaceId}/projects/${projectId}/sprints/${sprintId}`)">←</button>
+        <button class="back-btn" :title="t('view.sprintStandup.backToDetailTitle')" @click="router.push(`/${workspaceId}/projects/${projectId}/sprints/${sprintId}`)">←</button>
         <div>
-          <h1>每日站会</h1>
+          <h1>{{ t('view.sprintStandup.title') }}</h1>
           <p v-if="sprint" class="meta">
             <span class="badge" :style="{ color: statusColor(sprint.status) }">
               {{ sprint.name }}
@@ -192,8 +195,8 @@ onMounted(load);
     <!-- 状态：加载 / 错误 / 空 -->
     <AppLoadingState v-if="loading" />
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
-    <AppEmptyState v-else-if="!sprint || issues.length === 0" title="该迭代暂无需求/任务/缺陷" description="前往排期规划页添加需求/任务/缺陷">
-      <AppButton variant="secondary" @click="router.push(`/${workspaceId}/projects/${projectId}/sprints/planning`)">前往排期规划</AppButton>
+    <AppEmptyState v-else-if="!sprint || issues.length === 0" :title="t('view.sprintStandup.emptyTitle')" :description="t('view.sprintStandup.emptyDesc')">
+      <AppButton variant="secondary" @click="router.push(`/${workspaceId}/projects/${projectId}/sprints/planning`)">{{ t('view.sprintStandup.goPlanning') }}</AppButton>
     </AppEmptyState>
 
     <!-- 三栏分组视图 -->
@@ -205,7 +208,7 @@ onMounted(load);
         </h3>
 
         <div v-if="sec.items.length === 0" class="empty-col">
-          {{ sec.key === "blocked" ? "无阻塞项" : sec.key === "today" ? "暂无待办" : "尚无完成项" }}
+          {{ sec.key === "blocked" ? t('view.sprintStandup.emptyBlocked') : sec.key === "today" ? t('view.sprintStandup.emptyToday') : t('view.sprintStandup.emptyYesterday') }}
         </div>
 
         <div v-for="iss in sec.items" :key="iss.issue_id" class="card" @click="toggleExpand(iss.issue_id)">
@@ -223,12 +226,12 @@ onMounted(load);
             <span class="priority" :class="`p-${iss.priority}`">{{ priorityLabel(iss.priority) }}</span>
           </div>
           <div v-if="expandedIds.has(iss.issue_id)" class="card-detail">
-            <p class="hint">点击前往需求/任务/缺陷详情页更新状态</p>
+            <p class="hint">{{ t('view.sprintStandup.hint') }}</p>
             <AppButton
               size="sm"
               @click.stop="router.push(`/${workspaceId}/projects/${projectId}/issues/${iss.issue_id}`)"
             >
-              打开详情
+              {{ t('view.sprintStandup.openDetail') }}
             </AppButton>
           </div>
         </div>

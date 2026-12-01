@@ -27,56 +27,58 @@ import { toast } from "@/lib/toast";
 import { AppButton, AppLoadingState, AppErrorState, DynamicIcon } from "@/components";
 import { useWorkspaceContext } from "@/composables/useWorkspaceContext";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 
 /* ------------------------------------------------------------------ */
 /* Constants                                                          */
 /* ------------------------------------------------------------------ */
 
-const TRIGGER_OPTIONS: { value: TriggerType; label: string }[] = [
-  { value: "issue.created", label: "需求/任务/缺陷创建" },
-  { value: "issue.updated", label: "需求/任务/缺陷更新" },
-  { value: "issue.status_changed", label: "状态变更" },
-  { value: "issue.assigned", label: "已分配" },
-  { value: "issue.commented", label: "已评论" },
-  { value: "sprint.started", label: "迭代开始" },
-  { value: "sprint.completed", label: "迭代完成" },
-  { value: "version.released", label: "版本发布" },
-  { value: "cron", label: "定时触发" },
+const TRIGGER_OPTIONS: { value: TriggerType; labelKey: string }[] = [
+  { value: "issue.created", labelKey: "automation.trigger.issueCreated" },
+  { value: "issue.updated", labelKey: "automation.trigger.issueUpdated" },
+  { value: "issue.status_changed", labelKey: "automation.trigger.issueStatusChanged" },
+  { value: "issue.assigned", labelKey: "automation.trigger.issueAssigned" },
+  { value: "issue.commented", labelKey: "automation.trigger.issueCommented" },
+  { value: "sprint.started", labelKey: "automation.trigger.sprintStarted" },
+  { value: "sprint.completed", labelKey: "automation.trigger.sprintCompleted" },
+  { value: "version.released", labelKey: "automation.trigger.versionReleased" },
+  { value: "cron", labelKey: "automation.trigger.cron" },
 ];
 
 const OPERATOR_OPTIONS = [
-  { value: "eq", label: "等于 (=)" },
-  { value: "neq", label: "不等于 (≠)" },
-  { value: "gt", label: "大于 (>)" },
-  { value: "lt", label: "小于 (<)" },
-  { value: "contains", label: "包含 (contains)" },
+  { value: "eq", labelKey: "automation.operator.eq" },
+  { value: "neq", labelKey: "automation.operator.neq" },
+  { value: "gt", labelKey: "automation.operator.gt" },
+  { value: "lt", labelKey: "automation.operator.lt" },
+  { value: "contains", labelKey: "automation.operator.contains" },
 ];
 
 const ACTION_OPTIONS = [
-  { value: "transition_status", label: "变更状态" },
-  { value: "assign", label: "分配负责人" },
-  { value: "update_field", label: "更新字段" },
-  { value: "send_notification", label: "发送通知" },
-  { value: "create_issue", label: "创建需求/任务/缺陷" },
-  { value: "copy_field", label: "复制字段" },
+  { value: "transition_status", labelKey: "automation.action.transitionStatus" },
+  { value: "assign", labelKey: "automation.action.assign" },
+  { value: "update_field", labelKey: "automation.action.updateField" },
+  { value: "send_notification", labelKey: "automation.action.sendNotification" },
+  { value: "create_issue", labelKey: "automation.action.createIssue" },
+  { value: "copy_field", labelKey: "automation.action.copyField" },
 ];
 
-const STATUS_BADGE: Record<string, { text: string; cls: string }> = {
-  draft: { text: "草稿", cls: "au-badge--draft" },
-  active: { text: "运行中", cls: "au-badge--active" },
-  disabled: { text: "已停用", cls: "au-badge--disabled" },
-  error: { text: "异常", cls: "au-badge--error" },
+const STATUS_BADGE: Record<string, { key: string; cls: string }> = {
+  draft: { key: "automation.rule.statusDraft", cls: "au-badge--draft" },
+  active: { key: "automation.rule.statusActive", cls: "au-badge--active" },
+  disabled: { key: "automation.rule.statusDisabled", cls: "au-badge--disabled" },
+  error: { key: "automation.rule.statusError", cls: "au-badge--error" },
 };
 
 /* ------------------------------------------------------------------ */
 /* Execution status map                                                */
 /* ------------------------------------------------------------------ */
-const EXECUTION_STATUS: Record<string, { text: string; cls: string }> = {
-  success: { text: "成功", cls: "au-badge--active" },
-  failed: { text: "失败", cls: "au-badge--error" },
-  skipped: { text: "跳过", cls: "au-badge--draft" },
+const EXECUTION_STATUS: Record<string, { key: string; cls: string }> = {
+  success: { key: "automation.execution.success", cls: "au-badge--active" },
+  failed: { key: "automation.execution.failed", cls: "au-badge--error" },
+  skipped: { key: "automation.execution.skipped", cls: "au-badge--draft" },
 };
 
 /* ------------------------------------------------------------------ */
@@ -155,7 +157,7 @@ async function loadRules() {
     const res = await automationApi.list(wsId.value, projectId.value, { limit: 100 });
     rules.value = res.items;
   } catch (e: any) {
-    loadError.value = e instanceof ApiError ? e.message : "加载规则失败";
+    loadError.value = e instanceof ApiError ? e.message : t("automation.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -175,13 +177,13 @@ async function loadAll() {
 }
 
 async function removeRule(rule: AutomationRule) {
-  if (!await confirm({ title: "删除规则", message: `确定删除规则「${rule.name}」吗？`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("automation.deleteRuleTitle"), message: t("automation.deleteRuleConfirm", { name: rule.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await automationApi.delete(wsId.value, projectId.value, rule.id);
     rules.value = rules.value.filter((r) => r.id !== rule.id);
-    toast.success("规则已删除");
+    toast.success(t("automation.deleteSuccess"));
   } catch (e: any) {
-    toast.error(`删除失败：${e instanceof ApiError ? e.message : e}`);
+    toast.error(t("automation.deleteFailedWith", { message: e instanceof ApiError ? e.message : e }));
   }
 }
 
@@ -190,9 +192,9 @@ async function toggleRule(rule: AutomationRule) {
   try {
     const updated = await automationApi.toggle(wsId.value, projectId.value, rule.id, enable, rule.version);
     rules.value = rules.value.map((r) => (r.id === rule.id ? updated : r));
-    toast.success(enable ? "规则已启用" : "规则已停用");
+    toast.success(enable ? t("automation.toggleEnableSuccess") : t("automation.toggleDisableSuccess"));
   } catch (e: any) {
-    toast.error(`操作失败：${e instanceof ApiError ? e.message : e}`);
+    toast.error(t("automation.toggleFailedWith", { message: e instanceof ApiError ? e.message : e }));
   }
 }
 
@@ -200,12 +202,14 @@ async function toggleRule(rule: AutomationRule) {
 /* Form helpers                                                        */
 /* ------------------------------------------------------------------ */
 
-function triggerLabel(t: string): string {
-  return TRIGGER_OPTIONS.find((o) => o.value === t)?.label ?? t;
+function triggerLabel(type: string): string {
+  const opt = TRIGGER_OPTIONS.find((o) => o.value === type);
+  return opt ? t(opt.labelKey) : type;
 }
 
 function statusBadge(rule: AutomationRule): { text: string; cls: string } {
-  return STATUS_BADGE[rule.status] ?? { text: rule.status, cls: "" };
+  const badge = STATUS_BADGE[rule.status];
+  return badge ? { text: t(badge.key), cls: badge.cls } : { text: rule.status, cls: "" };
 }
 
 function formatTime(s?: string | null): string {
@@ -303,10 +307,10 @@ async function runDryRun() {
     const dsl = buildDSL();
     dryRunResult.value = await automationApi.dryRun(wsId.value, projectId.value, dsl);
     if (dryRunResult.value.valid) {
-      toast.success("干跑校验通过");
+      toast.success(t("automation.dryRunPassed"));
     }
   } catch (e: any) {
-    toast.error(`干跑失败：${e instanceof ApiError ? e.message : e}`);
+    toast.error(t("automation.dryRunFailedWith", { message: e instanceof ApiError ? e.message : e }));
   } finally {
     dryRunLoading.value = false;
   }
@@ -319,11 +323,11 @@ async function runDryRun() {
 async function saveForm(activate: boolean) {
   formError.value = "";
   if (!form.name.trim()) {
-    formError.value = "规则名称不能为空";
+    formError.value = t("automation.nameRequired");
     return;
   }
   if (form.actions.length === 0) {
-    formError.value = "至少需要一个动作";
+    formError.value = t("automation.actionRequired");
     return;
   }
 
@@ -338,7 +342,7 @@ async function saveForm(activate: boolean) {
         status: activate ? "active" : undefined,
         version: editingRule.value.version,
       });
-      toast.success(activate ? "规则已更新并激活" : "规则已更新");
+      toast.success(activate ? t("automation.updateActivateSuccess") : t("automation.updateSuccess"));
     } else {
       await automationApi.create(wsId.value, projectId.value, {
         name: form.name.trim(),
@@ -346,12 +350,12 @@ async function saveForm(activate: boolean) {
         dsl,
         status: activate ? "active" : "draft",
       });
-      toast.success(activate ? "规则已创建并激活" : "草稿已保存");
+      toast.success(activate ? t("automation.createActivateSuccess") : t("automation.draftSaved"));
     }
     closeForm();
     await loadRules();
   } catch (e: any) {
-    formError.value = e instanceof ApiError ? e.message : "保存失败";
+    formError.value = e instanceof ApiError ? e.message : t("automation.saveFailed");
   } finally {
     formSaving.value = false;
   }
@@ -365,12 +369,12 @@ async function createFromTemplate(tpl: AutomationTemplate) {
   templateLoading.value = true;
   try {
     const rule = await automationApi.createFromTemplate(wsId.value, projectId.value, tpl.slug);
-    toast.success("已从模板创建规则");
+    toast.success(t("automation.templateCreateSuccess"));
     showTemplateMenu.value = false;
     await loadRules();
     openEdit(rule);
   } catch (e: any) {
-    toast.error(`创建失败：${e instanceof ApiError ? e.message : e}`);
+    toast.error(t("automation.templateCreateFailedWith", { message: e instanceof ApiError ? e.message : e }));
   } finally {
     templateLoading.value = false;
   }
@@ -387,7 +391,7 @@ async function viewHistory(rule: AutomationRule) {
   try {
     executions.value = await automationApi.listExecutions(wsId.value, projectId.value, 50);
   } catch (e: any) {
-    toast.error(`加载历史失败：${e instanceof ApiError ? e.message : e}`);
+    toast.error(t("automation.historyLoadFailedWith", { message: e instanceof ApiError ? e.message : e }));
     executions.value = [];
   } finally {
     historyLoading.value = false;
@@ -400,7 +404,8 @@ function closeHistory() {
 }
 
 function execStatus(s: string): { text: string; cls: string } {
-  return EXECUTION_STATUS[s] ?? { text: s, cls: "" };
+  const status = EXECUTION_STATUS[s];
+  return status ? { text: t(status.key), cls: status.cls } : { text: s, cls: "" };
 }
 
 /* ------------------------------------------------------------------ */
@@ -420,32 +425,32 @@ watch(ready, (v) => {
 </script>
 
 <template>
-  <AppLoadingState v-if="!ready && !ctxError" text="正在加载工作空间上下文..." />
+  <AppLoadingState v-if="!ready && !ctxError" :text="t('automation.loadingContext')" />
   <AppErrorState v-else-if="ctxError || loadError" :message="ctxError || loadError" @retry="loadAll" />
 
   <div v-else class="au-view">
     <!-- ===== Header ===== -->
     <header class="au-header">
       <div>
-        <h1>自动化规则</h1>
-        <p class="au-sub">配置事件驱动的需求/任务/缺陷自动化，减少重复操作</p>
+        <h1>{{ t("automation.title") }}</h1>
+        <p class="au-sub">{{ t("automation.subtitle") }}</p>
       </div>
       <div class="au-header__actions">
         <!-- Template dropdown -->
         <div class="au-dropdown-wrapper">
           <AppButton @click="openCreate">
-            <DynamicIcon name="Plus" :size="14" /> 创建规则
+            <DynamicIcon name="Plus" :size="14" /> {{ t("automation.create") }}
           </AppButton>
           <AppButton
             class="au-dropdown-toggle"
             :disabled="templateLoading"
-            title="从模板创建"
+            :title="t('automation.fromTemplateTitle')"
             @click="showTemplateMenu = !showTemplateMenu"
           >
             <span class="au-caret" :class="{ open: showTemplateMenu }"><DynamicIcon name="ChevronDown" :size="14" /></span>
           </AppButton>
           <div v-if="showTemplateMenu" class="au-dropdown-menu" @mouseleave="showTemplateMenu = false">
-            <div v-if="templates.length === 0" class="au-dropdown-empty">暂无模板</div>
+            <div v-if="templates.length === 0" class="au-dropdown-empty">{{ t("automation.noTemplates") }}</div>
             <button
               v-for="tpl in templates"
               :key="tpl.slug"
@@ -465,7 +470,7 @@ watch(ready, (v) => {
     </header>
 
     <!-- ===== Rule list ===== -->
-    <AppLoadingState v-if="loading" text="正在加载规则..." />
+    <AppLoadingState v-if="loading" :text="t('automation.loadingRules')" />
 
     <div v-else-if="rules.length" class="au-list">
       <div v-for="r in rules" :key="r.id" class="au-card">
@@ -481,143 +486,143 @@ watch(ready, (v) => {
           <div class="au-card__tags">
             <span class="ev-tag">{{ triggerLabel(r.dsl.trigger.type) }}</span>
             <span class="au-au-count">
-              {{ r.dsl.actions.length }} 个动作
+              {{ t("automation.actionsCount", { count: r.dsl.actions.length }) }}
             </span>
             <span v-if="r.last_triggered_at" class="au-meta">
-              上次触发 {{ formatTime(r.last_triggered_at) }}
+              {{ t("automation.lastTriggered") }} {{ formatTime(r.last_triggered_at) }}
             </span>
             <span v-if="r.failure_count > 0" class="au-meta au-meta--err">
-              失败 {{ r.failure_count }} 次
+              {{ t("automation.failureCount", { count: r.failure_count }) }}
             </span>
           </div>
         </div>
         <div class="au-card__actions">
           <AppButton size="sm" variant="secondary" @click="toggleRule(r)">
-            {{ r.status === "disabled" || r.status === "draft" ? "启用" : "停用" }}
+            {{ r.status === "disabled" || r.status === "draft" ? t("common.enable") : t("common.disable") }}
           </AppButton>
-          <AppButton size="sm" variant="secondary" @click="viewHistory(r)">历史</AppButton>
-          <AppButton size="sm" variant="secondary" @click="openEdit(r)">编辑</AppButton>
-          <AppButton size="sm" variant="danger" @click="removeRule(r)">删除</AppButton>
+          <AppButton size="sm" variant="secondary" @click="viewHistory(r)">{{ t("automation.history") }}</AppButton>
+          <AppButton size="sm" variant="secondary" @click="openEdit(r)">{{ t("automation.edit") }}</AppButton>
+          <AppButton size="sm" variant="danger" @click="removeRule(r)">{{ t("common.delete") }}</AppButton>
         </div>
       </div>
     </div>
 
-    <p v-else class="au-empty">暂无自动化规则。点击「创建规则」或从模板创建一个。</p>
+    <p v-else class="au-empty">{{ t("automation.emptyRules") }}</p>
 
     <!-- ===== Create / Edit form overlay ===== -->
     <div v-if="showForm" class="wh-overlay" @click.self="closeForm">
       <div class="wh-modal wh-modal--lg">
-        <h2>{{ editingRule ? "编辑规则" : "创建规则" }}</h2>
+        <h2>{{ editingRule ? t("automation.edit") : t("automation.create") }}</h2>
 
         <label class="wh-field">
-          <span class="wh-label">规则名称 <i>*</i></span>
-          <input v-model="form.name" class="wh-input" maxlength="128" placeholder="如：分配负责人后自动变更状态" />
+          <span class="wh-label">{{ t("automation.formName") }} <i>*</i></span>
+          <input v-model="form.name" class="wh-input" maxlength="128" :placeholder="t('automation.formNamePlaceholder')" />
         </label>
 
         <label class="wh-field">
-          <span class="wh-label">描述</span>
+          <span class="wh-label">{{ t("automation.formDescription") }}</span>
           <textarea
             v-model="form.description"
             class="wh-input au-textarea"
             maxlength="500"
-            placeholder="可选，描述规则的用途与场景"
+            :placeholder="t('automation.formDescriptionPlaceholder')"
           />
         </label>
 
         <label class="wh-field">
-          <span class="wh-label">触发器类型 <i>*</i></span>
+          <span class="wh-label">{{ t("automation.triggerTypeLabel") }} <i>*</i></span>
           <select v-model="form.triggerType" class="wh-input">
             <option v-for="o in TRIGGER_OPTIONS" :key="o.value" :value="o.value">
-              {{ o.label }}
+              {{ t(o.labelKey) }}
             </option>
           </select>
         </label>
 
         <!-- Version (edit mode, read-only) -->
         <label v-if="editingRule" class="wh-field">
-          <span class="wh-label">版本</span>
+          <span class="wh-label">{{ t("automation.version") }}</span>
           <input :value="editingRule.version" class="wh-input" disabled />
         </label>
 
         <!-- ===== Conditions ===== -->
         <fieldset class="wh-field au-fieldset">
-          <legend class="wh-label">条件（可选）</legend>
+          <legend class="wh-label">{{ t("automation.conditionsLegend") }}</legend>
           <div v-if="form.conditions.length" class="au-cond-list">
             <div v-for="(c, idx) in form.conditions" :key="idx" class="au-cond-row">
-              <input v-model="c.field" class="wh-input au-cond-field" placeholder="字段名 (如: state)" />
+              <input v-model="c.field" class="wh-input au-cond-field" :placeholder="t('automation.fieldPlaceholder')" />
               <select v-model="c.operator" class="wh-input au-cond-op">
-                <option v-for="o in OPERATOR_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+                <option v-for="o in OPERATOR_OPTIONS" :key="o.value" :value="o.value">{{ t(o.labelKey) }}</option>
               </select>
-              <input v-model="c.value" class="wh-input au-cond-val" placeholder="值" />
-              <AppButton size="sm" variant="danger" title="删除条件" @click="removeCondition(idx)">×</AppButton>
+              <input v-model="c.value" class="wh-input au-cond-val" :placeholder="t('automation.valuePlaceholder')" />
+              <AppButton size="sm" variant="danger" :title="t('automation.deleteCondition')" @click="removeCondition(idx)">×</AppButton>
             </div>
           </div>
-          <AppButton size="sm" variant="secondary" class="au-add-btn" @click="addCondition"><DynamicIcon name="Plus" :size="14" /> 添加条件</AppButton>
+          <AppButton size="sm" variant="secondary" class="au-add-btn" @click="addCondition"><DynamicIcon name="Plus" :size="14" /> {{ t("automation.addCondition") }}</AppButton>
         </fieldset>
 
         <!-- ===== Actions ===== -->
         <fieldset class="wh-field au-fieldset">
-          <legend class="wh-label">动作 <i>*</i>（{{ form.actions.length }} 个）</legend>
+          <legend class="wh-label">{{ t("automation.actionsLegend") }} <i>*</i>（{{ t("automation.actionsCount", { count: form.actions.length }) }}）</legend>
           <div v-if="form.actions.length" class="au-act-list">
             <div v-for="(a, idx) in form.actions" :key="idx" class="au-act-row">
               <div class="au-act-row__head">
                 <span class="au-act-row__num">{{ idx + 1 }}</span>
                 <select v-model="a.type" class="wh-input au-act-type" @change="onActionTypeChange(idx)">
-                  <option v-for="o in ACTION_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+                  <option v-for="o in ACTION_OPTIONS" :key="o.value" :value="o.value">{{ t(o.labelKey) }}</option>
                 </select>
-                <AppButton size="sm" variant="danger" title="删除动作" @click="removeAction(idx)">×</AppButton>
+                <AppButton size="sm" variant="danger" :title="t('automation.deleteAction')" @click="removeAction(idx)">×</AppButton>
               </div>
               <!-- transition_status params -->
               <template v-if="a.type === 'transition_status'">
-                <input v-model="a.params.target_state" class="wh-input au-act-param" placeholder="目标状态 (如: in_progress)" />
+                <input v-model="a.params.target_state" class="wh-input au-act-param" :placeholder="t('automation.param.targetState')" />
               </template>
               <!-- assign params -->
               <template v-else-if="a.type === 'assign'">
-                <input v-model="a.params.assignee" class="wh-input au-act-param" placeholder="负责人 ID 或邮箱" />
+                <input v-model="a.params.assignee" class="wh-input au-act-param" :placeholder="t('automation.param.assignee')" />
               </template>
               <!-- update_field params -->
               <template v-else-if="a.type === 'update_field'">
-                <input v-model="a.params.field" class="wh-input au-act-param" placeholder="字段名" />
-                <input v-model="a.params.value" class="wh-input au-act-param" placeholder="新值" />
+                <input v-model="a.params.field" class="wh-input au-act-param" :placeholder="t('automation.param.fieldName')" />
+                <input v-model="a.params.value" class="wh-input au-act-param" :placeholder="t('automation.param.newValue')" />
               </template>
               <!-- send_notification params -->
               <template v-else-if="a.type === 'send_notification'">
-                <input v-model="a.params.recipient" class="wh-input au-act-param" placeholder="收件人" />
-                <input v-model="a.params.channel" class="wh-input au-act-param" placeholder="渠道 (如: email)" />
-                <input v-model="a.params.message" class="wh-input au-act-param au-act-param--wide" placeholder="消息内容" />
+                <input v-model="a.params.recipient" class="wh-input au-act-param" :placeholder="t('automation.param.recipient')" />
+                <input v-model="a.params.channel" class="wh-input au-act-param" :placeholder="t('automation.param.channel')" />
+                <input v-model="a.params.message" class="wh-input au-act-param au-act-param--wide" :placeholder="t('automation.param.message')" />
               </template>
               <!-- create_issue params -->
               <template v-else-if="a.type === 'create_issue'">
-                <input v-model="a.params.project_id" class="wh-input au-act-param" placeholder="目标项目 ID" />
-                <input v-model="a.params.type" class="wh-input au-act-param" placeholder="需求/任务/缺陷类型 (如: task)" />
+                <input v-model="a.params.project_id" class="wh-input au-act-param" :placeholder="t('automation.param.targetProjectId')" />
+                <input v-model="a.params.type" class="wh-input au-act-param" :placeholder="t('automation.param.issueType')" />
               </template>
               <!-- copy_field params -->
               <template v-else-if="a.type === 'copy_field'">
-                <input v-model="a.params.source" class="wh-input au-act-param" placeholder="源字段" />
-                <input v-model="a.params.target" class="wh-input au-act-param" placeholder="目标字段" />
+                <input v-model="a.params.source" class="wh-input au-act-param" :placeholder="t('automation.param.sourceField')" />
+                <input v-model="a.params.target" class="wh-input au-act-param" :placeholder="t('automation.param.targetField')" />
               </template>
             </div>
           </div>
-          <AppButton size="sm" variant="secondary" class="au-add-btn" @click="addAction"><DynamicIcon name="Plus" :size="14" /> 添加动作</AppButton>
+          <AppButton size="sm" variant="secondary" class="au-add-btn" @click="addAction"><DynamicIcon name="Plus" :size="14" /> {{ t("automation.addAction") }}</AppButton>
         </fieldset>
 
         <!-- Dry-Run result panel -->
         <div v-if="showDryRun || dryRunResult" class="au-dryrun">
           <div class="au-dryrun__head">
-            <strong>干跑测试结果</strong>
+            <strong>{{ t("automation.dryRunTitle") }}</strong>
             <AppButton size="sm" variant="ghost" @click="showDryRun = false; dryRunResult = null">×</AppButton>
           </div>
-          <div v-if="dryRunLoading" class="au-dryrun__loading">正在校验...</div>
+          <div v-if="dryRunLoading" class="au-dryrun__loading">{{ t("automation.validating") }}</div>
           <div v-else-if="dryRunResult" class="au-dryrun__body">
             <div class="au-dryrun__status">
               <span
                 class="wh-badge"
                 :class="dryRunResult.valid ? 'active' : 'unhealthy'"
               >
-                {{ dryRunResult.valid ? "校验通过" : "校验失败" }}
+                {{ dryRunResult.valid ? t("automation.validationPassed") : t("automation.validationFailed") }}
               </span>
-              <span class="au-meta">动作数：{{ dryRunResult.actions_count }}</span>
-              <span class="au-meta">触发器：{{ triggerLabel(dryRunResult.trigger_type) }}</span>
+              <span class="au-meta">{{ t("automation.actionCount", { count: dryRunResult.actions_count }) }}</span>
+              <span class="au-meta">{{ t("automation.triggerTypeLabel") }}：{{ triggerLabel(dryRunResult.trigger_type) }}</span>
             </div>
             <ul v-if="dryRunResult.errors.length" class="au-dryrun__errors">
               <li v-for="(err, i) in dryRunResult.errors" :key="i">{{ err }}</li>
@@ -632,15 +637,15 @@ watch(ready, (v) => {
 
         <div class="wh-modal-actions">
           <AppButton :loading="formSaving" :disabled="formSaving" @click="saveForm(true)">
-            {{ formSaving ? "保存中..." : editingRule ? "保存并激活" : "创建并激活" }}
+            {{ formSaving ? t("automation.saving") : editingRule ? t("automation.updateActivateSuccess") : t("automation.createActivateSuccess") }}
           </AppButton>
           <AppButton variant="secondary" :disabled="formSaving" @click="saveForm(false)">
-            {{ editingRule ? "保存" : "保存草稿" }}
+            {{ editingRule ? t("automation.save") : t("automation.saveDraft") }}
           </AppButton>
           <AppButton variant="secondary" :loading="dryRunLoading" :disabled="dryRunLoading" @click="runDryRun">
-            {{ dryRunLoading ? "校验中..." : "Dry Run" }}
+            {{ dryRunLoading ? t("automation.validatingBtn") : t("automation.dryRun") }}
           </AppButton>
-          <AppButton variant="ghost" @click="closeForm">取消</AppButton>
+          <AppButton variant="ghost" @click="closeForm">{{ t("common.cancel") }}</AppButton>
         </div>
       </div>
     </div>
@@ -648,17 +653,17 @@ watch(ready, (v) => {
     <!-- ===== Execution history drawer ===== -->
     <div v-if="showHistory" class="wh-overlay" @click.self="closeHistory">
       <div class="wh-modal wh-modal--lg">
-        <h2>执行历史 — {{ historyRuleName }}</h2>
-        <AppLoadingState v-if="historyLoading" text="加载执行记录..." />
+        <h2>{{ t("automation.historyTitle", { name: historyRuleName }) }}</h2>
+        <AppLoadingState v-if="historyLoading" :text="t('automation.loadingHistory')" />
         <table v-else-if="executions.length" class="wh-log-table">
           <thead>
             <tr>
-              <th>时间</th>
-              <th>触发事件</th>
-              <th>状态</th>
-              <th>执行动作</th>
-              <th>耗时</th>
-              <th>错误</th>
+              <th>{{ t("automation.colTime") }}</th>
+              <th>{{ t("automation.colTriggerEvent") }}</th>
+              <th>{{ t("automation.colStatus") }}</th>
+              <th>{{ t("automation.colActions") }}</th>
+              <th>{{ t("automation.colDuration") }}</th>
+              <th>{{ t("automation.colError") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -682,8 +687,8 @@ watch(ready, (v) => {
             </tr>
           </tbody>
         </table>
-        <p v-else class="au-empty">暂无执行记录</p>
-        <AppButton variant="secondary" style="margin-top:12px" @click="closeHistory">关闭</AppButton>
+        <p v-else class="au-empty">{{ t("automation.noExecutions") }}</p>
+        <AppButton variant="secondary" style="margin-top:12px" @click="closeHistory">{{ t("common.close") }}</AppButton>
       </div>
     </div>
   </div>

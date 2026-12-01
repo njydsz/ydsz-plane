@@ -8,8 +8,10 @@ import { useRoute } from "vue-router";
 
 import { versionApi, type DeliveryReport, type Version, type SprintRef } from "@/api/services/version";
 import { AppBadge, AppButton, AppErrorState, AppLoadingState, AppPageContainer, ProgressBar } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 
 const route = useRoute();
+const { t, locale } = useTranslation();
 
 const projectId = computed(() => Number(route.params.projectId));
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
@@ -32,11 +34,16 @@ const fixRatePercent = computed(() => Math.round((version.value?.quality?.fix_ra
 
 const qualityGatePassed = computed(() => (version.value?.quality?.critical_bugs ?? 0) === 0);
 
-const sprintStatusLabel: Record<string, string> = {
-  planned: "未开始",
-  active: "进行中",
-  completed: "已完成",
-};
+const sprintStatusLabel = computed<Record<string, string>>(() => ({
+  planned: t("view.deliveryReport.sprintStatus.planned"),
+  active: t("view.deliveryReport.sprintStatus.active"),
+  completed: t("view.deliveryReport.sprintStatus.completed"),
+}));
+
+/** 按当前语言环境格式化时间戳 */
+function formatTimestamp(value: string | number | Date): string {
+  return new Date(value).toLocaleString(locale.value);
+}
 
 /* ---------- data ---------- */
 
@@ -62,7 +69,7 @@ async function load() {
     report.value = r;
     sprints.value = s.results ?? [];
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载交付报告失败";
+    error.value = e instanceof Error ? e.message : t("view.deliveryReport.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -84,7 +91,7 @@ onMounted(load);
   <AppPageContainer max="900px">
     <div class="delivery-report" :class="{ 'delivery-report--print': printMode }">
     <!-- Loading -->
-    <AppLoadingState v-if="loading" text="正在加载交付报告..." />
+    <AppLoadingState v-if="loading" :text="t('view.deliveryReport.loading')" />
 
     <!-- Error -->
     <AppErrorState
@@ -97,15 +104,15 @@ onMounted(load);
       <!-- Header -->
       <header class="report-header" :class="{ 'no-print': !printMode }">
         <div class="report-header__left">
-          <button class="report-header__back" @click="$router.back()">← 返回</button>
+          <button class="report-header__back" @click="$router.back()">{{ t("view.deliveryReport.back") }}</button>
           <div>
-            <h1 class="report-header__title">交付报告</h1>
+            <h1 class="report-header__title">{{ t("version.deliveryReport") }}</h1>
             <p class="report-header__subtitle">{{ version.name }} · {{ version.semver }}</p>
           </div>
         </div>
         <div class="report-header__actions no-print">
           <AppButton variant="secondary" size="sm" @click="handlePrint">
-            打印 / 导出
+            {{ t("view.deliveryReport.printExport") }}
           </AppButton>
         </div>
       </header>
@@ -115,8 +122,8 @@ onMounted(load);
         <span class="status-banner__icon">{{ report.eligible_to_release ? '✅' : '⚠️' }}</span>
         <span class="status-banner__text">
           {{ report.eligible_to_release
-            ? '该版本满足发布准出条件'
-            : '该版本尚未满足准出条件（通过率 < 80% 或存在严重致命未关闭缺陷）'
+            ? t('view.deliveryReport.eligiblePass')
+            : t('view.deliveryReport.eligibleFail')
           }}
         </span>
       </div>
@@ -126,7 +133,7 @@ onMounted(load);
         <div class="metric-card">
           <div class="metric-card__icon">📊</div>
           <div class="metric-card__value">{{ completionPercent }}%</div>
-          <div class="metric-card__label">完成进度</div>
+          <div class="metric-card__label">{{ t("view.deliveryReport.completionProgress") }}</div>
           <ProgressBar
             :percent="completionPercent"
             size="sm"
@@ -138,7 +145,7 @@ onMounted(load);
         <div class="metric-card">
           <div class="metric-card__icon">🐛</div>
           <div class="metric-card__value">{{ report.fixed_bug_count }} / {{ report.bug_count }}</div>
-          <div class="metric-card__label">缺陷修复率</div>
+          <div class="metric-card__label">{{ t("view.deliveryReport.bugFixRate") }}</div>
           <ProgressBar
             :percent="fixRatePercent"
             size="sm"
@@ -150,7 +157,7 @@ onMounted(load);
         <div class="metric-card">
           <div class="metric-card__icon">🎯</div>
           <div class="metric-card__value">{{ passRatePercent }}%</div>
-          <div class="metric-card__label">综合通过率</div>
+          <div class="metric-card__label">{{ t("view.deliveryReport.overallPassRate") }}</div>
           <ProgressBar
             :percent="passRatePercent"
             size="sm"
@@ -161,54 +168,54 @@ onMounted(load);
 
         <div class="metric-card" :class="qualityGatePassed ? 'metric-card--pass' : 'metric-card--fail'">
           <div class="metric-card__icon">{{ qualityGatePassed ? '✅' : '❌' }}</div>
-          <div class="metric-card__value">{{ qualityGatePassed ? '通过' : '未通过' }}</div>
-          <div class="metric-card__label">质量门禁</div>
+          <div class="metric-card__value">{{ qualityGatePassed ? t('view.deliveryReport.gatePassed') : t('view.deliveryReport.gateFailed') }}</div>
+          <div class="metric-card__label">{{ t("version.qualityGate") }}</div>
           <div class="metric-card__detail">
-            致命/严重未关闭: {{ version.quality?.critical_bugs ?? 0 }}
+            {{ t('view.deliveryReport.criticalOpen', { count: version.quality?.critical_bugs ?? 0 }) }}
           </div>
         </div>
       </section>
 
       <!-- Detail Section: Overview -->
       <section class="report-section">
-        <h2 class="report-section__title">概览数据</h2>
+        <h2 class="report-section__title">{{ t("view.deliveryReport.overviewTitle") }}</h2>
         <div class="stat-grid">
           <div class="stat-item">
-            <span class="stat-item__label">关联迭代数</span>
+            <span class="stat-item__label">{{ t("view.deliveryReport.statSprintCount") }}</span>
             <span class="stat-item__value">{{ report.sprint_count }}</span>
           </div>
           <div class="stat-item">
-            <span class="stat-item__label">需求/任务/缺陷总数</span>
+            <span class="stat-item__label">{{ t("view.deliveryReport.statTotalIssues") }}</span>
             <span class="stat-item__value">{{ report.total_issues }}</span>
           </div>
           <div class="stat-item">
-            <span class="stat-item__label">已完成需求/任务/缺陷</span>
+            <span class="stat-item__label">{{ t("view.deliveryReport.statCompletedIssues") }}</span>
             <span class="stat-item__value">{{ report.completed_issues }}</span>
           </div>
           <div class="stat-item">
-            <span class="stat-item__label">总故事点</span>
+            <span class="stat-item__label">{{ t("view.deliveryReport.statTotalPoints") }}</span>
             <span class="stat-item__value">{{ Math.round(report.total_points) }}</span>
           </div>
           <div class="stat-item">
-            <span class="stat-item__label">已完成故事点</span>
+            <span class="stat-item__label">{{ t("view.deliveryReport.statCompletedPoints") }}</span>
             <span class="stat-item__value">{{ Math.round(report.completed_points) }}</span>
           </div>
           <div class="stat-item">
-            <span class="stat-item__label">缺陷总数</span>
+            <span class="stat-item__label">{{ t("view.deliveryReport.statBugCount") }}</span>
             <span class="stat-item__value">{{ report.bug_count }}</span>
           </div>
           <div class="stat-item">
-            <span class="stat-item__label">已修复缺陷</span>
+            <span class="stat-item__label">{{ t("view.deliveryReport.statFixedBugs") }}</span>
             <span class="stat-item__value">{{ report.fixed_bug_count }}</span>
           </div>
           <div class="stat-item">
-            <span class="stat-item__label">综合通过率</span>
+            <span class="stat-item__label">{{ t("view.deliveryReport.overallPassRate") }}</span>
             <span class="stat-item__value">{{ passRatePercent }}%</span>
           </div>
           <div class="stat-item">
-            <span class="stat-item__label">生成时间</span>
+            <span class="stat-item__label">{{ t("view.deliveryReport.statGeneratedAt") }}</span>
             <span class="stat-item__value stat-item__value--date">
-              {{ new Date(report.generated_at).toLocaleString("zh-CN") }}
+              {{ formatTimestamp(report.generated_at) }}
             </span>
           </div>
         </div>
@@ -216,18 +223,18 @@ onMounted(load);
 
       <!-- Detail Section: Sprint Breakdown -->
       <section v-if="sprints.length > 0" class="report-section">
-        <h2 class="report-section__title">迭代明细</h2>
+        <h2 class="report-section__title">{{ t("view.deliveryReport.sprintDetailsTitle") }}</h2>
         <div class="sprint-table-wrap">
           <table class="sprint-table">
             <thead>
               <tr>
-                <th>迭代名称</th>
-                <th>状态</th>
-                <th>时间</th>
-                <th>承诺点数</th>
-                <th>完成点数</th>
-                <th>达成率</th>
-                <th>需求/任务/缺陷</th>
+                <th>{{ t("view.deliveryReport.thSprintName") }}</th>
+                <th>{{ t("view.deliveryReport.thStatus") }}</th>
+                <th>{{ t("view.deliveryReport.thTime") }}</th>
+                <th>{{ t("view.deliveryReport.thCommittedPoints") }}</th>
+                <th>{{ t("view.deliveryReport.thDonePoints") }}</th>
+                <th>{{ t("view.deliveryReport.thAchievementRate") }}</th>
+                <th>{{ t("view.deliveryReport.thIssueCount") }}</th>
               </tr>
             </thead>
             <tbody>
@@ -270,7 +277,7 @@ onMounted(load);
       <!-- Footer -->
       <footer class="report-footer no-print">
         <p class="report-footer__text">
-          交付报告由系统在 {{ new Date(report.generated_at).toLocaleString("zh-CN") }} 自动生成
+          {{ t('view.deliveryReport.footerGenerated', { time: formatTimestamp(report.generated_at) }) }}
         </p>
       </footer>
     </template>

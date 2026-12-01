@@ -7,6 +7,7 @@ import { onMounted, ref, computed } from "vue";
 
 import { versionApi, type BugVersionView } from "@/api/services/version";
 import { defectAnalyticsApi } from "@/api/services/defectAnalytics";
+import { useTranslation } from "@/composables/useTranslation";
 import { AppBadge, AppLoadingState, AppErrorState, AppEmptyState } from "@/components";
 
 const props = defineProps<{
@@ -15,18 +16,24 @@ const props = defineProps<{
   versionId: number;
 }>();
 
+const { t, $tc } = useTranslation();
+
 const defects = ref<BugVersionView[]>([]);
 const total = ref(0);
 const loading = ref(true);
 const error = ref("");
 
-const severityLabel: Record<number, string> = {
-  0: "致命",
-  1: "严重",
-  2: "一般",
-  3: "轻微",
-  4: "建议",
-};
+/** 严重程度标签 */
+function severityLabel(sev: number): string {
+  const map: Record<number, string> = {
+    0: t("view.defectPanel.severityFatal"),
+    1: t("view.defectPanel.severitySerious"),
+    2: t("view.defectPanel.severityGeneral"),
+    3: t("view.defectPanel.severityMinor"),
+    4: t("view.defectPanel.severitySuggestion"),
+  };
+  return map[sev] ?? String(sev);
+}
 
 const severityVariant: Record<number, "danger" | "warning" | "info" | "default" | "brand"> = {
   0: "danger",
@@ -36,13 +43,17 @@ const severityVariant: Record<number, "danger" | "warning" | "info" | "default" 
   4: "default",
 };
 
-const stateGroupLabel: Record<string, string> = {
-  backlog: "待办",
-  unstarted: "未开始",
-  started: "进行中",
-  completed: "已完成",
-  cancelled: "已取消",
-};
+/** 状态分组标签 */
+function stateGroupLabel(group: string): string {
+  const map: Record<string, string> = {
+    backlog: t("view.defectPanel.stateBacklog"),
+    unstarted: t("view.defectPanel.stateUnstarted"),
+    started: t("view.defectPanel.stateStarted"),
+    completed: t("view.defectPanel.stateCompleted"),
+    cancelled: t("view.defectPanel.stateCancelled"),
+  };
+  return map[group] ?? group;
+}
 
 const stateGroupVariant: Record<string, "default" | "warning" | "success" | "danger"> = {
   backlog: "default",
@@ -92,7 +103,7 @@ async function load() {
     defects.value = res.results;
     total.value = res.total;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载缺陷面板失败";
+    error.value = e instanceof Error ? e.message : t("view.defectPanel.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -105,19 +116,19 @@ onMounted(load);
   <div class="defect-panel">
     <AppLoadingState v-if="loading" />
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
-    <AppEmptyState v-else-if="defects.length === 0" icon="🐛" title="该版本暂无关联缺陷" description="版本发布后将自动关联缺陷" />
+    <AppEmptyState v-else-if="defects.length === 0" icon="🐛" :title="t('view.defectPanel.emptyTitle')" :description="t('view.defectPanel.emptyDesc')" />
     <template v-else>
       <!-- Summary -->
       <div class="defect-panel__summary">
         <span class="defect-panel__summary-text">
-          共 {{ total }} 个缺陷
+          {{ $tc('view.defectPanel.totalCount', undefined, { count: total }) }}
         </span>
         <span
           v-for="(count, sev) in summary"
           :key="sev"
           class="defect-panel__summary-count"
         >
-          {{ severityLabel[Number(sev)] ?? sev }}: {{ count }}
+          {{ severityLabel(Number(sev)) }}: {{ count }}
         </span>
         <div class="defect-panel__export">
           <div class="defect-panel__export-wrap" @mouseleave="showExportDropdown = false">
@@ -125,7 +136,7 @@ onMounted(load);
               class="defect-panel__export-btn"
               @mouseenter="showExportDropdown = true"
             >
-              导出
+              {{ t('view.defectPanel.export') }}
             </button>
             <div v-if="showExportDropdown" class="defect-panel__export-menu">
               <a
@@ -133,14 +144,14 @@ onMounted(load);
                 href="#"
                 @click.prevent="openExport('csv')"
               >
-                导出 CSV
+                {{ t('view.defectPanel.exportCsv') }}
               </a>
               <a
                 class="defect-panel__export-item"
                 href="#"
                 @click.prevent="openExport('xlsx')"
               >
-                导出 Excel (.xlsx)
+                {{ t('view.defectPanel.exportXlsx') }}
               </a>
             </div>
           </div>
@@ -152,12 +163,12 @@ onMounted(load);
         <table class="defect-panel__table">
           <thead>
             <tr>
-              <th>标识</th>
-              <th>标题</th>
-              <th>严重程度</th>
-              <th>状态</th>
-              <th>发现版本</th>
-              <th>修复版本</th>
+              <th>{{ t('view.defectPanel.colIdentifier') }}</th>
+              <th>{{ t('view.defectPanel.colTitle') }}</th>
+              <th>{{ t('view.defectPanel.colSeverity') }}</th>
+              <th>{{ t('view.defectPanel.colState') }}</th>
+              <th>{{ t('view.defectPanel.colFoundVersion') }}</th>
+              <th>{{ t('view.defectPanel.colFixVersion') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -180,7 +191,7 @@ onMounted(load);
                   v-if="d.severity != null"
                   :variant="severityVariant[d.severity] ?? 'default'"
                 >
-                  {{ severityLabel[d.severity] ?? d.severity }}
+                  {{ severityLabel(d.severity) }}
                 </AppBadge>
                 <span v-else class="defect-panel__na">-</span>
               </td>
@@ -189,7 +200,7 @@ onMounted(load);
                   v-if="d.state_group"
                   :variant="stateGroupVariant[d.state_group] ?? 'default'"
                 >
-                  {{ stateGroupLabel[d.state_group] ?? d.state_name }}
+                  {{ stateGroupLabel(d.state_group) }}
                 </AppBadge>
                 <span v-else>{{ d.state_name }}</span>
               </td>

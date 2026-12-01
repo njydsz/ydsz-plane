@@ -8,18 +8,20 @@ import { useRoute, useRouter } from "vue-router";
 
 import { versionApi, type Version, type DeliveryReport, type ChecklistItem } from "@/api/services/version";
 import { AppBadge, AppButton, AppLoadingState, AppErrorState, ProgressBar } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useTranslation();
 
 const projectId = computed(() => Number(route.params.projectId));
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
 const versionId = computed(() => Number(route.params.versionId));
 
 const STEPS = [
-  { key: "checklist", label: "检查清单", num: 1 },
-  { key: "notes", label: "Release Notes", num: 2 },
-  { key: "confirm", label: "确认发布", num: 3 },
+  { key: "checklist", labelKey: "version.release.stepChecklist", num: 1 },
+  { key: "notes", labelKey: "version.release.stepNotes", num: 2 },
+  { key: "confirm", labelKey: "version.release.stepConfirm", num: 3 },
 ] as const;
 
 type StepKey = (typeof STEPS)[number]["key"];
@@ -83,7 +85,7 @@ async function load() {
     version.value = v;
     report.value = r;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("version.release.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -134,7 +136,7 @@ async function persistChecklist(items: ChecklistItem[]) {
     });
     version.value = updated;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "保存清单失败";
+    error.value = e instanceof Error ? e.message : t("version.release.saveChecklistFailed");
   } finally {
     savingChecklist.value = false;
   }
@@ -196,7 +198,7 @@ async function release() {
     });
     router.push({ name: "version-detail", params: { versionId: versionId.value } });
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "发布失败";
+    error.value = e instanceof Error ? e.message : t("version.release.releaseFailed");
   } finally {
     releasing.value = false;
   }
@@ -208,7 +210,7 @@ onMounted(load);
 <template>
   <div class="release-wizard">
     <!-- Loading -->
-    <AppLoadingState v-if="loading" text="正在加载发布向导..." />
+    <AppLoadingState v-if="loading" :text="t('version.release.loadingWizard')" />
 
     <!-- Error -->
     <AppErrorState
@@ -221,7 +223,7 @@ onMounted(load);
       <!-- Header -->
       <header class="release-wizard__header">
         <div>
-          <h1 class="release-wizard__title">发布向导</h1>
+          <h1 class="release-wizard__title">{{ t('version.release.title') }}</h1>
           <p class="release-wizard__subtitle">{{ version.name }} · {{ version.semver }}</p>
         </div>
       </header>
@@ -243,7 +245,7 @@ onMounted(load);
             <span v-if="stepIndex > i">✓</span>
             <span v-else>{{ step.num }}</span>
           </div>
-          <span class="stepper__label">{{ step.label }}</span>
+          <span class="stepper__label">{{ t(step.labelKey) }}</span>
           <div v-if="i < STEPS.length - 1" class="stepper__line"></div>
         </div>
       </nav>
@@ -257,16 +259,16 @@ onMounted(load);
       <div v-if="currentStep === 'checklist'" class="step-content">
         <section class="step-section">
           <h2 class="step-section__title">
-            ① 发布检查清单
+            {{ t('version.release.checklistTitle') }}
             <span v-if="checklistAllDone" class="step-section__badge step-section__badge--pass">
-              全部完成
+              {{ t('version.release.allDone') }}
             </span>
             <span v-else class="step-section__badge step-section__badge--warn">
-              有待完成项
+              {{ t('version.release.pendingItems') }}
             </span>
           </h2>
           <p class="step-section__desc">
-            确保所有必做检查项已完成，这是发布流程的第一步。
+            {{ t('version.release.checklistDesc') }}
           </p>
 
           <!-- 可编辑的检查清单 -->
@@ -292,18 +294,18 @@ onMounted(load);
                 </label>
                 <span class="checklist__text">{{ item.label }}</span>
                 <!-- Required toggle -->
-                <label class="checklist__required-toggle" title="标记为必过项">
+                <label class="checklist__required-toggle" :title="t('version.release.markRequired')">
                   <input
                     type="checkbox"
                     :checked="item.required"
                     :disabled="savingChecklist"
                     @change="toggleRequired(item)"
                   />
-                  <span class="checklist__required-label">必做</span>
+                  <span class="checklist__required-label">{{ t('version.release.required') }}</span>
                 </label>
                 <button
                   class="checklist__remove"
-                  title="删除"
+                  :title="t('common.delete')"
                   :disabled="savingChecklist"
                   @click="removeCheckItem(item)"
                 >
@@ -312,14 +314,14 @@ onMounted(load);
               </li>
             </ul>
           </div>
-          <p v-else class="step-section__empty">暂无检查项。使用下方按钮添加。</p>
+          <p v-else class="step-section__empty">{{ t('version.release.noChecklistItems') }}</p>
 
           <!-- 新增条目输入区 -->
           <div class="checklist-add">
             <input
               v-model="newChecklistLabel"
               class="checklist-add__input"
-              placeholder="新增检查项..."
+              :placeholder="t('version.release.newChecklistPlaceholder')"
               :disabled="savingChecklist"
               @keydown.enter.prevent="addCheckItem"
             />
@@ -329,13 +331,13 @@ onMounted(load);
               :disabled="!newChecklistLabel.trim() || savingChecklist"
               @click="addCheckItem"
             >
-              {{ savingChecklist ? '保存中...' : 'Add Checklist Item' }}
+              {{ savingChecklist ? t('common.saving') : t('version.release.addChecklistItem') }}
             </AppButton>
           </div>
 
           <label class="force-toggle">
             <input v-model="forceChecklist" type="checkbox" />
-            <span>强制跳过清单校验（管理员豁免）</span>
+            <span>{{ t('version.release.forceSkip') }}</span>
           </label>
         </section>
       </div>
@@ -343,39 +345,39 @@ onMounted(load);
       <!-- ==================== Step 2: Release Notes ==================== -->
       <div v-if="currentStep === 'notes'" class="step-content">
         <section class="step-section">
-          <h2 class="step-section__title">② Release Notes 预览与编辑</h2>
+          <h2 class="step-section__title">{{ t('version.release.notesTitle') }}</h2>
           <p class="step-section__desc">
-            系统将自动从已完成的需求/任务/缺陷和缺陷生成 Release Notes，你也可以手动编辑。
+            {{ t('version.release.notesDesc') }}
           </p>
 
           <label class="notes-toggle">
             <input v-model="addKnown" type="checkbox" />
-            <span>在 Release Notes 中附带已知未关闭问题列表</span>
+            <span>{{ t('version.release.includeKnownIssues') }}</span>
           </label>
 
           <label class="notes-field">
-            <span class="notes-field__label">自定义 Notes（可选）</span>
+            <span class="notes-field__label">{{ t('version.release.customNotes') }}</span>
             <textarea
               v-model="draftOverride"
-              placeholder="留空则使用自动生成的 Release Notes。填写内容将完全覆盖自动生成结果。"
+              :placeholder="t('version.release.customNotesPlaceholder')"
               class="notes-field__textarea"
               rows="10"
             ></textarea>
           </label>
 
           <div v-if="!draftOverride" class="notes-preview">
-            <div class="notes-preview__header">自动生成预览（摘要）</div>
+            <div class="notes-preview__header">{{ t('version.release.autoPreviewHeader') }}</div>
             <div class="notes-preview__body">
-              <p>系统将在发布时自动生成包含以下内容的 Release Notes：</p>
+              <p>{{ t('version.release.autoPreviewDesc') }}</p>
               <ul>
-                <li>✅ 已完成需求与任务</li>
-                <li>🐛 已修复缺陷</li>
-                <li v-if="addKnown">⚠️ 已知问题（未关闭）</li>
+                <li>{{ t('version.release.autoPreviewDone') }}</li>
+                <li>{{ t('version.release.autoPreviewFixed') }}</li>
+                <li v-if="addKnown">{{ t('version.release.autoPreviewKnown') }}</li>
               </ul>
             </div>
           </div>
           <div v-else class="notes-preview">
-            <div class="notes-preview__header">自定义 Notes 预览</div>
+            <div class="notes-preview__header">{{ t('version.release.customPreviewHeader') }}</div>
             <pre class="notes-preview__md">{{ draftOverride }}</pre>
           </div>
         </section>
@@ -384,29 +386,29 @@ onMounted(load);
       <!-- ==================== Step 3: Confirm ==================== -->
       <div v-if="currentStep === 'confirm'" class="step-content">
         <section class="step-section">
-          <h2 class="step-section__title">③ 确认发布</h2>
+          <h2 class="step-section__title">{{ t('version.release.confirmTitle') }}</h2>
           <p class="step-section__desc">
-            请确认以下信息无误后点击「确认发布」按钮。
+            {{ t('version.release.confirmDesc') }}
           </p>
 
           <!-- Quality gate -->
           <div class="confirm-block">
             <div class="confirm-block__header">
-              <span>质量门禁</span>
+              <span>{{ t('version.qualityGate') }}</span>
               <AppBadge :variant="qualityPassed ? 'success' : 'danger'">
-                {{ qualityPassed ? '通过' : '不通过' }}
+                {{ qualityPassed ? t('version.release.pass') : t('version.release.fail') }}
               </AppBadge>
             </div>
             <div class="confirm-block__body">
               <div class="confirm-stat">
-                <span class="confirm-stat__label">致命/严重未关闭缺陷</span>
+                <span class="confirm-stat__label">{{ t('version.release.criticalOpenLabel') }}</span>
                 <span
                   class="confirm-stat__value"
                   :class="qualityPassed ? 'text-success' : 'text-danger'"
                 >{{ version.quality?.critical_bugs ?? 0 }}</span>
               </div>
               <div class="confirm-stat">
-                <span class="confirm-stat__label">修复率</span>
+                <span class="confirm-stat__label">{{ t('version.release.fixRate') }}</span>
                 <span class="confirm-stat__value">
                   {{ Math.round((version.quality?.fix_rate ?? 0) * 100) }}%
                 </span>
@@ -417,35 +419,35 @@ onMounted(load);
           <!-- Delivery summary -->
           <div v-if="report" class="confirm-block">
             <div class="confirm-block__header">
-              <span>交付摘要</span>
+              <span>{{ t('version.release.deliverySummary') }}</span>
               <AppBadge :variant="report.eligible_to_release ? 'success' : 'warning'">
-                {{ report.eligible_to_release ? '满足准出条件' : '未满足准出条件' }}
+                {{ report.eligible_to_release ? t('version.release.eligible') : t('version.release.ineligible') }}
               </AppBadge>
             </div>
             <div class="confirm-block__body">
               <div class="confirm-stats-grid">
                 <div class="confirm-stat">
-                  <span class="confirm-stat__label">迭代数</span>
+                  <span class="confirm-stat__label">{{ t('version.release.sprintCount') }}</span>
                   <span class="confirm-stat__value">{{ report.sprint_count }}</span>
                 </div>
                 <div class="confirm-stat">
-                  <span class="confirm-stat__label">已完成 / 总需求/任务/缺陷</span>
+                  <span class="confirm-stat__label">{{ t('version.release.completedTotalWorkItems') }}</span>
                   <span class="confirm-stat__value">{{ report.completed_issues }} / {{ report.total_issues }}</span>
                 </div>
                 <div class="confirm-stat">
-                  <span class="confirm-stat__label">已完成 / 总故事点</span>
+                  <span class="confirm-stat__label">{{ t('version.release.completedTotalPoints') }}</span>
                   <span class="confirm-stat__value">{{ Math.round(report.completed_points) }} / {{ Math.round(report.total_points) }}</span>
                 </div>
                 <div class="confirm-stat">
-                  <span class="confirm-stat__label">已修复 / 总缺陷</span>
+                  <span class="confirm-stat__label">{{ t('version.release.fixedTotalBugs') }}</span>
                   <span class="confirm-stat__value">{{ report.fixed_bug_count }} / {{ report.bug_count }}</span>
                 </div>
                 <div class="confirm-stat">
-                  <span class="confirm-stat__label">通过率</span>
+                  <span class="confirm-stat__label">{{ t('version.release.passRate') }}</span>
                   <span class="confirm-stat__value">{{ Math.round(report.pass_rate * 100) }}%</span>
                 </div>
                 <div class="confirm-stat">
-                  <span class="confirm-stat__label">进度</span>
+                  <span class="confirm-stat__label">{{ t('version.release.progressLabel') }}</span>
                   <span class="confirm-stat__value">{{ Math.round((version.progress?.completion_rate ?? 0) * 100) }}%</span>
                 </div>
               </div>
@@ -461,10 +463,13 @@ onMounted(load);
 
               <!-- Checklist summary -->
               <div class="confirm-checklist-summary">
-                <span class="confirm-checklist-summary__label">检查清单</span>
+                <span class="confirm-checklist-summary__label">{{ t('version.release.stepChecklist') }}</span>
                 <span>
-                  {{ (version.checklist ?? []).filter(c => c.checked).length }}/{{ version.checklist?.length ?? 0 }} 项完成
-                  <template v-if="forceChecklist">（已强制跳过校验）</template>
+                  {{ t('version.release.checklistProgress', {
+                    done: (version.checklist ?? []).filter(c => c.checked).length,
+                    total: version.checklist?.length ?? 0,
+                  }) }}
+                  <template v-if="forceChecklist">{{ t('version.release.forceSkippedNote') }}</template>
                 </span>
               </div>
             </div>
@@ -476,10 +481,10 @@ onMounted(load);
             class="release-wizard__banner warn"
           >
             <template v-if="!checklistAllDone && !forceChecklist">
-              ⚠️ 检查清单有未完成的必做项
+              {{ t('version.release.warnChecklist') }}
             </template>
             <template v-if="!qualityPassed">
-              ⚠️ 存在未关闭的致命/严重缺陷，质量门禁未通过
+              {{ t('version.release.warnQuality') }}
             </template>
             <template v-if="!checklistAllDone && !forceChecklist && !qualityPassed">
               <br />
@@ -495,14 +500,14 @@ onMounted(load);
           variant="secondary"
           @click="prev"
         >
-          上一步
+          {{ t('version.release.prev') }}
         </AppButton>
         <div class="release-wizard__footer-spacer"></div>
         <AppButton
           variant="secondary"
           @click="router.back()"
         >
-          取消
+          {{ t('common.cancel') }}
         </AppButton>
         <AppButton
           v-if="currentStep === 'checklist'"
@@ -510,14 +515,14 @@ onMounted(load);
           :disabled="!canProceedFromChecklist"
           @click="next"
         >
-          {{ !canProceedFromChecklist ? '请先完成检查清单' : '下一步' }}
+          {{ !canProceedFromChecklist ? t('version.release.completeChecklistFirst') : t('common.next') }}
         </AppButton>
         <AppButton
           v-if="currentStep === 'notes'"
           variant="primary"
           @click="next"
         >
-          下一步：确认发布
+          {{ t('version.release.nextToConfirm') }}
         </AppButton>
         <AppButton
           v-if="currentStep === 'confirm'"
@@ -526,7 +531,7 @@ onMounted(load);
           :disabled="!canPublish"
           @click="release"
         >
-          {{ releasing ? '发布中…' : '确认发布' }}
+          {{ releasing ? t('version.release.releasing') : t('version.release.confirmPublish') }}
         </AppButton>
       </footer>
     </template>

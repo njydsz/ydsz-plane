@@ -139,7 +139,7 @@ async function saveWorkflow() {
 
 async function deleteWorkflow(wf: Workflow) {
   if (!wsId.value) return;
-  if (!await confirm({ title: "删除工作流", message: t("workflow.workflow.deleteConfirm", { name: wf.name }), confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("workflow.workflow.deleteTitle"), message: t("workflow.workflow.deleteConfirm", { name: wf.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await workflowApi.remove(wsId.value, projectId.value, wf.id);
     toast.success(t("workflow.workflow.deleted"));
@@ -227,7 +227,7 @@ async function saveTransition() {
 
 async function removeTransition(tr: WorkflowTransition) {
   if (!wsId.value || !selectedWorkflow.value) return;
-  if (!await confirm({ title: "删除流转规则", message: t("workflow.transition.deleteConfirm"), confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("workflow.transition.deleteTitle"), message: t("workflow.transition.deleteConfirm"), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await workflowApi.removeTransition(
       wsId.value,
@@ -276,19 +276,24 @@ function stateColor(id: number): string {
 
 function memberName(id: number): string {
   const m = members.value.find((m) => m.id === id);
-  return m?.display_name || m?.email || `用户${id}`;
+  return m?.display_name || m?.email || t("workflow.transition.userFallback", { id });
 }
 
-const APPROVER_ROLE_OPTIONS = [
-  { value: "", label: "— 选择角色 —" },
-  { value: "owner", label: "空间管理员" },
-  { value: "admin", label: "系统管理员" },
-  { value: "pm", label: "项目经理" },
-  { value: "po", label: "产品经理" },
-  { value: "techlead", label: "技术经理" },
-  { value: "qalead", label: "测试经理" },
-  { value: "dev", label: "开发" },
+const APPROVER_ROLE_OPTIONS: { value: string; labelKey: string }[] = [
+  { value: "", labelKey: "workflow.transition.rolePlaceholder" },
+  { value: "owner", labelKey: "workflow.transition.roles.owner" },
+  { value: "admin", labelKey: "workflow.transition.roles.admin" },
+  { value: "pm", labelKey: "workflow.transition.roles.pm" },
+  { value: "po", labelKey: "workflow.transition.roles.po" },
+  { value: "techlead", labelKey: "workflow.transition.roles.techlead" },
+  { value: "qalead", labelKey: "workflow.transition.roles.qalead" },
+  { value: "dev", labelKey: "workflow.transition.roles.dev" },
 ];
+
+function roleLabel(value: string): string {
+  const opt = APPROVER_ROLE_OPTIONS.find((o) => o.value === value);
+  return opt ? t(opt.labelKey) : value;
+}
 
 /* ------------------------------------------------------------------ */
 /* Load                                                               */
@@ -505,7 +510,7 @@ watch(wsId, (id) => {
                       </td>
                       <td class="wf-cell--approver">
                         <span v-if="tr.approver_role" class="wf-role">
-                          {{ APPROVER_ROLE_OPTIONS.find((o) => o.value === tr.approver_role)?.label || tr.approver_role }}
+                          {{ roleLabel(tr.approver_role) || tr.approver_role }}
                         </span>
                         <span v-if="tr.approver_ids?.length" class="wf-approvers">
                           {{ tr.approver_ids.map(memberName).join("、") }}
@@ -626,7 +631,7 @@ watch(wsId, (id) => {
             <span class="wf-form__label">{{ t("workflow.transition.approverRole") }}</span>
             <select v-model="transitionForm.approver_role" class="wf-select">
               <option v-for="opt in APPROVER_ROLE_OPTIONS" :key="opt.value" :value="opt.value">
-                {{ opt.label }}
+                {{ t(opt.labelKey) }}
               </option>
             </select>
           </label>

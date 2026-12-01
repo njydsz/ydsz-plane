@@ -24,6 +24,7 @@ import {
 import { CanvasRenderer } from "echarts/renderers";
 
 import type { BurndownPoint, Sprint, SprintVelocity } from "@/api/services/sprint";
+import { useTranslation } from "@/composables/useTranslation";
 import { AppCard } from "@/components";
 
 // ---- ECharts 按需注册 ----
@@ -38,6 +39,8 @@ const props = defineProps<{
   velocity: SprintVelocity[];
   velocityAvg: number;
 }>();
+
+const { t } = useTranslation();
 
 const chartMode = ref<"burndown" | "burnup">("burndown");
 
@@ -83,10 +86,15 @@ const burnupPoints = computed(() => props.burndown.map((p) => ({
 const stateDistribution = computed(() => {
   const bg = progress.value?.by_state_group;
   if (!bg) return [];
-  const labelMap: Record<string, string> = { backlog: "待处理", started: "进行中", completed: "已完成", cancelled: "已取消" };
+  const labelMap: Record<string, string> = {
+    backlog: "view.sprintAnalytics.stateGroup.backlog",
+    started: "view.sprintAnalytics.stateGroup.started",
+    completed: "view.sprintAnalytics.stateGroup.completed",
+    cancelled: "view.sprintAnalytics.stateGroup.cancelled",
+  };
   const colorMap: Record<string, string> = { backlog: "var(--text-secondary)", started: "var(--warning-500)", completed: "var(--success-500)", cancelled: "var(--danger-500)" };
   return Object.entries(bg).map(([k, v]) => ({
-    name: labelMap[k] || k,
+    name: labelMap[k] ? t(labelMap[k]) : k,
     value: v,
     itemStyle: { color: colorMap[k] || "var(--text-tertiary)" },
   }));
@@ -109,14 +117,14 @@ const burndownOption = computed(() => {
   const dates = props.burndown.map((p) => fmtDate(p.date));
   return {
     tooltip: { trigger: "axis" },
-    legend: { data: ["理想线", "剩余点数", "已完成点数"], bottom: 0, textStyle: { fontSize: 11 } },
+    legend: { data: [t('view.sprintAnalytics.legend.ideal'), t('view.sprintAnalytics.legend.remaining'), t('view.sprintAnalytics.legend.done')], bottom: 0, textStyle: { fontSize: 11 } },
     grid: { left: "3%", right: "4%", top: "8%", bottom: "14%", containLabel: true },
     xAxis: { type: "category", data: dates, boundaryGap: false, axisLabel: { fontSize: 10, color: "var(--text-tertiary)" } },
-    yAxis: { type: "value", name: "pt", axisLabel: { fontSize: 10, color: "var(--text-tertiary)" }, splitLine: { lineStyle: { type: "dashed", color: "var(--border-subtle)" } } },
+    yAxis: { type: "value", name: t('view.sprintAnalytics.unitPt'), axisLabel: { fontSize: 10, color: "var(--text-tertiary)" }, splitLine: { lineStyle: { type: "dashed", color: "var(--border-subtle)" } } },
     series: [
-      { name: "理想线", type: "line", data: props.burndown.map((p) => p.ideal_line), lineStyle: { type: "dashed", color: "var(--warning-500)" }, symbol: "none" },
-      { name: "剩余点数", type: "line", data: props.burndown.map((p) => p.remaining), lineStyle: { color: "var(--brand-500)", width: 2 }, itemStyle: { color: "var(--brand-500)" }, symbol: "circle", symbolSize: 5 },
-      { name: "已完成点数", type: "line", data: props.burndown.map((p) => p.done_points), lineStyle: { color: "var(--success-500)", width: 2 }, itemStyle: { color: "var(--success-500)" }, symbol: "diamond", symbolSize: 5 },
+      { name: t('view.sprintAnalytics.legend.ideal'), type: "line", data: props.burndown.map((p) => p.ideal_line), lineStyle: { type: "dashed", color: "var(--warning-500)" }, symbol: "none" },
+      { name: t('view.sprintAnalytics.legend.remaining'), type: "line", data: props.burndown.map((p) => p.remaining), lineStyle: { color: "var(--brand-500)", width: 2 }, itemStyle: { color: "var(--brand-500)" }, symbol: "circle", symbolSize: 5 },
+      { name: t('view.sprintAnalytics.legend.done'), type: "line", data: props.burndown.map((p) => p.done_points), lineStyle: { color: "var(--success-500)", width: 2 }, itemStyle: { color: "var(--success-500)" }, symbol: "diamond", symbolSize: 5 },
     ],
   };
 });
@@ -130,14 +138,14 @@ const burnupOption = computed(() => {
   const maxTotal = Math.max(...burnupPoints.value.map((p) => p.total_points), 1);
   return {
     tooltip: { trigger: "axis" },
-    legend: { data: ["总量", "已完成", "理想线"], bottom: 0, textStyle: { fontSize: 11 } },
+    legend: { data: [t('view.sprintAnalytics.legend.total'), t('view.sprintAnalytics.legend.doneShort'), t('view.sprintAnalytics.legend.ideal')], bottom: 0, textStyle: { fontSize: 11 } },
     grid: { left: "3%", right: "4%", top: "8%", bottom: "14%", containLabel: true },
     xAxis: { type: "category", data: dates, boundaryGap: false, axisLabel: { fontSize: 10, color: "var(--text-tertiary)" } },
-    yAxis: { type: "value", name: "pt", max: Math.ceil(maxTotal * 1.1), axisLabel: { fontSize: 10, color: "var(--text-tertiary)" }, splitLine: { lineStyle: { type: "dashed", color: "var(--border-subtle)" } } },
+    yAxis: { type: "value", name: t('view.sprintAnalytics.unitPt'), max: Math.ceil(maxTotal * 1.1), axisLabel: { fontSize: 10, color: "var(--text-tertiary)" }, splitLine: { lineStyle: { type: "dashed", color: "var(--border-subtle)" } } },
     series: [
-      { name: "总量", type: "line", data: burnupPoints.value.map((p) => p.total_points), lineStyle: { color: "var(--text-secondary)", width: 2 }, itemStyle: { color: "var(--text-secondary)" }, symbol: "none", areaStyle: { color: "rgba(107,114,128,0.05)" } },
-      { name: "已完成", type: "line", data: burnupPoints.value.map((p) => p.done_points), lineStyle: { color: "var(--brand-500)", width: 2.5 }, itemStyle: { color: "var(--brand-500)" }, symbol: "circle", symbolSize: 5, areaStyle: { color: "rgba(59,130,246,0.12)" } },
-      { name: "理想线", type: "line", data: burnupPoints.value.map((p) => p.ideal_line), lineStyle: { type: "dashed", color: "var(--warning-500)" }, symbol: "none" },
+      { name: t('view.sprintAnalytics.legend.total'), type: "line", data: burnupPoints.value.map((p) => p.total_points), lineStyle: { color: "var(--text-secondary)", width: 2 }, itemStyle: { color: "var(--text-secondary)" }, symbol: "none", areaStyle: { color: "rgba(107,114,128,0.05)" } },
+      { name: t('view.sprintAnalytics.legend.doneShort'), type: "line", data: burnupPoints.value.map((p) => p.done_points), lineStyle: { color: "var(--brand-500)", width: 2.5 }, itemStyle: { color: "var(--brand-500)" }, symbol: "circle", symbolSize: 5, areaStyle: { color: "rgba(59,130,246,0.12)" } },
+      { name: t('view.sprintAnalytics.legend.ideal'), type: "line", data: burnupPoints.value.map((p) => p.ideal_line), lineStyle: { type: "dashed", color: "var(--warning-500)" }, symbol: "none" },
     ],
   };
 });
@@ -155,7 +163,7 @@ const velocityOption = computed(() => {
       data: props.velocity.map((v) => v.sprint_name),
       axisLabel: { fontSize: 10, color: "var(--text-tertiary)", rotate: 20 },
     },
-    yAxis: { type: "value", name: "故事点", axisLabel: { fontSize: 10, color: "var(--text-tertiary)" }, splitLine: { lineStyle: { type: "dashed", color: "var(--border-subtle)" } } },
+    yAxis: { type: "value", name: t('view.sprintAnalytics.velocityUnit'), axisLabel: { fontSize: 10, color: "var(--text-tertiary)" }, splitLine: { lineStyle: { type: "dashed", color: "var(--border-subtle)" } } },
     series: [
       {
         type: "bar",
@@ -169,9 +177,9 @@ const velocityOption = computed(() => {
           borderRadius: [4, 4, 0, 0],
         },
         markLine: {
-          data: [{ type: "average", name: "平均" }],
+          data: [{ type: "average", name: t('view.sprintAnalytics.average') }],
           lineStyle: { color: "var(--warning-500)", type: "dashed" },
-          label: { formatter: "平均 {c}pt", position: "insideEndTop" },
+          label: { formatter: t('view.sprintAnalytics.averageMark', { c: '{c}' }), position: "insideEndTop" },
         },
       },
     ],
@@ -184,7 +192,7 @@ const velocityOption = computed(() => {
 const pieOption = computed(() => {
   if (stateDistribution.value.length === 0) return {};
   return {
-    tooltip: { trigger: "item", formatter: "{b}: {c} 项 ({d}%)" },
+    tooltip: { trigger: "item", formatter: t('view.sprintAnalytics.pieTooltip', { b: '{b}', c: '{c}', d: '{d}' }) },
     legend: { bottom: 0, textStyle: { fontSize: 11 } },
     series: [
       {
@@ -206,76 +214,76 @@ const pieOption = computed(() => {
     <!-- 指标卡片 -->
     <div class="metrics-grid">
       <div class="metric-card">
-        <span class="metric-label">完成率</span>
+        <span class="metric-label">{{ t('view.sprintAnalytics.completionRate') }}</span>
         <span class="metric-value">{{ completionRate }}<small>%</small></span>
-        <span class="metric-detail">{{ doneIssues }}/{{ totalIssues }} 项需求/任务/缺陷</span>
+        <span class="metric-detail">{{ t('view.sprintAnalytics.issuesCount', { done: doneIssues, total: totalIssues }) }}</span>
       </div>
       <div class="metric-card">
-        <span class="metric-label">已完成点数</span>
+        <span class="metric-label">{{ t('view.sprintAnalytics.donePoints') }}</span>
         <span class="metric-value">{{ donePoints }}<small>pt</small></span>
-        <span class="metric-detail">总计 {{ totalPoints }} 故事点</span>
+        <span class="metric-detail">{{ t('view.sprintAnalytics.totalStoryPoints', { count: totalPoints }) }}</span>
       </div>
       <div class="metric-card">
-        <span class="metric-label">平均速率</span>
-        <span class="metric-value">{{ velocityAvg }}<small>pt/迭代</small></span>
-        <span class="metric-detail">{{ props.velocity.length }} 个近期迭代</span>
+        <span class="metric-label">{{ t('view.sprintAnalytics.avgVelocity') }}</span>
+        <span class="metric-value">{{ velocityAvg }}<small>{{ t('view.sprintAnalytics.perSprint') }}</small></span>
+        <span class="metric-detail">{{ t('view.sprintAnalytics.recentSprints', { count: props.velocity.length }) }}</span>
       </div>
       <div class="metric-card" :class="{ 'metric-card--warn': scopeChange > 0 }">
-        <span class="metric-label">范围变化</span>
+        <span class="metric-label">{{ t('view.sprintAnalytics.scopeChange') }}</span>
         <span class="metric-value">{{ scopeChange >= 0 ? '+' : '' }}{{ scopeChange }}<small>pt</small></span>
-        <span class="metric-detail">{{ scopeChange > 0 ? '范围扩大' : scopeChange < 0 ? '范围缩小' : '无变化' }}</span>
+        <span class="metric-detail">{{ scopeChange > 0 ? t('view.sprintAnalytics.scopeExpanded') : scopeChange < 0 ? t('view.sprintAnalytics.scopeShrunk') : t('view.sprintAnalytics.scopeNoChange') }}</span>
       </div>
       <div v-if="addedPoints > 0" class="metric-card metric-card--midway">
-        <span class="metric-label">中途加入 <small>(速率影响)</small></span>
+        <span class="metric-label">{{ t('view.sprintAnalytics.midwayJoined') }} <small>{{ t('view.sprintAnalytics.velocityImpact') }}</small></span>
         <span class="metric-value">+{{ addedPoints }}<small>pt</small></span>
-        <span class="metric-detail">承诺 {{ committedPoints }}pt · 承诺完成率 {{ committedCompletionRate }}%</span>
+        <span class="metric-detail">{{ t('view.sprintAnalytics.committedSummary', { points: committedPoints, rate: committedCompletionRate }) }}</span>
       </div>
     </div>
 
     <!-- 燃尽/燃起图切换 -->
     <AppCard padding="md" shadow>
       <div class="chart-header">
-        <h3 class="chart-title">进度趋势</h3>
+        <h3 class="chart-title">{{ t('view.sprintAnalytics.trendTitle') }}</h3>
         <div class="chart-toggle">
           <button
             class="toggle-btn"
             :class="{ 'toggle-btn--active': chartMode === 'burndown' }"
             @click="chartMode = 'burndown'"
           >
-            燃尽图
+            {{ t('sprint.burndown') }}
           </button>
           <button
             class="toggle-btn"
             :class="{ 'toggle-btn--active': chartMode === 'burnup' }"
             @click="chartMode = 'burnup'"
           >
-            燃起图
+            {{ t('sprint.burnup') }}
           </button>
         </div>
       </div>
       <div class="chart-container">
         <v-chart v-if="chartMode === 'burndown' && props.burndown.length > 0" :option="burndownOption" style="height: 320px; width: 100%;" autoresize />
         <v-chart v-else-if="props.burndown.length > 0" :option="burnupOption" style="height: 320px; width: 100%;" autoresize />
-        <div v-else class="chart-empty">暂无快照数据</div>
+        <div v-else class="chart-empty">{{ t('view.sprintAnalytics.noSnapshot') }}</div>
       </div>
     </AppCard>
 
     <!-- 速率 + 状态分布 -->
     <div class="analytics-row">
       <AppCard padding="md" shadow class="chart-card--half">
-        <h3 class="chart-title">迭代速率</h3>
+        <h3 class="chart-title">{{ t('view.sprintAnalytics.velocityTitle') }}</h3>
         <div v-if="props.velocity.length > 0" class="chart-container">
           <v-chart :option="velocityOption" style="height: 280px; width: 100%;" autoresize />
         </div>
-        <div v-else class="chart-empty">暂无速率数据</div>
+        <div v-else class="chart-empty">{{ t('view.sprintAnalytics.noVelocity') }}</div>
       </AppCard>
 
       <AppCard padding="md" shadow class="chart-card--half">
-        <h3 class="chart-title">状态分布</h3>
+        <h3 class="chart-title">{{ t('view.sprintAnalytics.stateDistribution') }}</h3>
         <div v-if="stateDistribution.length > 0" class="chart-container">
           <v-chart :option="pieOption" style="height: 280px; width: 100%;" autoresize />
         </div>
-        <div v-else class="chart-empty">暂无状态数据</div>
+        <div v-else class="chart-empty">{{ t('view.sprintAnalytics.noState') }}</div>
       </AppCard>
     </div>
   </div>

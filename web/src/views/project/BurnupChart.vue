@@ -23,6 +23,7 @@ import {
 import { CanvasRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
 import { AppLoadingState, AppErrorState } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 
 use([
   LineChart,
@@ -47,6 +48,8 @@ const props = defineProps<{
   loading?: boolean;
   error?: string | null;
 }>();
+
+const { t } = useTranslation();
 
 defineEmits<{ retry: [] }>();
 
@@ -89,7 +92,7 @@ const option = computed<EChartsOption>(() => {
   if (!hasData) {
     return {
       title: {
-        text: "暂无燃起图数据",
+        text: t("view.burnup.emptyTitle"),
         left: "center",
         top: "center",
         textStyle: { color: "var(--text-tertiary)", fontSize: 14, fontWeight: "normal" as const },
@@ -115,7 +118,7 @@ const option = computed<EChartsOption>(() => {
       },
     },
     legend: {
-      data: ["总量线", "已完成", "理想线"],
+      data: [t("view.burnup.legendTotal"), t("view.burnup.legendDone"), t("view.burnup.legendIdeal")],
       bottom: 0,
       textStyle: { fontSize: 12 },
     },
@@ -129,7 +132,7 @@ const option = computed<EChartsOption>(() => {
       axisLabel: { fontSize: 10, color: "var(--text-tertiary)" },
     },
     yAxis: {
-      type: "value", name: "故事点 (pt)",
+      type: "value", name: t("view.burnup.yAxis"),
       nameTextStyle: { fontSize: 11, color: "var(--text-tertiary)" },
       axisLabel: { fontSize: 10, color: "var(--text-tertiary)" },
       splitLine: { lineStyle: { color: "var(--border-subtle)", type: "dashed" } },
@@ -142,7 +145,7 @@ const option = computed<EChartsOption>(() => {
     }] : undefined,
     series: [
       {
-        name: "总量线",
+        name: t("view.burnup.legendTotal"),
         type: "line", data: totalData,
         lineStyle: { color: "var(--warning-500)", width: 2 },
         itemStyle: { color: "var(--warning-500)" },
@@ -155,7 +158,7 @@ const option = computed<EChartsOption>(() => {
         },
       },
       {
-        name: "已完成",
+        name: t("view.burnup.legendDone"),
         type: "line", data: doneData,
         lineStyle: { color: "var(--success-500)", width: 2.5 },
         itemStyle: { color: "var(--success-500)" },
@@ -168,7 +171,7 @@ const option = computed<EChartsOption>(() => {
         },
       },
       {
-        name: "理想线",
+        name: t("view.burnup.legendIdeal"),
         type: "line", data: idealData,
         lineStyle: { color: "var(--border-subtle)", type: "dashed", width: 1.5 },
         itemStyle: { color: "var(--border-subtle)" },
@@ -183,7 +186,7 @@ defineExpose({ chartRef });
 
 <template>
   <div ref="containerRef" class="burnup-chart" :style="{ minHeight: chartHeight }">
-    <AppLoadingState v-if="loading" text="加载燃起图数据..." />
+    <AppLoadingState v-if="loading" :text="t('view.burnup.loading')" />
     <AppErrorState v-else-if="error" :message="error" @retry="$emit('retry')" />
     <v-chart v-else ref="chartRef" class="chart-canvas" :option="option" :style="{ height: chartHeight }" autoresize />
   </div>

@@ -27,8 +27,10 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { AppEmptyState, AppErrorState, AppLoadingState, AppPageContainer } from "@/components";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t, te } = useTranslation();
 
 /* ------------------------------------------------------------------ */
 /* Workspace context                                                   */
@@ -109,16 +111,16 @@ async function saveState() {
   try {
     if (editingState.value) {
       await stateMachineApi.updateState(wsId.value, projectId.value, editingState.value.id, stateForm.value);
-      toast.success('状态已更新');
+      toast.success(t('view.stateMachine.stateUpdated'));
     } else {
       await stateMachineApi.createState(wsId.value, projectId.value, stateForm.value);
-      toast.success('状态已创建');
+      toast.success(t('view.stateMachine.stateCreated'));
     }
     showStateForm.value = false;
     resetStateForm();
     await loadStates();
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : '保存失败';
+    const msg = e instanceof Error ? e.message : t('view.stateMachine.saveFailed');
     toast.error(msg);
   } finally {
     stateFormSaving.value = false;
@@ -127,14 +129,14 @@ async function saveState() {
 
 async function deleteState(st: State) {
   if (!wsId.value) return;
-  if (!await confirm({ title: "删除状态", message: `确认删除状态「${st.name}」？此操作不可恢复。`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.stateMachine.deleteStateTitle"), message: t("view.stateMachine.deleteStateConfirm", { name: st.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await stateMachineApi.deleteState(wsId.value, projectId.value, st.id);
-    toast.success('状态已删除');
+    toast.success(t('view.stateMachine.stateDeleted'));
     await loadStates();
     await loadTransitions();
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : '删除失败';
+    const msg = e instanceof Error ? e.message : t('view.stateMachine.deleteFailed');
     toast.error(msg);
   }
 }
@@ -173,18 +175,18 @@ function openAddTransition() {
 async function saveTransition() {
   if (!wsId.value) return;
   if (transitionForm.value.from_state_id === transitionForm.value.to_state_id) {
-    toast.error('起止状态不能相同');
+    toast.error(t('view.stateMachine.sameStateError'));
     return;
   }
   transitionFormSaving.value = true;
   try {
     await stateMachineApi.addTransition(wsId.value, projectId.value, transitionForm.value);
-    toast.success('流转规则已添加');
+    toast.success(t('view.stateMachine.transitionAdded'));
     showTransitionForm.value = false;
     resetTransitionForm();
     await loadTransitions();
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : '添加失败';
+    const msg = e instanceof Error ? e.message : t('view.stateMachine.addFailed');
     toast.error(msg);
   } finally {
     transitionFormSaving.value = false;
@@ -193,13 +195,13 @@ async function saveTransition() {
 
 async function removeTransition(rule: TransitionRule) {
   if (!wsId.value) return;
-  if (!await confirm({ title: "删除流转规则", message: `确认删除流转规则「${rule.from_state_name || rule.from_state_id} → ${rule.to_state_name || rule.to_state_id}」？`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.stateMachine.deleteTransitionTitle"), message: t("view.stateMachine.deleteTransitionConfirm", { from: rule.from_state_name || rule.from_state_id, to: rule.to_state_name || rule.to_state_id }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await stateMachineApi.removeTransition(wsId.value, projectId.value, rule.id);
-    toast.success('流转规则已删除');
+    toast.success(t('view.stateMachine.transitionDeleted'));
     await loadTransitions();
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : '删除失败';
+    const msg = e instanceof Error ? e.message : t('view.stateMachine.deleteFailed');
     toast.error(msg);
   }
 }
@@ -247,7 +249,7 @@ async function load() {
   try {
     await Promise.all([loadStates(), loadTransitions()]);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : '加载失败';
+    error.value = e instanceof Error ? e.message : t('view.stateMachine.loadFailed');
   } finally {
     loading.value = false;
   }
@@ -265,27 +267,36 @@ watch([wsId], () => {
 /* Options                                                             */
 /* ------------------------------------------------------------------ */
 
-const groupOptions: { value: StateGroup; label: string }[] = [
-  { value: 'backlog', label: '待办' },
-  { value: 'started', label: '进行中' },
-  { value: 'completed', label: '已完成' },
-  { value: 'cancelled', label: '已取消' },
+const groupOptions: { value: StateGroup; labelKey: string }[] = [
+  { value: 'backlog', labelKey: 'view.stateMachine.group.backlog' },
+  { value: 'started', labelKey: 'view.stateMachine.group.started' },
+  { value: 'completed', labelKey: 'view.stateMachine.group.completed' },
+  { value: 'cancelled', labelKey: 'view.stateMachine.group.cancelled' },
 ];
-
-const typeCodeOptions: { value: string; label: string }[] = [
-  { value: 'all', label: '全部类型' },
-  { value: 'requirement', label: '需求' },
-  { value: 'task', label: '任务' },
-  { value: 'defect', label: '缺陷' },
-  { value: 'epic', label: '史诗' },
+const typeCodeOptions: { value: string; labelKey: string }[] = [
+  { value: 'all', labelKey: 'view.stateMachine.type.all' },
+  { value: 'requirement', labelKey: 'view.stateMachine.type.requirement' },
+  { value: 'task', labelKey: 'view.stateMachine.type.task' },
+  { value: 'defect', labelKey: 'view.stateMachine.type.defect' },
+  { value: 'epic', labelKey: 'view.stateMachine.type.epic' },
 ];
 
 const requiredFieldOptions = [
-  { value: 'root_cause_category', label: '根因分类' },
-  { value: 'fix_version_id', label: '修复版本' },
-  { value: 'verifier_id', label: '验证人' },
-  { value: 'severity', label: '严重程度' },
+  { value: 'root_cause_category', labelKey: 'view.stateMachine.transitionForm.requiredField.root_cause_category' },
+  { value: 'fix_version_id', labelKey: 'view.stateMachine.transitionForm.requiredField.fix_version_id' },
+  { value: 'verifier_id', labelKey: 'view.stateMachine.transitionForm.requiredField.verifier_id' },
+  { value: 'severity', labelKey: 'view.stateMachine.transitionForm.requiredField.severity' },
 ];
+
+function groupLabel(group: StateGroup): string {
+  const key = `view.stateMachine.group.${group}`;
+  return te(key) ? t(key) : group;
+}
+
+function typeLabel(code: string): string {
+  const key = `view.stateMachine.type.${code}`;
+  return te(key) ? t(key) : code;
+}
 </script>
 
 <template>
@@ -295,8 +306,8 @@ const requiredFieldOptions = [
     <!-- 页头 -->
     <header class="sm-config__header">
       <div>
-        <h1 class="sm-config__title">状态机配置</h1>
-        <p class="sm-config__subtitle">管理项目需求/任务/缺陷的状态与流转规则</p>
+        <h1 class="sm-config__title">{{ t("view.stateMachine.title") }}</h1>
+        <p class="sm-config__subtitle">{{ t("view.stateMachine.subtitle") }}</p>
       </div>
     </header>
 
@@ -312,7 +323,7 @@ const requiredFieldOptions = [
           :class="{ 'sm-config__tab--active': viewMode === 'states' }"
           @click="viewMode = 'states'"
         >
-          状态管理
+          {{ t("view.stateMachine.tabStates") }}
           <span class="sm-config__badge">{{ states.length }}</span>
         </button>
         <button
@@ -320,7 +331,7 @@ const requiredFieldOptions = [
           :class="{ 'sm-config__tab--active': viewMode === 'transitions' }"
           @click="viewMode = 'transitions'"
         >
-          流转规则
+          {{ t("view.stateMachine.tabTransitions") }}
           <span class="sm-config__badge">{{ transitions.length }}</span>
         </button>
       </div>
@@ -329,11 +340,11 @@ const requiredFieldOptions = [
       <section v-if="viewMode === 'states'" class="sm-config__section">
         <div class="sm-config__toolbar">
           <button class="sm-btn sm-btn--primary" @click="openCreateState">
-            + 新建状态
+            {{ t("view.stateMachine.newState") }}
           </button>
         </div>
 
-        <AppEmptyState v-if="!states.length" description="暂无状态，请创建" />
+        <AppEmptyState v-if="!states.length" :description="t('view.stateMachine.emptyStates')" />
 
         <div v-else class="sm-state-grid">
           <div
@@ -345,17 +356,17 @@ const requiredFieldOptions = [
             <div class="sm-state-card__header">
               <span class="sm-state-card__color" :style="{ backgroundColor: st.color }" />
               <span class="sm-state-card__name">{{ st.name }}</span>
-              <span v-if="st.is_default" class="sm-state-card__default">默认</span>
+              <span v-if="st.is_default" class="sm-state-card__default">{{ t("view.stateMachine.defaultBadge") }}</span>
             </div>
             <div class="sm-state-card__meta">
-              <span class="sm-tag sm-tag--group">{{ STATE_GROUP_LABELS[st.group] || st.group }}</span>
+              <span class="sm-tag sm-tag--group">{{ groupLabel(st.group) }}</span>
               <span v-for="t in st.applicable_types" :key="t" class="sm-tag">
-                {{ TYPE_CODE_LABELS[t] || t }}
+                {{ typeLabel(t) }}
               </span>
             </div>
             <div class="sm-state-card__actions">
-              <button class="sm-btn sm-btn--ghost" @click="openEditState(st)">编辑</button>
-              <button class="sm-btn sm-btn--danger" @click="deleteState(st)">删除</button>
+              <button class="sm-btn sm-btn--ghost" @click="openEditState(st)">{{ t("common.edit") }}</button>
+              <button class="sm-btn sm-btn--danger" @click="deleteState(st)">{{ t("common.delete") }}</button>
             </div>
           </div>
         </div>
@@ -365,18 +376,18 @@ const requiredFieldOptions = [
       <section v-else class="sm-config__section">
         <div class="sm-config__toolbar">
           <button class="sm-btn sm-btn--primary" @click="openAddTransition">
-            + 添加流转规则
+            {{ t("view.stateMachine.addTransition") }}
           </button>
         </div>
 
-        <AppEmptyState v-if="!transitions.length" description="暂无流转规则" />
+        <AppEmptyState v-if="!transitions.length" :description="t('view.stateMachine.emptyTransitions')" />
 
         <!-- 流转矩阵 -->
         <div v-else class="sm-matrix-wrapper">
           <table class="sm-matrix">
             <thead>
               <tr>
-                <th class="sm-matrix__corner">从 \ 到</th>
+                <th class="sm-matrix__corner">{{ t("view.stateMachine.matrixCorner") }}</th>
                 <th v-for="toState in states" :key="toState.id" class="sm-matrix__col-head">
                   <span class="sm-matrix__dot" :style="{ backgroundColor: toState.color }" />
                   {{ toState.name }}
@@ -414,11 +425,11 @@ const requiredFieldOptions = [
             <span class="sm-transition-item__from">{{ rule.from_state_name || rule.from_state_id }}</span>
             <span class="sm-transition-item__arrow">→</span>
             <span class="sm-transition-item__to">{{ rule.to_state_name || rule.to_state_id }}</span>
-            <span v-if="rule.type_code !== 'all'" class="sm-tag">{{ TYPE_CODE_LABELS[rule.type_code] || rule.type_code }}</span>
+            <span v-if="rule.type_code !== 'all'" class="sm-tag">{{ typeLabel(rule.type_code) }}</span>
             <span v-if="rule.required_fields?.length" class="sm-transition-item__required">
-              必填: {{ rule.required_fields.join(', ') }}
+              {{ t("view.stateMachine.requiredPrefix") }}{{ rule.required_fields.join(', ') }}
             </span>
-            <button class="sm-btn sm-btn--danger sm-btn--xs" @click="removeTransition(rule)">删除</button>
+            <button class="sm-btn sm-btn--danger sm-btn--xs" @click="removeTransition(rule)">{{ t("common.delete") }}</button>
           </div>
         </div>
       </section>
@@ -428,44 +439,44 @@ const requiredFieldOptions = [
     <Teleport to="body">
       <div v-if="showStateForm" class="sm-modal" @click.self="showStateForm = false">
         <div class="sm-modal__panel">
-          <h2 class="sm-modal__title">{{ editingState ? '编辑状态' : '新建状态' }}</h2>
+          <h2 class="sm-modal__title">{{ editingState ? t('view.stateMachine.stateForm.titleEdit') : t('view.stateMachine.stateForm.titleCreate') }}</h2>
           <form class="sm-form" @submit.prevent="saveState">
             <label class="sm-form__field">
-              <span class="sm-form__label">状态名称 *</span>
-              <input v-model="stateForm.name" class="sm-input" placeholder="如：In Review" required />
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.name") }} *</span>
+              <input v-model="stateForm.name" class="sm-input" :placeholder="t('view.stateMachine.stateForm.namePlaceholder')" required />
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">状态分组</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.group") }}</span>
               <select v-model="stateForm.group" class="sm-select">
                 <option v-for="opt in groupOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
+                  {{ t(opt.labelKey) }}
                 </option>
               </select>
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">颜色</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.color") }}</span>
               <input v-model="stateForm.color" type="color" class="sm-input sm-input--color" />
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">排序值</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.sequence") }}</span>
               <input v-model.number="stateForm.sequence" type="number" class="sm-input" step="1000" />
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">适用需求/任务/缺陷类型</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.applicableTypes") }}</span>
               <select v-model="stateForm.applicable_types" class="sm-select" multiple>
                 <option v-for="opt in typeCodeOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
+                  {{ t(opt.labelKey) }}
                 </option>
               </select>
             </label>
             <label class="sm-form__field sm-form__field--checkbox">
               <input v-model="stateForm.is_default" type="checkbox" />
-              <span>设为默认状态</span>
+              <span>{{ t("view.stateMachine.stateForm.setDefault") }}</span>
             </label>
             <div class="sm-modal__actions">
-              <button type="button" class="sm-btn sm-btn--ghost" @click="showStateForm = false">取消</button>
+              <button type="button" class="sm-btn sm-btn--ghost" @click="showStateForm = false">{{ t("common.cancel") }}</button>
               <button type="submit" class="sm-btn sm-btn--primary" :disabled="stateFormSaving">
-                {{ stateFormSaving ? '保存中...' : '保存' }}
+                {{ stateFormSaving ? t('view.stateMachine.stateForm.saving') : t('common.save') }}
               </button>
             </div>
           </form>
@@ -477,40 +488,40 @@ const requiredFieldOptions = [
     <Teleport to="body">
       <div v-if="showTransitionForm" class="sm-modal" @click.self="showTransitionForm = false">
         <div class="sm-modal__panel">
-          <h2 class="sm-modal__title">添加流转规则</h2>
+          <h2 class="sm-modal__title">{{ t("view.stateMachine.transitionForm.title") }}</h2>
           <form class="sm-form" @submit.prevent="saveTransition">
             <label class="sm-form__field">
-              <span class="sm-form__label">起始状态 *</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.transitionForm.from") }} *</span>
               <select v-model.number="transitionForm.from_state_id" class="sm-select">
                 <option v-for="st in states" :key="st.id" :value="st.id">{{ st.name }}</option>
               </select>
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">目标状态 *</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.transitionForm.to") }} *</span>
               <select v-model.number="transitionForm.to_state_id" class="sm-select">
                 <option v-for="st in states" :key="st.id" :value="st.id">{{ st.name }}</option>
               </select>
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">适用需求/任务/缺陷类型</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.applicableTypes") }}</span>
               <select v-model="transitionForm.type_code" class="sm-select">
                 <option v-for="opt in typeCodeOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
+                  {{ t(opt.labelKey) }}
                 </option>
               </select>
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">必填字段（可选）</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.transitionForm.requiredFields") }}</span>
               <select v-model="transitionForm.required_fields" class="sm-select" multiple>
                 <option v-for="opt in requiredFieldOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
+                  {{ t(opt.labelKey) }}
                 </option>
               </select>
             </label>
             <div class="sm-modal__actions">
-              <button type="button" class="sm-btn sm-btn--ghost" @click="showTransitionForm = false">取消</button>
+              <button type="button" class="sm-btn sm-btn--ghost" @click="showTransitionForm = false">{{ t("common.cancel") }}</button>
               <button type="submit" class="sm-btn sm-btn--primary" :disabled="transitionFormSaving">
-                {{ transitionFormSaving ? '添加中...' : '添加' }}
+                {{ transitionFormSaving ? t('view.stateMachine.transitionForm.adding') : t('common.add') }}
               </button>
             </div>
           </form>
@@ -523,44 +534,44 @@ const requiredFieldOptions = [
     <Teleport to="body">
       <div v-if="showStateForm" class="sm-modal" @click.self="showStateForm = false">
         <div class="sm-modal__panel">
-          <h2 class="sm-modal__title">{{ editingState ? '编辑状态' : '新建状态' }}</h2>
+          <h2 class="sm-modal__title">{{ editingState ? t('view.stateMachine.stateForm.titleEdit') : t('view.stateMachine.stateForm.titleCreate') }}</h2>
           <form class="sm-form" @submit.prevent="saveState">
             <label class="sm-form__field">
-              <span class="sm-form__label">状态名称 *</span>
-              <input v-model="stateForm.name" class="sm-input" placeholder="如：In Review" required />
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.name") }} *</span>
+              <input v-model="stateForm.name" class="sm-input" :placeholder="t('view.stateMachine.stateForm.namePlaceholder')" required />
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">状态分组</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.group") }}</span>
               <select v-model="stateForm.group" class="sm-select">
                 <option v-for="opt in groupOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
+                  {{ t(opt.labelKey) }}
                 </option>
               </select>
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">颜色</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.color") }}</span>
               <input v-model="stateForm.color" type="color" class="sm-input sm-input--color" />
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">排序值</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.sequence") }}</span>
               <input v-model.number="stateForm.sequence" type="number" class="sm-input" step="1000" />
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">适用需求/任务/缺陷类型</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.applicableTypes") }}</span>
               <select v-model="stateForm.applicable_types" class="sm-select" multiple>
                 <option v-for="opt in typeCodeOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
+                  {{ t(opt.labelKey) }}
                 </option>
               </select>
             </label>
             <label class="sm-form__field sm-form__field--checkbox">
               <input v-model="stateForm.is_default" type="checkbox" />
-              <span>设为默认状态</span>
+              <span>{{ t("view.stateMachine.stateForm.setDefault") }}</span>
             </label>
             <div class="sm-modal__actions">
-              <button type="button" class="sm-btn sm-btn--ghost" @click="showStateForm = false">取消</button>
+              <button type="button" class="sm-btn sm-btn--ghost" @click="showStateForm = false">{{ t("common.cancel") }}</button>
               <button type="submit" class="sm-btn sm-btn--primary" :disabled="stateFormSaving">
-                {{ stateFormSaving ? '保存中...' : '保存' }}
+                {{ stateFormSaving ? t('view.stateMachine.stateForm.saving') : t('common.save') }}
               </button>
             </div>
           </form>
@@ -572,40 +583,40 @@ const requiredFieldOptions = [
     <Teleport to="body">
       <div v-if="showTransitionForm" class="sm-modal" @click.self="showTransitionForm = false">
         <div class="sm-modal__panel">
-          <h2 class="sm-modal__title">添加流转规则</h2>
+          <h2 class="sm-modal__title">{{ t("view.stateMachine.transitionForm.title") }}</h2>
           <form class="sm-form" @submit.prevent="saveTransition">
             <label class="sm-form__field">
-              <span class="sm-form__label">起始状态 *</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.transitionForm.from") }} *</span>
               <select v-model.number="transitionForm.from_state_id" class="sm-select">
                 <option v-for="st in states" :key="st.id" :value="st.id">{{ st.name }}</option>
               </select>
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">目标状态 *</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.transitionForm.to") }} *</span>
               <select v-model.number="transitionForm.to_state_id" class="sm-select">
                 <option v-for="st in states" :key="st.id" :value="st.id">{{ st.name }}</option>
               </select>
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">适用需求/任务/缺陷类型</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.stateForm.applicableTypes") }}</span>
               <select v-model="transitionForm.type_code" class="sm-select">
                 <option v-for="opt in typeCodeOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
+                  {{ t(opt.labelKey) }}
                 </option>
               </select>
             </label>
             <label class="sm-form__field">
-              <span class="sm-form__label">必填字段（可选）</span>
+              <span class="sm-form__label">{{ t("view.stateMachine.transitionForm.requiredFields") }}</span>
               <select v-model="transitionForm.required_fields" class="sm-select" multiple>
                 <option v-for="opt in requiredFieldOptions" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
+                  {{ t(opt.labelKey) }}
                 </option>
               </select>
             </label>
             <div class="sm-modal__actions">
-              <button type="button" class="sm-btn sm-btn--ghost" @click="showTransitionForm = false">取消</button>
+              <button type="button" class="sm-btn sm-btn--ghost" @click="showTransitionForm = false">{{ t("common.cancel") }}</button>
               <button type="submit" class="sm-btn sm-btn--primary" :disabled="transitionFormSaving">
-                {{ transitionFormSaving ? '添加中...' : '添加' }}
+                {{ transitionFormSaving ? t('view.stateMachine.transitionForm.adding') : t('common.add') }}
               </button>
             </div>
           </form>

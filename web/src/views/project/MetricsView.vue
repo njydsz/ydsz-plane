@@ -36,6 +36,7 @@ import {
 } from "@/api/services/metrics";
 import { AppBadge, AppCard, AppErrorState, AppLoadingState, AppPageContainer } from "@/components";
 import { useWorkspaceContext } from "@/composables/useWorkspaceContext";
+import { useTranslation } from "@/composables/useTranslation";
 
 /* ---- ECharts 按需注册（tree-shaking） ---- */
 use([
@@ -52,6 +53,7 @@ use([
 
 const route = useRoute();
 const { wsId, ready } = useWorkspaceContext();
+const { t } = useTranslation();
 
 const projectId = computed(() => Number(route.params.projectId));
 
@@ -74,12 +76,12 @@ const levelVariant: Record<string, "success" | "info" | "warning" | "danger"> = 
   medium: "warning",
   low: "danger",
 };
-const levelLabels: Record<string, string> = {
-  elite: "精英",
-  high: "高",
-  medium: "中",
-  low: "低",
-};
+const levelLabels = computed<Record<string, string>>(() => ({
+  elite: t("metrics.view.level.elite"),
+  high: t("metrics.view.level.high"),
+  medium: t("metrics.view.level.medium"),
+  low: t("metrics.view.level.low"),
+}));
 
 /** DORA 四指标展示行（标签 + 值 + 单位 + 等级）。 */
 const doraMetrics = computed(() => {
@@ -88,30 +90,30 @@ const doraMetrics = computed(() => {
   return [
     {
       key: "deployment_frequency",
-      label: "部署频率",
+      labelKey: "metrics.dora.deploymentFrequency",
       value: d.deployment_freq_per_day,
-      unit: "次/天",
+      unitKey: "metrics.view.unit.perDay",
       level: d.performance_level,
     },
     {
       key: "lead_time_for_changes",
-      label: "变更前置时间",
+      labelKey: "metrics.dora.leadTimeForChanges",
       value: d.lead_time_for_changes_hours,
-      unit: "小时",
+      unitKey: "metrics.view.unit.hour",
       level: d.performance_level,
     },
     {
       key: "mean_time_to_restore",
-      label: "故障恢复时间",
+      labelKey: "metrics.dora.timeToRestore",
       value: d.mttr_hours,
-      unit: "小时",
+      unitKey: "metrics.view.unit.hour",
       level: d.performance_level,
     },
     {
       key: "change_failure_rate",
-      label: "变更失败率",
+      labelKey: "metrics.dora.changeFailureRate",
       value: (d.change_failure_rate * 100).toFixed(1),
-      unit: "%",
+      unitKey: "metrics.view.unit.percent",
       level: d.performance_level,
     },
   ];
@@ -144,7 +146,7 @@ async function load() {
     controlChart.value = cc;
     throughput.value = tp;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("metrics.view.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -188,11 +190,11 @@ const cfdOption = computed<EChartsOption>(() => {
   const points = cfd.value ?? [];
   const dates = points.map((p) => p.date);
   const series = [
-    { name: "已完成", key: "done" as const, color: "var(--success-500)" },
-    { name: "进行中", key: "in_progress" as const, color: "var(--warning-500)" },
-    { name: "待办", key: "todo" as const, color: "var(--brand-200)" },
-    { name: "积压", key: "backlog" as const, color: "var(--brand-200)" },
-    { name: "已取消", key: "cancelled" as const, color: "var(--text-tertiary)" },
+    { name: t("metrics.view.status.done"), key: "done" as const, color: "var(--success-500)" },
+    { name: t("metrics.view.status.inProgress"), key: "in_progress" as const, color: "var(--warning-500)" },
+    { name: t("metrics.view.status.todo"), key: "todo" as const, color: "var(--brand-200)" },
+    { name: t("metrics.view.status.backlog"), key: "backlog" as const, color: "var(--brand-200)" },
+    { name: t("metrics.view.status.cancelled"), key: "cancelled" as const, color: "var(--text-tertiary)" },
   ];
   return {
     backgroundColor: "transparent",
@@ -233,22 +235,22 @@ const controlChartOption = computed<EChartsOption>(() => {
     tooltip: {
       trigger: "item",
       formatter: (p: any) =>
-        `${p.marker}${p.name}：<b>${Number(p.value[1]).toFixed(1)} 天</b>`,
+        `${p.marker}${p.name}: <b>${Number(p.value[1]).toFixed(1)}${t("metrics.view.dayShort")}</b>`,
     },
     legend: { bottom: 0 },
     grid: { left: 8, right: 16, top: 24, bottom: 40, containLabel: true },
     xAxis: { type: "category", data: days },
-    yAxis: { type: "value", name: "前置时间(天)" },
+    yAxis: { type: "value", name: t("metrics.view.controlYAxis") },
     series: [
       {
-        name: "需求/任务/缺陷前置时间",
+        name: t("metrics.view.controlSeries"),
         type: "scatter",
         symbolSize: 7,
         itemStyle: { color: "var(--text-tertiary)", opacity: 0.75 },
         data: cc.points.map((p, i) => [days[i], p.lead_days]),
       },
       {
-        name: "7 点移动均线",
+        name: t("metrics.view.movingAvg"),
         type: "line",
         smooth: true,
         showSymbol: false,
@@ -283,19 +285,19 @@ const throughputOption = computed<EChartsOption>(() => {
     grid: { left: 8, right: 8, top: 24, bottom: 40, containLabel: true },
     xAxis: { type: "category", data: labels },
     yAxis: [
-      { type: "value", name: "需求数", minInterval: 1 },
-      { type: "value", name: "故事点", splitLine: { show: false } },
+      { type: "value", name: t("metrics.view.yAxisIssues"), minInterval: 1 },
+      { type: "value", name: t("metrics.view.yAxisPoints"), splitLine: { show: false } },
     ],
     series: [
       {
-        name: "完成需求数",
+        name: t("metrics.view.seriesCompletedIssues"),
         type: "bar",
         barMaxWidth: 28,
         itemStyle: { color: "var(--brand-500)", borderRadius: [4, 4, 0, 0] },
         data: rows.map((r) => r.completed),
       },
       {
-        name: "完成故事点",
+        name: t("metrics.view.seriesCompletedPoints"),
         type: "line",
         yAxisIndex: 1,
         smooth: true,
@@ -310,13 +312,13 @@ const throughputOption = computed<EChartsOption>(() => {
 </script>
 
 <template>
-  <AppLoadingState v-if="loading" text="加载效能指标..." />
+  <AppLoadingState v-if="loading" :text="t('metrics.view.loading')" />
   <AppErrorState v-else-if="error" :message="error" @retry="load" />
   <AppPageContainer v-else max="1100px">
     <div class="metrics-dashboard">
     <header class="metrics-dashboard__header">
-      <h1>效能度量</h1>
-      <p class="subtitle">项目 DORA 指标与效能全景（近 90 天窗口）</p>
+      <h1>{{ t("metrics.title") }}</h1>
+      <p class="subtitle">{{ t("metrics.view.subtitle") }}</p>
     </header>
 
     <!-- 无数据空态 -->
@@ -337,14 +339,14 @@ const throughputOption = computed<EChartsOption>(() => {
         padding="sm"
       >
         <div class="metric-card__header">
-          <span class="metric-card__title">{{ metric.label }}</span>
+          <span class="metric-card__title">{{ t(metric.labelKey) }}</span>
           <AppBadge :variant="levelVariant[metric.level]">
             {{ levelLabels[metric.level] }}
           </AppBadge>
         </div>
         <div class="metric-card__value">
           {{ metric.value }}
-          <span class="metric-card__unit">{{ metric.unit }}</span>
+          <span class="metric-card__unit">{{ t(metric.unitKey) }}</span>
         </div>
       </AppCard>
     </section>
@@ -354,62 +356,67 @@ const throughputOption = computed<EChartsOption>(() => {
       <!-- 平均速度 -->
       <AppCard v-if="velocityTrend" class="metric-card" padding="sm">
         <div class="metric-card__header">
-          <span class="metric-card__title">迭代速度</span>
-          <AppBadge v-if="velocityTrend.diff > 0" variant="success">↑ 高于均值</AppBadge>
-          <AppBadge v-else-if="velocityTrend.diff < 0" variant="warning">↓ 低于均值</AppBadge>
+          <span class="metric-card__title">{{ t("metrics.view.velocityTitle") }}</span>
+          <AppBadge v-if="velocityTrend.diff > 0" variant="success">{{ t("metrics.view.aboveAverage") }}</AppBadge>
+          <AppBadge v-else-if="velocityTrend.diff < 0" variant="warning">{{ t("metrics.view.belowAverage") }}</AppBadge>
         </div>
         <div class="metric-card__value">
           {{ velocityTrend.latest }}
-          <span class="metric-card__unit">点/迭代</span>
+          <span class="metric-card__unit">{{ t("metrics.view.unit.pointPerSprint") }}</span>
         </div>
         <div class="metric-card__sub">
-          均值 {{ velocityTrend.average.toFixed(1) }} 点 · {{ velocity?.sprint_count ?? 0 }} 个迭代
+          {{ t("metrics.view.velocitySub", { avg: velocityTrend.average.toFixed(1), count: velocity?.sprint_count ?? 0 }) }}
         </div>
       </AppCard>
 
       <!-- 前置时间 -->
       <AppCard v-if="leadTimeDays" class="metric-card" padding="sm">
         <div class="metric-card__header">
-          <span class="metric-card__title">前置时间（P50）</span>
+          <span class="metric-card__title">{{ t("metrics.view.leadTimeTitle") }}</span>
         </div>
         <div class="metric-card__value">
           {{ leadTimeDays }}
-          <span class="metric-card__unit">天</span>
+          <span class="metric-card__unit">{{ t("metrics.view.unit.day") }}</span>
         </div>
         <div class="metric-card__sub">
-          P85 {{ (leadTime!.percentiles.p85_hours / 24).toFixed(1) }} 天 ·
-          P95 {{ (leadTime!.percentiles.p95_hours / 24).toFixed(1) }} 天
+          {{ t("metrics.view.leadTimeSub", {
+            p85: (leadTime!.percentiles.p85_hours / 24).toFixed(1),
+            p95: (leadTime!.percentiles.p95_hours / 24).toFixed(1),
+          }) }}
         </div>
       </AppCard>
 
       <!-- 质量综合 -->
       <AppCard v-if="qualityScore !== null" class="metric-card" padding="sm">
         <div class="metric-card__header">
-          <span class="metric-card__title">质量评分</span>
+          <span class="metric-card__title">{{ t("metrics.view.qualityTitle") }}</span>
           <AppBadge :variant="qualityScore >= 80 ? 'success' : qualityScore >= 60 ? 'warning' : 'danger'">
-            {{ qualityScore >= 80 ? "良好" : qualityScore >= 60 ? "一般" : "需改进" }}
+            {{ qualityScore >= 80 ? t("metrics.view.qualityGood") : qualityScore >= 60 ? t("metrics.view.qualityFair") : t("metrics.view.qualityPoor") }}
           </AppBadge>
         </div>
         <div class="metric-card__value">
           {{ qualityScore }}
-          <span class="metric-card__unit">/ 100</span>
+          <span class="metric-card__unit">{{ t("metrics.view.unit.of100") }}</span>
         </div>
         <div class="metric-card__sub">
-          缺陷密度 {{ quality!.defect_density }} · 逃逸率 {{ (quality!.escape_rate * 100).toFixed(0) }}%
+          {{ t("metrics.view.qualitySub", {
+            density: quality!.defect_density,
+            rate: (quality!.escape_rate * 100).toFixed(0),
+          }) }}
         </div>
       </AppCard>
 
       <!-- 资源负载 -->
       <AppCard v-if="resource" class="metric-card" padding="sm">
         <div class="metric-card__header">
-          <span class="metric-card__title">在制品（WIP）</span>
+          <span class="metric-card__title">{{ t("metrics.view.wipTitle") }}</span>
         </div>
         <div class="metric-card__value">
           {{ resource.active_wip }}
-          <span class="metric-card__unit">项进行中</span>
+          <span class="metric-card__unit">{{ t("metrics.view.wipUnit") }}</span>
         </div>
         <div class="metric-card__sub">
-          总计 {{ resource.total_started_issues }} 项已启动
+          {{ t("metrics.view.wipSub", { total: resource.total_started_issues }) }}
         </div>
       </AppCard>
     </section>
@@ -418,8 +425,8 @@ const throughputOption = computed<EChartsOption>(() => {
     <section v-if="cfd" class="chart-block">
       <AppCard padding="sm">
         <div class="chart-block__header">
-          <span>累积流图（CFD）</span>
-          <span class="chart-block__hint">按状态组堆叠 · 悬停查看明细</span>
+          <span>{{ t("metrics.view.cfdTitle") }}</span>
+          <span class="chart-block__hint">{{ t("metrics.view.cfdHint") }}</span>
         </div>
         <VChart class="analytics-chart" :option="cfdOption" autoresize />
       </AppCard>
@@ -428,8 +435,8 @@ const throughputOption = computed<EChartsOption>(() => {
     <section v-if="controlChart" class="chart-block">
       <AppCard padding="sm">
         <div class="chart-block__header">
-          <span>前置时间控制图</span>
-          <span class="chart-block__hint">P50/P85/P95 + UCL 控制线 · 超 UCL 触发预警</span>
+          <span>{{ t("metrics.view.controlTitle") }}</span>
+          <span class="chart-block__hint">{{ t("metrics.view.controlHint") }}</span>
         </div>
         <VChart class="analytics-chart" :option="controlChartOption" autoresize />
       </AppCard>
@@ -438,8 +445,8 @@ const throughputOption = computed<EChartsOption>(() => {
     <section v-if="throughput?.length" class="chart-block">
       <AppCard padding="sm">
         <div class="chart-block__header">
-          <span>周吞吐量</span>
-          <span class="chart-block__hint">近 12 周 · 需求数与故事点双轴</span>
+          <span>{{ t("metrics.view.throughputTitle") }}</span>
+          <span class="chart-block__hint">{{ t("metrics.view.throughputHint") }}</span>
         </div>
         <VChart class="analytics-chart" :option="throughputOption" autoresize />
       </AppCard>
