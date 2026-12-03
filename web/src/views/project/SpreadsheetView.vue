@@ -20,8 +20,14 @@ import { useRoute } from "vue-router";
 
 import { issueApi, type Issue, type UpdateIssueInput } from "@/api/services/issue";
 import { workspaceApi } from "@/api/services/workspace";
+import { workItemTypeApi, type FieldType } from "@/api/services/workitemtype";
+import { fetchProjectFieldSchema, parseOptions, type ProjectFieldSchema } from "@/lib/customFields";
 import { ApiError } from "@/api/client";
 import DynamicIcon from "@/components/DynamicIcon.vue";
+import { useTranslation } from "@/composables/useTranslation";
+import { toast } from "@/lib/toast";
+
+const { t } = useTranslation();
 
 /** 虚拟滚动常量 */
 const ROW_HEIGHT = 37; // tbody 行高（padding 6*2 + line-height 13*1.5 ≈ 31.5，取 37 留余量）
@@ -32,7 +38,8 @@ const BUFFER_ROWS = 5; // 上下缓冲行数
 
 interface Column {
   key: string;
-  label: string;
+  /** i18n key（列名文案） */
+  labelKey: string;
   width: number;
   visible: boolean;
   editable: boolean;
@@ -40,19 +47,19 @@ interface Column {
 }
 
 const defaultColumns: Column[] = [
-  { key: "identifier", label: "编号", width: 100, visible: true, editable: false, type: "text" },
-  { key: "name", label: "标题", width: 300, visible: true, editable: true, type: "text" },
-  { key: "type_code", label: "类型", width: 100, visible: true, editable: true, type: "select" },
-  { key: "state_name", label: "状态", width: 100, visible: true, editable: false, type: "select" },
-  { key: "priority", label: "优先级", width: 80, visible: true, editable: true, type: "select" },
-  { key: "assignees", label: "指派人", width: 120, visible: true, editable: false, type: "user" },
-  { key: "modules", label: "模块", width: 120, visible: false, editable: false, type: "select" },
-  { key: "sprint_id", label: "迭代", width: 120, visible: false, editable: false, type: "select" },
-  { key: "target_date", label: "截止日期", width: 120, visible: false, editable: true, type: "date" },
-  { key: "point", label: "故事点", width: 80, visible: false, editable: true, type: "number" },
-  { key: "progress", label: "进度 %", width: 80, visible: false, editable: true, type: "number" },
-  { key: "created_at", label: "创建时间", width: 150, visible: false, editable: false, type: "date" },
-  { key: "updated_at", label: "更新时间", width: 150, visible: false, editable: false, type: "date" },
+  { key: "identifier", labelKey: "view.spreadsheet.columns.identifier", width: 100, visible: true, editable: false, type: "text" },
+  { key: "name", labelKey: "view.spreadsheet.columns.name", width: 300, visible: true, editable: true, type: "text" },
+  { key: "type_code", labelKey: "view.spreadsheet.columns.type_code", width: 100, visible: true, editable: true, type: "select" },
+  { key: "state_name", labelKey: "view.spreadsheet.columns.state_name", width: 100, visible: true, editable: false, type: "select" },
+  { key: "priority", labelKey: "view.spreadsheet.columns.priority", width: 80, visible: true, editable: true, type: "select" },
+  { key: "assignees", labelKey: "view.spreadsheet.columns.assignees", width: 120, visible: true, editable: false, type: "user" },
+  { key: "modules", labelKey: "view.spreadsheet.columns.modules", width: 120, visible: false, editable: false, type: "select" },
+  { key: "sprint_id", labelKey: "view.spreadsheet.columns.sprint_id", width: 120, visible: false, editable: false, type: "select" },
+  { key: "target_date", labelKey: "view.spreadsheet.columns.target_date", width: 120, visible: false, editable: true, type: "date" },
+  { key: "point", labelKey: "view.spreadsheet.columns.point", width: 80, visible: false, editable: true, type: "number" },
+  { key: "progress", labelKey: "view.spreadsheet.columns.progress", width: 80, visible: false, editable: true, type: "number" },
+  { key: "created_at", labelKey: "view.spreadsheet.columns.created_at", width: 150, visible: false, editable: false, type: "date" },
+  { key: "updated_at", labelKey: "view.spreadsheet.columns.updated_at", width: 150, visible: false, editable: false, type: "date" },
 ];
 
 const route = useRoute();
@@ -117,6 +124,145 @@ const isAllSelected = computed(() =>
   issues.value.length > 0 && selectedIds.value.size === issues.value.length
 );
 
+// ========== 自定义字段（EAV）动态列 ==========
+/** 动态列定义：按属性 code 去重，同一 code 可映射到不同类型的 property_id。 */
+interface CustomColumnDef {
+  key: string;
+  code: string;
+  name: string;
+  fieldType: FieldType;
+  width: number;
+  /** type_id -> property_id */
+  propByTypeId: Map<number, number>;
+}
+
+/** 模块级模式缓存：同一会话同一项目只拉取一次属性定义。 */
+let cfSchemaCache: { key: string; schema: ProjectFieldSchema } | null = null;
+const cfSchema = ref<ProjectFieldSchema | null>(null);
+/** workItemId(string) -> propertyId -> 原始 TEXT 值 */
+const cfValues = ref<Record<string, Record<number, string>>>({});
+
+/** 项目下所有类型的属性，按 code 去重后作为动态列（追加在固定列之后）。 */
+const customColumns = computed<CustomColumnDef[]>(() => {
+  const schema = cfSchema.value;
+  if (!schema) return [];
+  const byCode = new Map<string, CustomColumnDef>();
+  for (const type of schema.types) {
+    for (const p of schema.propertiesByType.get(type.id) ?? []) {
+      let col = byCode.get(p.code);
+      if (!col) {
+        col = { key: `cf_${p.code}`, code: p.code, name: p.name, fieldType: p.field_type, width: 130, propByTypeId: new Map() };
+        byCode.set(p.code, col);
+      }
+      col.propByTypeId.set(type.id, p.id);
+    }
+  }
+  return [...byCode.values()];
+});
+
+function cfPropIdOf(issue: Issue, def: CustomColumnDef): number | undefined {
+  const type = cfSchema.value?.codeToType.get(issue.type_code);
+  return type ? def.propByTypeId.get(type.id) : undefined;
+}
+
+function getCfRaw(issueId: number, propId?: number): string {
+  if (propId == null) return "";
+  return cfValues.value[String(issueId)]?.[propId] ?? "";
+}
+
+function setCfRaw(issueId: number, propId: number, raw: string) {
+  const key = String(issueId);
+  const cur = cfValues.value[key] ?? {};
+  cfValues.value = { ...cfValues.value, [key]: { ...cur, [propId]: raw } };
+}
+
+/** 格式化自定义字段值（空值显示 —）。 */
+function formatCustomValue(fieldType: FieldType, raw: string | null | undefined): string {
+  if (raw === null || raw === undefined || raw === "") return "—";
+  switch (fieldType) {
+    case "checkbox":
+      return raw === "true" ? t("common.yes") : t("common.no");
+    case "multiselect": {
+      const opts = parseOptions(raw);
+      return opts.length > 0 ? opts.join(", ") : "—";
+    }
+    default:
+      // text / number / date / select / url 原样展示
+      return String(raw);
+  }
+}
+
+/** 行内编辑时的输入初值（使用存储原文）。 */
+function getCustomEditValue(issue: Issue, def: CustomColumnDef): string {
+  return getCfRaw(issue.id, cfPropIdOf(issue, def));
+}
+
+/** 将单元格输入转换为后端存储 TEXT。 */
+function customInputToRaw(fieldType: FieldType, input: string): string {
+  const trimmed = input.trim();
+  switch (fieldType) {
+    case "checkbox":
+      if (trimmed === "") return "";
+      return trimmed.toLowerCase() === "true" || trimmed === "1" ? "true" : "false";
+    case "multiselect": {
+      const arr = trimmed === "" ? [] : trimmed.split(",").map((s) => s.trim()).filter(Boolean);
+      return JSON.stringify(arr);
+    }
+    default:
+      return input;
+  }
+}
+
+/** 加载当前页全部工作项的自定义字段值（失败静默降级，不影响主列表）。 */
+async function loadCustomFields() {
+  try {
+    const ws = Number(workspaceId);
+    const pid = Number(projectId);
+    if (!ws || !pid) return;
+
+    const cacheKey = `${ws}:${pid}`;
+    if (!cfSchemaCache || cfSchemaCache.key !== cacheKey) {
+      cfSchemaCache = { key: cacheKey, schema: await fetchProjectFieldSchema(ws, pid) };
+    }
+    cfSchema.value = cfSchemaCache.schema;
+
+    const list = issues.value;
+    if (!list.length) {
+      cfValues.value = {};
+      return;
+    }
+
+    // 按类型分组后批量取值（单次请求/类型，避免 N+1）
+    const idsByType = new Map<number, number[]>();
+    for (const iss of list) {
+      const type = cfSchema.value.codeToType.get(iss.type_code);
+      if (!type) continue;
+      const ids = idsByType.get(type.id) ?? [];
+      ids.push(iss.id);
+      idsByType.set(type.id, ids);
+    }
+
+    const batches = await Promise.all(
+      [...idsByType.entries()].map(([typeId, ids]) =>
+        workItemTypeApi.getValuesBatch(ws, pid, typeId, ids).then((r) => r.items),
+      ),
+    );
+
+    const merged: Record<string, Record<number, string>> = {};
+    for (const items of batches) {
+      for (const [id, vals] of Object.entries(items)) {
+        const m: Record<number, string> = {};
+        for (const v of vals) m[v.property_id] = v.value ?? "";
+        merged[id] = m;
+      }
+    }
+    cfValues.value = merged;
+  } catch (e: unknown) {
+    console.error("加载自定义字段失败", e);
+    cfValues.value = {};
+  }
+}
+
 // --- Data Loading ---
 
 async function loadIssues() {
@@ -126,8 +272,10 @@ async function loadIssues() {
     const ws = await workspaceApi.get(workspaceId);
     const res = await issueApi.listIssues(ws.id, projectId, { limit: 200, sort: "sequence_id" });
     issues.value = res.results;
+    // 主列表就绪后再取自定义字段（失败不影响主列表）
+    await loadCustomFields();
   } catch (e: unknown) {
-    error.value = e instanceof ApiError ? e.message : "加载失败";
+    error.value = e instanceof ApiError ? e.message : t("view.spreadsheet.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -161,7 +309,18 @@ async function commitEdit() {
   if (!editingCell.value) return;
   const { row, col } = editingCell.value;
   const issue = issues.value[row];
-  const colVal = issue?.[col as keyof Issue] as string | number | boolean | null | undefined;
+  if (!issue) {
+    editingCell.value = null;
+    editValue.value = "";
+    return;
+  }
+  // 自定义字段列：走 EAV setValue 保存链路
+  const customDef = customColumns.value.find((c) => c.key === col);
+  if (customDef) {
+    await commitCustomEdit(issue, customDef);
+    return;
+  }
+  const colVal = issue[col as keyof Issue] as string | number | boolean | null | undefined;
   const originalValue = colVal != null ? String(colVal) : "";
 
   // 先更新本地（乐观更新）
@@ -196,13 +355,43 @@ async function commitEdit() {
   } catch (e: unknown) {
     // 失败时回滚本地值
     issues.value[row] = issue;
-    alert(e instanceof ApiError ? e.message : "更新失败");
+    toast.error(e instanceof ApiError ? e.message : t("view.spreadsheet.updateFailed"));
   }
 }
 
 function cancelEdit() {
   editingCell.value = null;
   editValue.value = "";
+}
+
+/** 保存自定义字段值：乐观更新 + 失败回滚。 */
+async function commitCustomEdit(issue: Issue, def: CustomColumnDef) {
+  const propId = cfPropIdOf(issue, def);
+  const prev = getCfRaw(issue.id, propId);
+  const next = customInputToRaw(def.fieldType, editValue.value);
+
+  editingCell.value = null;
+  editValue.value = "";
+
+  if (next === prev) return;
+
+  const type = cfSchema.value?.codeToType.get(issue.type_code);
+  if (!type || propId == null) return;
+
+  // 乐观更新本地值
+  setCfRaw(issue.id, propId, next);
+  try {
+    await workItemTypeApi.setValue(Number(workspaceId), Number(projectId), type.id, {
+      property_id: propId,
+      work_item_id: issue.id,
+      work_item_type: issue.type_code,
+      value: next,
+    });
+  } catch (e: unknown) {
+    setCfRaw(issue.id, propId, prev);
+    console.error("保存自定义字段失败", e);
+    toast.error(e instanceof ApiError ? e.message : t("customField.saveFailed"));
+  }
 }
 
 // --- Keyboard Navigation ---
@@ -297,15 +486,21 @@ function toggleColumnVisibility(colKey: string) {
 // --- Cell Rendering ---
 
 function getCellValue(issue: Issue, colKey: string): string {
+  // 自定义字段动态列
+  if (colKey.startsWith("cf_")) {
+    const def = customColumns.value.find((c) => c.key === colKey);
+    if (!def) return "";
+    return formatCustomValue(def.fieldType, getCfRaw(issue.id, cfPropIdOf(issue, def)));
+  }
   // 处理嵌套字段
   if (colKey === "state_name") {
     return issue.state?.name ?? "";
   }
   if (colKey === "assignees") {
-    return issue.assignees.length > 0 ? `${issue.assignees.length} 人` : "—";
+    return issue.assignees.length > 0 ? t("view.spreadsheet.assigneeCount", { count: issue.assignees.length }) : "—";
   }
   if (colKey === "modules") {
-    return issue.modules.length > 0 ? `${issue.modules.length} 个` : "—";
+    return issue.modules.length > 0 ? t("view.spreadsheet.moduleCount", { count: issue.modules.length }) : "—";
   }
   if (colKey === "sprint_id") {
     return issue.sprint_id ? String(issue.sprint_id) : "—";
@@ -351,9 +546,9 @@ onUnmounted(() => {
     <div class="spreadsheet-toolbar">
       <div class="toolbar-left">
         <span v-if="issues.length" class="row-count">
-          {{ issues.length }} 条记录
+          {{ t('view.spreadsheet.recordsCount', { count: issues.length }) }}
           <template v-if="selectedIds.size > 0">
-            · 已选 {{ selectedIds.size }} 项
+            {{ t('view.spreadsheet.selectedCount', { count: selectedIds.size }) }}
           </template>
         </span>
       </div>
@@ -363,10 +558,10 @@ onUnmounted(() => {
           :disabled="loading"
           @click="loadIssues"
         >
-          {{ loading ? "刷新中..." : "刷新" }}
+          {{ loading ? t('view.spreadsheet.refreshing') : t('view.spreadsheet.refresh') }}
         </button>
         <div class="column-config">
-          <button class="toolbar-btn">列配置 <DynamicIcon name="ChevronDown" :size="14" /></button>
+          <button class="toolbar-btn">{{ t('view.spreadsheet.columnConfig') }} <DynamicIcon name="ChevronDown" :size="14" /></button>
           <div class="column-dropdown">
             <label
               v-for="col in columns"
@@ -378,8 +573,20 @@ onUnmounted(() => {
                 :checked="col.visible"
                 @change="toggleColumnVisibility(col.key)"
               />
-              {{ col.label }}
+              {{ t(col.labelKey) }}
             </label>
+            <!-- 自定义字段分组（自动追加） -->
+            <div v-if="customColumns.length" class="column-group">
+              <span class="column-group__title">{{ t('customField.groupTitle') }}</span>
+              <label
+                v-for="def in customColumns"
+                :key="def.key"
+                class="column-option"
+              >
+                <input type="checkbox" checked disabled />
+                {{ def.name }}
+              </label>
+            </div>
           </div>
         </div>
       </div>
@@ -409,7 +616,7 @@ onUnmounted(() => {
               class="data-col"
             >
               <div class="col-header">
-                <span class="col-label">{{ col.label }}</span>
+                <span class="col-label">{{ t(col.labelKey) }}</span>
                 <span v-if="col.key !== 'identifier'" class="col-filter-icon">▼</span>
               </div>
               <!-- 列宽调整手柄 -->
@@ -417,6 +624,17 @@ onUnmounted(() => {
                 class="col-resizer"
                 @mousedown="(e) => startResize(e, col.key)"
               ></div>
+            </th>
+            <!-- 自定义字段动态列 -->
+            <th
+              v-for="def in customColumns"
+              :key="def.key"
+              :style="{ width: def.width + 'px', minWidth: def.width + 'px' }"
+              class="data-col data-col--custom"
+            >
+              <div class="col-header">
+                <span class="col-label" :title="def.name">{{ def.name }}</span>
+              </div>
             </th>
           </tr>
         </thead>
@@ -437,6 +655,11 @@ onUnmounted(() => {
                 v-for="col in visibleColumns"
                 :key="col.key"
                 :style="{ width: col.width + 'px', minWidth: col.width + 'px' }"
+              />
+              <col
+                v-for="def in customColumns"
+                :key="def.key"
+                :style="{ width: def.width + 'px', minWidth: def.width + 'px' }"
               />
             </colgroup>
             <tbody :style="{ transform: 'translateY(' + scrollOffsetTop + 'px)' }">
@@ -519,11 +742,40 @@ onUnmounted(() => {
                     </span>
                   </template>
                 </td>
+                <!-- 自定义字段单元格（行内编辑） -->
+                <td
+                  v-for="def in customColumns"
+                  :key="def.key"
+                  :style="{ width: def.width + 'px' }"
+                  :class="[
+                    'data-cell',
+                    'cell-editable',
+                    {
+                      'cell-editing': editingCell?.row === rowIndex && editingCell?.col === def.key,
+                    },
+                  ]"
+                  @dblclick="startEdit(rowIndex, def.key, getCustomEditValue(issue, def))"
+                >
+                  <template v-if="editingCell?.row === rowIndex && editingCell?.col === def.key">
+                    <input
+                      ref="editInput"
+                      v-model="editValue"
+                      class="cell-input"
+                      autofocus
+                      @blur="commitEdit"
+                      @keydown.enter="commitEdit"
+                      @keydown.escape="cancelEdit"
+                    />
+                  </template>
+                  <template v-else>
+                    <span>{{ getCellValue(issue, def.key) }}</span>
+                  </template>
+                </td>
               </tr>
               <!-- 空数据占位行 -->
               <tr v-if="!loading && !error && issues.length === 0">
-                <td :colspan="visibleColumns.length + 2" class="empty-cell">
-                  暂无数据
+                <td :colspan="visibleColumns.length + customColumns.length + 2" class="empty-cell">
+                  {{ t('common.noData') }}
                 </td>
               </tr>
             </tbody>
@@ -533,26 +785,26 @@ onUnmounted(() => {
 
       <!-- 加载状态 -->
       <div v-if="loading" class="empty-state">
-        <p>加载中...</p>
+        <p>{{ t('common.loading') }}</p>
       </div>
 
       <!-- 错误状态 -->
       <div v-else-if="error" class="empty-state">
         <p>{{ error }}</p>
-        <button class="toolbar-btn" style="margin-top:8px" @click="loadIssues">重试</button>
+        <button class="toolbar-btn" style="margin-top:8px" @click="loadIssues">{{ t('common.retry') }}</button>
       </div>
 
       <!-- 空状态 -->
       <div v-else-if="issues.length === 0" class="empty-state">
-        <p>暂无数据</p>
-        <p class="empty-hint">在需求/任务/缺陷列表中选择"电子表格视图"开始使用</p>
+        <p>{{ t('common.noData') }}</p>
+        <p class="empty-hint">{{ t('view.spreadsheet.emptyHint') }}</p>
       </div>
     </div>
 
     <!-- 底部状态栏 -->
     <div class="spreadsheet-footer">
       <span class="footer-hint">
-        提示: ↑↓ 导航 · Enter 编辑 · Esc 取消 · Space 选择 · Tab 切换列
+        {{ t('view.spreadsheet.footerHint') }}
       </span>
     </div>
   </div>
@@ -637,6 +889,19 @@ onUnmounted(() => {
 
 .column-option:hover {
   background: var(--color-bg-hover);
+}
+
+.column-group {
+  border-top: 1px solid var(--color-border);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.column-group__title {
+  display: block;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
 }
 
 /* --- Table --- */

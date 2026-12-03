@@ -2,13 +2,16 @@
 /**
  * 404 页面 — 未知路由兜底展示。
  */
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 </script>
 
 <template>
   <div class="not-found">
     <h1>404</h1>
-    <p>页面不存在</p>
-    <router-link to="/">返回工作台</router-link>
+    <p>{{ t("view.notFound.title") }}</p>
+    <router-link to="/">{{ t("view.notFound.backHome") }}</router-link>
   </div>
 </template>
 

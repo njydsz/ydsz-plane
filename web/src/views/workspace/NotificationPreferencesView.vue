@@ -12,7 +12,9 @@ import {
 } from "@/api/services/notification";
 import { AppErrorState, AppSkeleton } from "@/components";
 import { toast } from "@/lib/toast";
+import { useTranslation } from "@/composables/useTranslation";
 
+const { t } = useTranslation();
 const route = useRoute();
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
 
@@ -22,16 +24,16 @@ const pref = ref<NotificationPreference | null>(null);
 const saving = ref(false);
 
 const CHANNELS = [
-  { key: "in_app", label: "站内通知" },
-  { key: "email", label: "邮件" },
-  { key: "im", label: "IM（飞书/钉钉等）" },
+  { key: "in_app", labelKey: "notification.preference.channelInApp" },
+  { key: "email", labelKey: "notification.preference.channelEmail" },
+  { key: "im", labelKey: "notification.preference.channelIm" },
 ];
 
 const DIGESTS = [
-  { key: "realtime", label: "实时" },
-  { key: "daily", label: "每日汇总" },
-  { key: "weekly", label: "每周汇总" },
-  { key: "off", label: "关闭" },
+  { key: "realtime", labelKey: "notification.preference.digestRealtime" },
+  { key: "daily", labelKey: "notification.preference.digestDaily" },
+  { key: "weekly", labelKey: "notification.preference.digestWeekly" },
+  { key: "off", labelKey: "notification.preference.digestOff" },
 ] as const;
 
 async function load() {
@@ -41,7 +43,7 @@ async function load() {
   try {
     pref.value = await notificationApi.getPreference(workspaceId.value);
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("notification.preference.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -65,9 +67,9 @@ async function save() {
       dnd_start: pref.value.dnd_start,
       dnd_end: pref.value.dnd_end,
     });
-    toast.success("已保存");
+    toast.success(t("notification.preference.saved"));
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "保存失败");
+    toast.error(err instanceof Error ? err.message : t("notification.preference.saveFailed"));
   } finally {
     saving.value = false;
   }
@@ -79,13 +81,13 @@ onMounted(load);
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">通知偏好</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("notification.preference.title") }}</h1>
       <button
         :disabled="saving || !pref"
         class="rounded-md bg-[var(--brand-600)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand-700)] disabled:opacity-50"
         @click="save"
       >
-        {{ saving ? "保存中…" : "保存" }}
+        {{ saving ? t("common.saving") : t("common.save") }}
       </button>
     </div>
 
@@ -98,7 +100,7 @@ onMounted(load);
     <template v-else-if="pref">
       <!-- 渠道 -->
       <section>
-        <h2 class="mb-2 text-sm font-semibold text-[var(--text-secondary)]">通知渠道</h2>
+        <h2 class="mb-2 text-sm font-semibold text-[var(--text-secondary)]">{{ t("notification.preference.channelsTitle") }}</h2>
         <div class="space-y-2">
           <label
             v-for="c in CHANNELS"
@@ -110,14 +112,14 @@ onMounted(load);
               :checked="pref.channels.includes(c.key)"
               @change="toggleChannel(c.key)"
             />
-            {{ c.label }}
+            {{ t(c.labelKey) }}
           </label>
         </div>
       </section>
 
       <!-- 汇总频率 -->
       <section>
-        <h2 class="mb-2 text-sm font-semibold text-[var(--text-secondary)]">汇总频率</h2>
+        <h2 class="mb-2 text-sm font-semibold text-[var(--text-secondary)]">{{ t("notification.preference.digestTitle") }}</h2>
         <div class="flex gap-2">
           <button
             v-for="d in DIGESTS"
@@ -128,17 +130,17 @@ onMounted(load);
               : 'border border-[var(--border-subtle)] text-[var(--text-secondary)]'"
             @click="pref.digest = d.key"
           >
-            {{ d.label }}
+            {{ t(d.labelKey) }}
           </button>
         </div>
       </section>
 
       <!-- 免打扰 -->
       <section>
-        <h2 class="mb-2 text-sm font-semibold text-[var(--text-secondary)]">免打扰时段</h2>
+        <h2 class="mb-2 text-sm font-semibold text-[var(--text-secondary)]">{{ t("notification.preference.dndTitle") }}</h2>
         <label class="flex items-center gap-2 text-sm text-[var(--text-primary)]">
           <input v-model="pref.dnd_enabled" type="checkbox" />
-          启用免打扰
+          {{ t("notification.preference.dndEnable") }}
         </label>
         <div v-if="pref.dnd_enabled" class="mt-2 flex items-center gap-2">
           <input
@@ -146,7 +148,7 @@ onMounted(load);
             type="time"
             class="rounded-md border border-[var(--border-subtle)] px-2 py-1.5 text-sm"
           />
-          <span class="text-sm text-[var(--text-tertiary)]">至</span>
+          <span class="text-sm text-[var(--text-tertiary)]">{{ t("notification.preference.dndTo") }}</span>
           <input
             v-model="pref.dnd_end"
             type="time"

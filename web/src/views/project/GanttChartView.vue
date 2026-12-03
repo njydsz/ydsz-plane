@@ -19,10 +19,12 @@ import { ganttApi } from "@/api/services/gantt";
 import type { GanttIssue, GanttDependency } from "@/api/services/gantt";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { AppEmptyState, AppErrorState, AppPageContainer, AppSkeleton } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 
 const route = useRoute();
 const router = useRouter();
 const wsStore = useWorkspaceStore();
+const { t } = useTranslation();
 
 const projectId = computed(() => Number(route.params.projectId));
 const workspaceId = computed(() => Number(route.params.workspaceId));
@@ -35,12 +37,12 @@ const dependencies = ref<GanttDependency[]>([]);
 
 /** 时间范围 */
 type TimeRange = 'week' | 'month' | 'quarter' | 'all';
-const TIME_RANGES: { value: TimeRange; label: string }[] = [
-  { value: 'week', label: '周' },
-  { value: 'month', label: '月' },
-  { value: 'quarter', label: '季' },
-  { value: 'all', label: '全部' },
-];
+const timeRanges = computed<{ value: TimeRange; label: string }[]>(() => [
+  { value: 'week', label: t('view.gantt.range.week') },
+  { value: 'month', label: t('view.gantt.range.month') },
+  { value: 'quarter', label: t('view.gantt.range.quarter') },
+  { value: 'all', label: t('view.gantt.range.all') },
+]);
 const selectedRange = ref<TimeRange>('quarter');
 
 /** 计算时间范围日期 */
@@ -68,7 +70,7 @@ async function load() {
     issues.value = data.issues;
     dependencies.value = data.dependencies;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : '加载失败';
+    error.value = e instanceof Error ? e.message : t('view.gantt.loadFailed');
   } finally {
     loading.value = false;
   }
@@ -98,13 +100,13 @@ const timelineRange = computed(() => {
   let hasDate = false;
   for (const issue of issues.value) {
     if (issue.start_date) {
-      const t = dayjs(issue.start_date).valueOf();
-      min = Math.min(min, t);
+      const ts = dayjs(issue.start_date).valueOf();
+      min = Math.min(min, ts);
       hasDate = true;
     }
     if (issue.target_date) {
-      const t = dayjs(issue.target_date).valueOf();
-      max = Math.max(max, t);
+      const ts = dayjs(issue.target_date).valueOf();
+      max = Math.max(max, ts);
       hasDate = true;
     }
   }
@@ -121,9 +123,9 @@ const timelineRange = computed(() => {
 /** 百分比定位 */
 function percentFromDate(dateStr?: string): number {
   if (!dateStr) return 0;
-  const t = dayjs(dateStr).valueOf();
+  const ts = dayjs(dateStr).valueOf();
   const { min, max } = timelineRange.value;
-  return ((t - min) / (max - min)) * 100;
+  return ((ts - min) / (max - min)) * 100;
 }
 
 function widthFromDates(start?: string, end?: string): number {
@@ -224,13 +226,13 @@ const svgHeight = computed(() => HEADER_HEIGHT + issues.value.length * ROW_HEIGH
     <!-- 顶部栏 -->
     <header class="page-header">
       <div>
-        <h1 class="page-title">甘特图</h1>
-        <p class="page-subtitle">工作时间线与依赖关系（只读）</p>
+        <h1 class="page-title">{{ t('view.gantt.title') }}</h1>
+        <p class="page-subtitle">{{ t('view.gantt.subtitle') }}</p>
       </div>
       <div class="header-actions">
         <div class="range-tabs">
           <button
-            v-for="r in TIME_RANGES"
+            v-for="r in timeRanges"
             :key="r.value"
             :class="['range-tab', { active: selectedRange === r.value }]"
             @click="setRange(r.value)"
@@ -249,7 +251,7 @@ const svgHeight = computed(() => HEADER_HEIGHT + issues.value.length * ROW_HEIGH
     <div v-else class="gantt-container">
       <!-- 列标题 -->
       <div class="gantt-header-row">
-        <div class="issue-col">需求/任务/缺陷</div>
+        <div class="issue-col">{{ t('view.gantt.issueCol') }}</div>
         <div class="timeline-col">
           <!-- 月份刻度 -->
           <div class="month-ticks">
@@ -264,7 +266,7 @@ const svgHeight = computed(() => HEADER_HEIGHT + issues.value.length * ROW_HEIGH
       </div>
 
       <!-- 空态 -->
-      <AppEmptyState v-if="issues.length === 0" description="该项目暂无需求/任务/缺陷的时间数据" />
+      <AppEmptyState v-if="issues.length === 0" :description="t('view.gantt.emptyDesc')" />
 
       <!-- 甘特内容 -->
       <div v-else class="gantt-body">

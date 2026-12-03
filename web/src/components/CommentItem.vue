@@ -17,6 +17,9 @@ import { computed } from "vue";
 import AppAvatar from "./AppAvatar.vue";
 import type { IssueComment } from "@/api/services/issue";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const confirm = useConfirm();
 
@@ -39,17 +42,17 @@ const timeAgo = computed(() => {
   const now = Date.now();
   const diff = now - d.getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "刚刚";
-  if (mins < 60) return `${mins}分钟前`;
+  if (mins < 1) return t("pageComment.time.justNow");
+  if (mins < 60) return t("pageComment.time.minutesAgo", { n: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}小时前`;
+  if (hours < 24) return t("pageComment.time.hoursAgo", { n: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}天前`;
+  if (days < 30) return t("pageComment.time.daysAgo", { n: days });
   return d.toLocaleDateString("zh-CN");
 });
 
 async function handleDelete() {
-  if (await confirm({ title: "删除评论", message: "确定删除该评论？", confirmText: "删除", variant: "danger" })) {
+  if (await confirm({ title: t("pageComment.deleteTitle"), message: t("pageComment.deleteConfirm"), confirmText: t("common.delete"), variant: "danger" })) {
     emit("delete", props.comment);
   }
 }
@@ -65,13 +68,13 @@ async function handleDelete() {
 
     <div class="comment-item__body">
       <div class="comment-item__header">
-        <span class="comment-item__author">{{ comment.creator_name || "匿名用户" }}</span>
+        <span class="comment-item__author">{{ comment.creator_name || t("pageComment.anonymous") }}</span>
         <span class="comment-item__time">{{ timeAgo }}</span>
-        <span v-if="comment.is_edited" class="comment-item__edited">(已编辑)</span>
+        <span v-if="comment.is_edited" class="comment-item__edited">({{ t("pageComment.edited") }})</span>
       </div>
 
       <div v-if="replyHint" class="comment-item__reply-hint">
-        回复 @{{ replyHint }}
+        {{ t("pageComment.replyingTo", { name: replyHint }) }}
       </div>
 
       <div
@@ -80,10 +83,10 @@ async function handleDelete() {
       ></div>
 
       <div class="comment-item__actions">
-        <button class="comment-item__action" @click="emit('reply', comment)">回复</button>
+        <button class="comment-item__action" @click="emit('reply', comment)">{{ t("pageComment.reply") }}</button>
         <template v-if="isMine">
-          <button class="comment-item__action" @click="emit('edit', comment)">编辑</button>
-          <button class="comment-item__action comment-item__action--danger" @click="handleDelete">删除</button>
+          <button class="comment-item__action" @click="emit('edit', comment)">{{ t("pageComment.edit") }}</button>
+          <button class="comment-item__action comment-item__action--danger" @click="handleDelete">{{ t("pageComment.delete") }}</button>
         </template>
       </div>
     </div>

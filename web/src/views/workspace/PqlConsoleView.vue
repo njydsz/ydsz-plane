@@ -41,11 +41,11 @@ function loadSaved() {
 }
 
 function saveQuery() {
-  const name = window.prompt("查询名称:");
+  const name = window.prompt(t("pql.queryNamePrompt"));
   if (!name) return;
   saved.value = [...saved.value, { name, query: query.value }];
   localStorage.setItem(STORAGE_KEY, JSON.stringify(saved.value));
-  toast.success("查询已保存");
+  toast.success(t("pql.querySaved"));
 }
 
 function removeSaved(idx: number) {
@@ -69,14 +69,14 @@ onMounted(async () => {
 
 async function explain() {
   if (!query.value.trim()) {
-    toast.error("请输入查询");
+    toast.error(t("pql.inputRequired"));
     return;
   }
   loading.value = true;
   try {
     result.value = await pqlApi.explain(wsId.value, query.value);
   } catch (e: unknown) {
-    result.value = { valid: false, error: e instanceof Error ? e.message : "解释失败", limit: 100, offset: 0 };
+    result.value = { valid: false, error: e instanceof Error ? e.message : t("pql.explainFailed"), limit: 100, offset: 0 };
   } finally {
     loading.value = false;
   }
@@ -87,13 +87,13 @@ function applyQuery(q: string) {
 }
 
 const examples = [
-  { name: "进行中的高优先级", query: 'state_group = "started" AND priority = "high"' },
-  { name: "指派给我", query: 'assignee = me' },
-  { name: "本周到期", query: 'target_date <= "2026-12-31" AND state_group != "completed"' },
-  { name: "高严重度缺陷", query: 'type = "defect" AND severity >= 4' },
-  { name: "标题包含登录", query: 'title ~ "登录"' },
-  { name: "多标签", query: 'label in ("backend", "urgent")' },
-  { name: "排序分页", query: 'state_group = "started" sort:updated_at desc limit:20' },
+  { nameKey: "pql.exampleInProgressHighPriority", query: 'state_group = "started" AND priority = "high"' },
+  { nameKey: "pql.exampleAssignedToMe", query: 'assignee = me' },
+  { nameKey: "pql.exampleDueThisWeek", query: 'target_date <= "2026-12-31" AND state_group != "completed"' },
+  { nameKey: "pql.exampleHighSeverityDefect", query: 'type = "defect" AND severity >= 4' },
+  { nameKey: "pql.exampleTitleContainsLogin", query: 'title ~ "登录"' },
+  { nameKey: "pql.exampleMultiLabel", query: 'label in ("backend", "urgent")' },
+  { nameKey: "pql.exampleSortPagination", query: 'state_group = "started" sort:updated_at desc limit:20' },
 ];
 </script>
 
@@ -103,15 +103,15 @@ const examples = [
     <div class="pqlc">
     <div class="pqlc__header">
       <div>
-        <h1 class="pqlc__title">{{ t("pql.title", "PQL 查询控制台") }}</h1>
+        <h1 class="pqlc__title">{{ t("pql.title") }}</h1>
         <p class="pqlc__subtitle">
-          {{ t("pql.subtitle", "使用 Plane Query Language 精确筛选工作项") }}
+          {{ t("pql.subtitle") }}
         </p>
       </div>
       <div class="pqlc__actions">
-        <button class="pqlc__btn" @click="saveQuery">保存查询</button>
+        <button class="pqlc__btn" @click="saveQuery">{{ t("pql.saveQuery") }}</button>
         <button class="pqlc__btn pqlc__btn--primary" :disabled="loading" @click="explain">
-          {{ loading ? "解释中..." : "解释查询" }}
+          {{ loading ? t("pql.explaining") : t("pql.explain") }}
         </button>
       </div>
     </div>
@@ -120,7 +120,7 @@ const examples = [
       <!-- 左侧：查询构建 -->
       <div class="pqlc__main">
         <div class="pqlc__card">
-          <h2 class="pqlc__card-title">查询</h2>
+          <h2 class="pqlc__card-title">{{ t("pql.queryTitle") }}</h2>
           <PqlQueryBuilder
             v-model="query"
             :workspace-id="wsId"
@@ -130,30 +130,30 @@ const examples = [
 
         <!-- 结果 -->
         <div v-if="result" class="pqlc__card">
-          <h2 class="pqlc__card-title">编译结果</h2>
+          <h2 class="pqlc__card-title">{{ t("pql.resultTitle") }}</h2>
           <div
             class="pqlc__badge"
             :class="result.valid ? 'pqlc__badge--ok' : 'pqlc__badge--err'"
           >
-            {{ result.valid ? "✓ 合法" : `✗ ${result.error}` }}
+            {{ result.valid ? t("pql.valid") : `✗ ${result.error}` }}
           </div>
           <div v-if="result.valid" class="pqlc__result">
             <div class="pqlc__result-row">
-              <span class="pqlc__result-label">SQL</span>
-              <code class="pqlc__code">{{ result.where_sql || "（无过滤条件）" }}</code>
+              <span class="pqlc__result-label">{{ t("pql.sqlLabel") }}</span>
+              <code class="pqlc__code">{{ result.where_sql || t("pql.noFilter") }}</code>
             </div>
             <div v-if="result.args?.length" class="pqlc__result-row">
-              <span class="pqlc__result-label">参数</span>
+              <span class="pqlc__result-label">{{ t("pql.argsLabelPlain") }}</span>
               <code class="pqlc__code">{{ JSON.stringify(result.args) }}</code>
             </div>
             <div v-if="result.sort_column" class="pqlc__result-row">
-              <span class="pqlc__result-label">排序</span>
+              <span class="pqlc__result-label">{{ t("pql.sortLabel") }}</span>
               <code class="pqlc__code">
                 {{ result.sort_column }} {{ result.sort_dir }}
               </code>
             </div>
             <div class="pqlc__result-row">
-              <span class="pqlc__result-label">分页</span>
+              <span class="pqlc__result-label">{{ t("pql.paginationLabel") }}</span>
               <code class="pqlc__code">limit {{ result.limit }} offset {{ result.offset }}</code>
             </div>
           </div>
@@ -163,7 +163,7 @@ const examples = [
       <!-- 右侧：参考 -->
       <aside class="pqlc__side">
         <div class="pqlc__card">
-          <h2 class="pqlc__card-title">示例</h2>
+          <h2 class="pqlc__card-title">{{ t("pql.examples") }}</h2>
           <div class="pqlc__list">
             <button
               v-for="ex in examples"
@@ -171,14 +171,14 @@ const examples = [
               class="pqlc__list-item"
               @click="applyQuery(ex.query)"
             >
-              <span class="pqlc__list-item-name">{{ ex.name }}</span>
+              <span class="pqlc__list-item-name">{{ t(ex.nameKey) }}</span>
               <code class="pqlc__list-item-query">{{ ex.query }}</code>
             </button>
           </div>
         </div>
 
         <div v-if="saved.length" class="pqlc__card">
-          <h2 class="pqlc__card-title">已保存</h2>
+          <h2 class="pqlc__card-title">{{ t("pql.savedTitle") }}</h2>
           <div class="pqlc__list">
             <div
               v-for="(s, i) in saved"
@@ -190,14 +190,14 @@ const examples = [
                 <code class="pqlc__list-item-query">{{ s.query }}</code>
               </button>
               <button class="pqlc__link pqlc__link--danger" @click="removeSaved(i)">
-                删除
+                {{ t("pql.deleteAction") }}
               </button>
             </div>
           </div>
         </div>
 
         <div class="pqlc__card">
-          <h2 class="pqlc__card-title">可用字段</h2>
+          <h2 class="pqlc__card-title">{{ t("pql.fieldsTitle") }}</h2>
           <div class="pqlc__fields">
             <div v-for="f in fields" :key="f.name" class="pqlc__field">
               <span class="pqlc__field-name">{{ f.name }}</span>

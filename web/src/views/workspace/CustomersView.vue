@@ -17,8 +17,10 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { AppBadge, AppEmptyState, AppErrorState, AppLoadingState, AppModal, AppPageContainer, DynamicIcon } from "@/components";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const router = useRouter();
 const wsStore = useWorkspaceStore();
 const wsId = computed(() => wsStore.current?.id ?? 0);
@@ -63,23 +65,23 @@ const form = ref({
   notes: "",
 });
 
-const stageOptions: Array<{ value: CustomerStage; label: string }> = [
-  { value: "lead", label: "线索" },
-  { value: "prospect", label: "潜在" },
-  { value: "customer", label: "客户" },
-  { value: "churned", label: "流失" },
-];
-const tierOptions: Array<{ value: CustomerTier; label: string }> = [
-  { value: "free", label: "免费版" },
-  { value: "pro", label: "专业版" },
-  { value: "enterprise", label: "企业版" },
-];
+const stageOptions = computed<Array<{ value: CustomerStage; label: string }>>(() => [
+  { value: "lead", label: t("view.customers.stageLead") },
+  { value: "prospect", label: t("view.customers.stageProspect") },
+  { value: "customer", label: t("view.customers.stageCustomer") },
+  { value: "churned", label: t("view.customers.stageChurned") },
+]);
+const tierOptions = computed<Array<{ value: CustomerTier; label: string }>>(() => [
+  { value: "free", label: t("view.customers.tierFree") },
+  { value: "pro", label: t("view.customers.tierPro") },
+  { value: "enterprise", label: t("view.customers.tierEnterprise") },
+]);
 
 function stageLabel(s: string): string {
-  return stageOptions.find((o) => o.value === s)?.label ?? s;
+  return stageOptions.value.find((o) => o.value === s)?.label ?? s;
 }
-function tierLabel(t: string): string {
-  return tierOptions.find((o) => o.value === t)?.label ?? t;
+function tierLabel(v: string): string {
+  return tierOptions.value.find((o) => o.value === v)?.label ?? v;
 }
 function stageVariant(s: string): "default" | "success" | "warning" | "info" | "brand" | "danger" {
   switch (s) {
@@ -107,7 +109,7 @@ async function load() {
     });
     customers.value = (res as { items?: Customer[] }).items ?? [];
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载客户列表失败";
+    error.value = e instanceof Error ? e.message : t("view.customers.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -153,35 +155,40 @@ function openEdit(c: Customer) {
 
 async function save() {
   if (!form.value.name.trim()) {
-    toast.error("请输入客户名称");
+    toast.error(t("view.customers.nameRequired"));
     return;
   }
   saving.value = true;
   try {
     if (editingId.value) {
       await customerApi.update(wsId.value, editingId.value, form.value);
-      toast.success("客户已更新");
+      toast.success(t("view.customers.updated"));
     } else {
       await customerApi.create(wsId.value, form.value);
-      toast.success("客户已创建");
+      toast.success(t("view.customers.created"));
     }
     showForm.value = false;
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "保存失败");
+    toast.error(e instanceof Error ? e.message : t("view.customers.saveFailed"));
   } finally {
     saving.value = false;
   }
 }
 
 async function remove(c: Customer) {
-  if (!await confirm({ title: "删除客户", message: `确认删除客户「${c.name}」？此操作不可撤销。`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("view.customers.deleteTitle"),
+    message: t("view.customers.deleteMessage", { name: c.name }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await customerApi.remove(wsId.value, c.id);
-    toast.success("已删除");
+    toast.success(t("view.customers.deleted"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除失败");
+    toast.error(e instanceof Error ? e.message : t("view.customers.deleteFailed"));
   }
 }
 
@@ -197,11 +204,11 @@ function openDetail(c: Customer) {
     <!-- 头部 -->
     <div class="customers__header">
       <div>
-        <h1 class="customers__title">客户</h1>
-        <p class="customers__subtitle">管理客户记录，跟踪客户需求与关联工作项</p>
+        <h1 class="customers__title">{{ t("view.customers.title") }}</h1>
+        <p class="customers__subtitle">{{ t("view.customers.subtitle") }}</p>
       </div>
       <button class="customers__primary" @click="openCreate">
-        <DynamicIcon name="Plus" :size="14" /> 新建客户
+        <DynamicIcon name="Plus" :size="14" /> {{ t("view.customers.createBtn") }}
       </button>
     </div>
 
@@ -210,47 +217,47 @@ function openDetail(c: Customer) {
       <input
         v-model="searchText"
         class="customers__search"
-        placeholder="搜索客户名称..."
+        :placeholder="t('view.customers.searchPlaceholder')"
         @keyup.enter="load"
       />
       <select v-model="stageFilter" class="customers__select" @change="load">
-        <option value="">全部阶段</option>
+        <option value="">{{ t("view.customers.allStages") }}</option>
         <option v-for="o in stageOptions" :key="o.value" :value="o.value">
           {{ o.label }}
         </option>
       </select>
       <select v-model="tierFilter" class="customers__select" @change="load">
-        <option value="">全部等级</option>
+        <option value="">{{ t("view.customers.allTiers") }}</option>
         <option v-for="o in tierOptions" :key="o.value" :value="o.value">
           {{ o.label }}
         </option>
       </select>
       <select v-model="industryFilter" class="customers__select" @change="load">
-        <option value="">全部行业</option>
+        <option value="">{{ t("view.customers.allIndustries") }}</option>
         <option v-for="i in industries" :key="i" :value="i">{{ i }}</option>
       </select>
-      <button class="customers__ghost" @click="load">查询</button>
+      <button class="customers__ghost" @click="load">{{ t("view.customers.queryBtn") }}</button>
     </div>
 
     <AppLoadingState v-if="loading" />
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
     <AppEmptyState
       v-else-if="!customers.length"
-      title="暂无客户"
-      description="创建客户记录以跟踪需求"
+      :title="t('view.customers.emptyTitle')"
+      :description="t('view.customers.emptyDesc')"
     >
-      <button class="customers__primary" @click="openCreate"><DynamicIcon name="Plus" :size="14" /> 新建客户</button>
+      <button class="customers__primary" @click="openCreate"><DynamicIcon name="Plus" :size="14" /> {{ t("view.customers.createBtn") }}</button>
     </AppEmptyState>
 
     <div v-else class="customers__table">
       <div class="customers__table-head">
-        <span>名称</span>
-        <span>阶段</span>
-        <span>等级</span>
-        <span>行业</span>
-        <span>邮箱</span>
-        <span>请求数</span>
-        <span>操作</span>
+        <span>{{ t("common.name") }}</span>
+        <span>{{ t("view.customers.colStage") }}</span>
+        <span>{{ t("view.customers.colTier") }}</span>
+        <span>{{ t("view.customers.colIndustry") }}</span>
+        <span>{{ t("view.customers.colEmail") }}</span>
+        <span>{{ t("view.customers.colRequestCount") }}</span>
+        <span>{{ t("common.actions") }}</span>
       </div>
       <div
         v-for="c in customers"
@@ -267,9 +274,9 @@ function openDetail(c: Customer) {
         <span class="customers__muted">{{ c.email || "—" }}</span>
         <span>{{ c.request_count ?? 0 }}</span>
         <span class="customers__actions" @click.stop>
-          <button class="customers__link" @click="openEdit(c)">编辑</button>
+          <button class="customers__link" @click="openEdit(c)">{{ t("common.edit") }}</button>
           <button class="customers__link customers__link--danger" @click="remove(c)">
-            删除
+            {{ t("common.delete") }}
           </button>
         </span>
       </div>
@@ -278,27 +285,27 @@ function openDetail(c: Customer) {
     <!-- 创建/编辑弹窗 -->
     <AppModal
       :visible="showForm"
-      :title="editingId ? '编辑客户' : '新建客户'"
+      :title="editingId ? t('view.customers.modalEditTitle') : t('view.customers.modalCreateTitle')"
       @close="showForm = false"
     >
       <div class="customers__form">
-        <label class="customers__label">名称 *</label>
-        <input v-model="form.name" class="customers__input" placeholder="客户名称" />
+        <label class="customers__label">{{ t("view.customers.fieldRequired") }}</label>
+        <input v-model="form.name" class="customers__input" :placeholder="t('view.customers.namePlaceholder')" />
 
         <div class="customers__grid">
           <div>
-            <label class="customers__label">邮箱</label>
+            <label class="customers__label">{{ t("view.customers.fieldEmail") }}</label>
             <input v-model="form.email" class="customers__input" placeholder="name@company.com" />
           </div>
           <div>
-            <label class="customers__label">网站</label>
+            <label class="customers__label">{{ t("view.customers.fieldWebsite") }}</label>
             <input v-model="form.website" class="customers__input" placeholder="https://" />
           </div>
         </div>
 
         <div class="customers__grid">
           <div>
-            <label class="customers__label">阶段</label>
+            <label class="customers__label">{{ t("view.customers.fieldStage") }}</label>
             <select v-model="form.stage" class="customers__input">
               <option v-for="o in stageOptions" :key="o.value" :value="o.value">
                 {{ o.label }}
@@ -306,7 +313,7 @@ function openDetail(c: Customer) {
             </select>
           </div>
           <div>
-            <label class="customers__label">等级</label>
+            <label class="customers__label">{{ t("view.customers.fieldTier") }}</label>
             <select v-model="form.tier" class="customers__input">
               <option v-for="o in tierOptions" :key="o.value" :value="o.value">
                 {{ o.label }}
@@ -317,18 +324,18 @@ function openDetail(c: Customer) {
 
         <div class="customers__grid">
           <div>
-            <label class="customers__label">行业</label>
-            <input v-model="form.industry" class="customers__input" placeholder="例如：金融" />
+            <label class="customers__label">{{ t("view.customers.fieldIndustry") }}</label>
+            <input v-model="form.industry" class="customers__input" :placeholder="t('view.customers.industryPlaceholder')" />
           </div>
           <div>
-            <label class="customers__label">地区</label>
-            <input v-model="form.region" class="customers__input" placeholder="例如：华东" />
+            <label class="customers__label">{{ t("view.customers.fieldRegion") }}</label>
+            <input v-model="form.region" class="customers__input" :placeholder="t('view.customers.regionPlaceholder')" />
           </div>
         </div>
 
         <div class="customers__grid">
           <div>
-            <label class="customers__label">员工数</label>
+            <label class="customers__label">{{ t("view.customers.fieldEmployees") }}</label>
             <input
               v-model.number="form.employees"
               type="number"
@@ -337,24 +344,24 @@ function openDetail(c: Customer) {
             />
           </div>
           <div>
-            <label class="customers__label">营收</label>
-            <input v-model="form.revenue" class="customers__input" placeholder="例如：100万" />
+            <label class="customers__label">{{ t("view.customers.fieldRevenue") }}</label>
+            <input v-model="form.revenue" class="customers__input" :placeholder="t('view.customers.revenuePlaceholder')" />
           </div>
         </div>
 
-        <label class="customers__label">备注</label>
+        <label class="customers__label">{{ t("view.customers.fieldNotes") }}</label>
         <textarea
           v-model="form.notes"
           class="customers__textarea"
           rows="3"
-          placeholder="客户背景、沟通记录等"
+          :placeholder="t('view.customers.notesPlaceholder')"
         />
       </div>
 
       <template #footer>
-        <button class="customers__ghost" @click="showForm = false">取消</button>
+        <button class="customers__ghost" @click="showForm = false">{{ t("common.cancel") }}</button>
         <button class="customers__primary" :disabled="saving" @click="save">
-          {{ saving ? "保存中..." : "保存" }}
+          {{ saving ? t("common.saving") : t("common.save") }}
         </button>
       </template>
     </AppModal>

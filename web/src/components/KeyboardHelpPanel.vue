@@ -6,6 +6,9 @@
  */
 import DynamicIcon from "@/components/DynamicIcon.vue";
 import { computed } from "vue"
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   shortcuts: { key: string; label: string; description: string; prefix?: string }[]
@@ -26,21 +29,21 @@ const groups = computed<Group[]>(() => {
   )
 
   const out: Group[] = []
-  if (general.length) out.push({ title: "通用", items: general })
-  if (nav.length) out.push({ title: "导航（G 前缀）", items: nav })
-  if (create.length) out.push({ title: "创建（N 前缀）", items: create })
-  if (workItem.length) out.push({ title: "工作项操作", items: workItem })
+  if (general.length) out.push({ title: t("keyboardHelp.groupGeneral"), items: general })
+  if (nav.length) out.push({ title: t("keyboardHelp.groupNav"), items: nav })
+  if (create.length) out.push({ title: t("keyboardHelp.groupCreate"), items: create })
+  if (workItem.length) out.push({ title: t("keyboardHelp.groupWorkItem"), items: workItem })
   return out
 })
 </script>
 
 <template>
   <Teleport to="body">
-    <div class="kh-overlay" role="dialog" aria-modal="true" aria-label="键盘快捷键帮助" @click.self="emit('close')">
+    <div class="kh-overlay" role="dialog" aria-modal="true" :aria-label="t('keyboardHelp.ariaLabel')" @click.self="emit('close')">
       <div class="kh-card">
         <div class="kh-head">
-          <h2 class="kh-title">键盘快捷键</h2>
-          <button class="kh-close" aria-label="关闭" @click="emit('close')"><DynamicIcon name="X" :size="16" /></button>
+          <h2 class="kh-title">{{ t("keyboardHelp.title") }}</h2>
+          <button class="kh-close" :aria-label="t('common.close')" @click="emit('close')"><DynamicIcon name="X" :size="16" /></button>
         </div>
 
         <div v-for="g in groups" :key="g.title" class="kh-group">
@@ -53,7 +56,7 @@ const groups = computed<Group[]>(() => {
           </ul>
         </div>
 
-        <p class="kh-tip">按 <kbd class="kh-key">?</kbd> 随时打开此面板</p>
+        <p class="kh-tip">{{ t("keyboardHelp.tipPrefix") }} <kbd class="kh-key">?</kbd> {{ t("keyboardHelp.tipSuffix") }}</p>
       </div>
     </div>
   </Teleport>

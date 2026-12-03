@@ -9,6 +9,10 @@
  */
 import { computed } from "vue";
 
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
+
 /** 甘特图迭代条目（含日期范围与进度百分比） */
 export interface GanttSprint {
   id: number;
@@ -117,7 +121,7 @@ const months = computed(() => {
 <template>
   <div class="gantt">
     <div v-if="!hasData" class="gantt__empty">
-      暂无关联迭代日期数据，无法展示甘特图
+      {{ t("miniGantt.empty") }}
     </div>
     <div v-else class="gantt__chart">
       <!-- 月份刻度 -->
@@ -172,7 +176,7 @@ v-if="versionEnd" class="gantt__marker" :style="{
         })()}%`,
       }"
 >
-        <span class="gantt__marker-label">目标 {{ versionEnd }}</span>
+        <span class="gantt__marker-label">{{ t("miniGantt.target", { date: versionEnd }) }}</span>
       </div>
     </div>
   </div>

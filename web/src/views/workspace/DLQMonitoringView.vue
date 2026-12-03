@@ -8,7 +8,10 @@ import { useRoute } from "vue-router";
 
 import { dlqApi, type DLQItem } from "@/api/services/dlq";
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 import { toast } from "@/lib/toast";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
@@ -27,7 +30,7 @@ async function load() {
     items.value = r.items ?? [];
     total.value = r.total ?? 0;
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("common.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -36,10 +39,10 @@ async function load() {
 async function retry(item: DLQItem) {
   try {
     await dlqApi.retry(workspaceId.value, item.id);
-    toast.success("已重新投递");
+    toast.success(t("view.dlq.retrySuccess"));
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "重试失败");
+    toast.error(err instanceof Error ? err.message : t("view.dlq.retryFailed"));
   }
 }
 
@@ -48,7 +51,7 @@ async function remove(item: DLQItem) {
     await dlqApi.remove(workspaceId.value, item.id);
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "清理失败");
+    toast.error(err instanceof Error ? err.message : t("view.dlq.purgeFailed"));
   }
 }
 
@@ -62,12 +65,12 @@ onMounted(load);
 <template>
   <div class="space-y-4">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">死信队列</h1>
-      <button class="text-sm text-[var(--brand-600)] hover:underline" @click="load">刷新</button>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("view.dlq.title") }}</h1>
+      <button class="text-sm text-[var(--brand-600)] hover:underline" @click="load">{{ t("view.dlq.refresh") }}</button>
     </div>
 
     <div v-if="total > 0" class="text-xs text-[var(--text-tertiary)]">
-      共 {{ total }} 条未解决消息
+      {{ t("view.dlq.unresolvedCount", { count: total }) }}
     </div>
 
     <div v-if="loading" class="space-y-3">
@@ -78,8 +81,8 @@ onMounted(load);
 
     <AppEmptyState
       v-else-if="items.length === 0"
-      title="死信队列为空"
-      description="领域事件消费失败的消息会进入死信队列。"
+      :title="t('view.dlq.emptyTitle')"
+      :description="t('view.dlq.emptyDesc')"
     />
 
     <div v-else class="space-y-3">
@@ -95,8 +98,8 @@ onMounted(load);
             <span class="text-xs text-[var(--text-tertiary)]">{{ item.routing_key }}</span>
           </div>
           <div class="flex gap-2">
-            <button class="text-xs text-[var(--brand-600)]" @click="retry(item)">重试</button>
-            <button class="text-xs text-[var(--danger)]" @click="remove(item)">清理</button>
+            <button class="text-xs text-[var(--brand-600)]" @click="retry(item)">{{ t("view.dlq.retry") }}</button>
+            <button class="text-xs text-[var(--danger)]" @click="remove(item)">{{ t("view.dlq.purge") }}</button>
           </div>
         </div>
         <div class="mt-1 text-xs text-[var(--danger)]">{{ item.error_reason }}</div>

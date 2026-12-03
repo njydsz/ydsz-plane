@@ -16,6 +16,7 @@ import {
   IMPORT_FIELD_OPTIONS,
   issueApi,
 } from "@/api/services/issue";
+import { useTranslation } from "@/composables/useTranslation";
 import { toast } from "@/lib/toast";
 import AppButton from "./AppButton.vue";
 
@@ -29,6 +30,8 @@ const emit = defineEmits<{
   close: [];
   imported: [result: ImportResult];
 }>();
+
+const { t } = useTranslation();
 
 // ---------- 步骤状态 ----------
 const STEP = { SELECT: 1, MAPPING: 2, RESULT: 3 } as const;
@@ -87,7 +90,7 @@ async function onFileChange(e: Event) {
       const r = await issueApi.previewImport(props.wsId, props.projectId, f);
       applyHeaders(r.headers ?? [], r.preview_rows ?? []);
     } catch (err) {
-      parseError.value = err instanceof Error ? err.message : "文件解析失败";
+      parseError.value = err instanceof Error ? err.message : t("importDialog.parseFailed");
       parsing.value = false;
     }
     return;
@@ -116,7 +119,7 @@ function parseCSV(f: File) {
     const text = reader.result as string;
     const lines = splitCSLines(text);
     if (lines.length === 0) {
-      parseError.value = "文件为空";
+      parseError.value = t("importDialog.fileEmpty");
       parsing.value = false;
       return;
     }
@@ -126,7 +129,7 @@ function parseCSV(f: File) {
     applyHeaders(headerList, rows);
   };
   reader.onerror = () => {
-    parseError.value = "文件读取失败";
+    parseError.value = t("importDialog.fileReadFailed");
     parsing.value = false;
   };
   reader.readAsText(f, "UTF-8");
@@ -231,13 +234,13 @@ async function submit() {
     result.value = r;
     step.value = STEP.RESULT;
     if (r.failed > 0) {
-      toast.warning(`导入完成：${r.succeeded} 成功，${r.failed} 失败`);
+      toast.warning(t("importDialog.successWithFailures", { succeeded: r.succeeded, failed: r.failed }));
     } else {
-      toast.success(`导入完成：共 ${r.succeeded} 项（新建 ${r.created}，更新 ${r.updated}）`);
+      toast.success(t("importDialog.successSummary", { succeeded: r.succeeded, created: r.created, updated: r.updated }));
     }
     emit("imported", r);
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : "导入失败";
+    const msg = e instanceof Error ? e.message : t("importDialog.importFailed");
     toast.error(msg);
   } finally {
     submitting.value = false;
@@ -251,11 +254,11 @@ function selectFieldName(row: MappingRow, event: Event) {
 </script>
 
 <template>
-  <AppModal :visible="visible" title="导入需求/任务/缺陷" width="720px" @close="close">
+  <AppModal :visible="visible" :title="t('importDialog.title')" width="720px" @close="close">
     <!-- Step 1: 选文件 -->
     <div v-if="step === STEP.SELECT" class="import-step">
       <p class="import-step__hint">
-        支持 CSV 或 XLSX 文件。第一行应包含表头（字段名）。
+        {{ t('importDialog.hint') }}
       </p>
       <input
         ref="fileInput"
@@ -269,33 +272,33 @@ function selectFieldName(row: MappingRow, event: Event) {
         :disabled="parsing"
         @click="triggerFileInput"
       >
-        {{ parsing ? "解析中..." : (file ? file.name || "重新选择文件" : "选择文件") }}
+        {{ parsing ? t('importDialog.parsing') : (file ? file.name || t('importDialog.reselectFile') : t('common.selectFile')) }}
       </AppButton>
       <p v-if="parseError" class="import-error">{{ parseError }}</p>
       <p v-if="file && !parseError" class="import-info">
-        已选择：{{ file.name }}
+        {{ t('importDialog.selected', { name: file.name }) }}
       </p>
     </div>
 
     <!-- Step 2: 列映射 -->
     <div v-else-if="step === STEP.MAPPING" class="import-step">
       <div class="import-preview">
-        <strong>预览</strong>
+        <strong>{{ t('common.preview') }}</strong>
         <span class="import-preview__name">{{ file?.name }}</span>
-        <AppButton variant="ghost" size="sm" @click="reset">重新选择</AppButton>
+        <AppButton variant="ghost" size="sm" @click="reset">{{ t('importDialog.reselect') }}</AppButton>
       </div>
 
       <p class="import-step__hint">
-        为每一列选择目标 Plane 字段。标 * 的字段为必填。
+        {{ t('importDialog.mappingHint') }}
       </p>
 
       <table class="import-mapping-table">
         <thead>
           <tr>
             <th class="col-idx">#</th>
-            <th class="col-header">CSV 列头</th>
-            <th class="col-sample">示例值</th>
-            <th class="col-field">目标字段</th>
+            <th class="col-header">{{ t('importDialog.colHeader') }}</th>
+            <th class="col-sample">{{ t('importDialog.colSample') }}</th>
+            <th class="col-field">{{ t('importDialog.colField') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -309,7 +312,7 @@ function selectFieldName(row: MappingRow, event: Event) {
                 class="import-select"
                 @change="selectFieldName(row, $event)"
               >
-                <option value="">-- 不导入 --</option>
+                <option value="">{{ t('importDialog.notImported') }}</option>
                 <option
                   v-for="opt in IMPORT_FIELD_OPTIONS"
                   :key="opt.id"
@@ -326,31 +329,31 @@ function selectFieldName(row: MappingRow, event: Event) {
       <label class="import-incremental">
         <input v-model="incremental" type="checkbox" />
         <span>
-          增量导入（按
+          {{ t('importDialog.incrementalPrefix') }}
           <code>external_id</code>
-          识别已有需求/任务/缺陷并更新，否则创建新项）
+          {{ t('importDialog.incrementalSuffix') }}
         </span>
       </label>
 
       <p v-if="incremental && !hasExternalIdMapping" class="import-warning">
-        增量导入必须至少映射一列为
+        {{ t('importDialog.externalIdRequiredPrefix') }}
         <code>external_id</code>
-        。
+        {{ t('importDialog.externalIdRequiredSuffix') }}
       </p>
       <p v-else-if="!mappings.some(m => m.field === 'name')" class="import-warning">
-        至少需要映射一列为
+        {{ t('importDialog.nameRequiredPrefix') }}
         <code>name</code>
-        （必填字段）。
+        {{ t('importDialog.nameRequiredSuffix') }}
       </p>
 
       <div class="import-step__actions">
-        <AppButton variant="ghost" @click="close">取消</AppButton>
+        <AppButton variant="ghost" @click="close">{{ t('common.cancel') }}</AppButton>
         <AppButton
           :loading="submitting"
           :disabled="!canSubmit || submitting"
           @click="submit"
         >
-          {{ submitting ? "导入中..." : "开始导入" }}
+          {{ submitting ? t('importDialog.importing') : t('importDialog.startImport') }}
         </AppButton>
       </div>
     </div>
@@ -360,38 +363,38 @@ function selectFieldName(row: MappingRow, event: Event) {
       <div class="import-result">
         <div class="import-result__card">
           <span class="import-result__num">{{ result.total }}</span>
-          <span class="import-result__label">总处理</span>
+          <span class="import-result__label">{{ t('importDialog.resultTotal') }}</span>
         </div>
         <div class="import-result__card import-result__card--ok">
           <span class="import-result__num">{{ result.created }}</span>
-          <span class="import-result__label">新建</span>
+          <span class="import-result__label">{{ t('importDialog.resultCreated') }}</span>
         </div>
         <div class="import-result__card import-result__card--updated">
           <span class="import-result__num">{{ result.updated }}</span>
-          <span class="import-result__label">更新</span>
+          <span class="import-result__label">{{ t('importDialog.resultUpdated') }}</span>
         </div>
         <div class="import-result__card">
           <span class="import-result__num">{{ result.skipped }}</span>
-          <span class="import-result__label">跳过</span>
+          <span class="import-result__label">{{ t('importDialog.resultSkipped') }}</span>
         </div>
         <div class="import-result__card import-result__card--err">
           <span class="import-result__num">{{ result.failed }}</span>
-          <span class="import-result__label">失败</span>
+          <span class="import-result__label">{{ t('importDialog.resultFailed') }}</span>
         </div>
       </div>
 
       <div v-if="result.errors.length > 0" class="import-errors">
-        <strong>错误详情（前 50 条）：</strong>
+        <strong>{{ t('importDialog.errorDetails') }}</strong>
         <ul>
           <li v-for="(e, i) in result.errors.slice(0, 50)" :key="i">
-            第 {{ e.row }} 行 · {{ e.field }}：{{ e.message }}
+            {{ t('importDialog.errorRow', { row: e.row, field: e.field, message: e.message }) }}
           </li>
         </ul>
       </div>
 
       <div class="import-step__actions">
-        <AppButton variant="ghost" @click="reset">再次导入</AppButton>
-        <AppButton @click="close">完成</AppButton>
+        <AppButton variant="ghost" @click="reset">{{ t('importDialog.importAgain') }}</AppButton>
+        <AppButton @click="close">{{ t('importDialog.done') }}</AppButton>
       </div>
     </div>
   </AppModal>

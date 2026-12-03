@@ -11,6 +11,9 @@ import { useRoute, useRouter } from "vue-router";
 
 import { workspaceApi, type Project } from "@/api/services/workspace";
 import { AppEmptyState, AppErrorState, AppSkeleton, AppPageContainer } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 const router = useRouter();
@@ -31,7 +34,7 @@ async function load() {
     const list = await workspaceApi.listProjects(workspaceId.value);
     projects.value = list ?? [];
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("common.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -49,16 +52,16 @@ onMounted(load);
     <div class="space-y-6">
     <div class="flex items-center justify-between">
       <div>
-        <h1 class="text-2xl font-bold tracking-tight">自动化</h1>
+        <h1 class="text-2xl font-bold tracking-tight">{{ t("view.workspaceAutomation.title") }}</h1>
         <p class="mt-1 text-sm text-[var(--text-secondary)]">
-          本页面汇总工作空间下所有项目的自动化信息。点击项目卡片进入详细视图。
+          {{ t("view.workspaceAutomation.desc") }}
         </p>
       </div>
       <button
         class="text-sm text-[var(--brand-500)] hover:underline"
         @click="load"
       >
-        刷新
+        {{ t("view.workspaceAutomation.refresh") }}
       </button>
     </div>
 
@@ -72,14 +75,14 @@ onMounted(load);
       <section v-if="projects.length === 0">
         <AppEmptyState
           scenario="automation"
-          title="工作空间下暂无项目"
-          description="请先创建一个项目，再来配置自动化规则。"
+          :title="t('view.workspaceAutomation.emptyTitle')"
+          :description="t('view.workspaceAutomation.emptyDesc')"
         />
       </section>
 
       <section v-else>
         <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">
-          项目（按创建顺序，共 {{ projects.length }} 个）
+          {{ t("view.workspaceAutomation.projectsHeading", { count: projects.length }) }}
         </h2>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           <div
@@ -108,7 +111,7 @@ onMounted(load);
                 @click.stop
                 class="inline-flex items-center gap-1 rounded-md bg-[var(--bg-accent-primary)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--bg-accent-primary-hover)] active:bg-[var(--bg-accent-primary-active)] disabled:opacity-50"
               >
-                自动化规则 <span aria-hidden="true">→</span>
+                {{ t("view.workspaceAutomation.ruleAction") }} <span aria-hidden="true">→</span>
               </router-link>
             </div>
           </div>

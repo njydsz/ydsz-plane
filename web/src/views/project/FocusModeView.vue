@@ -21,6 +21,7 @@ import { issueApi, type IssueActivity, type State, type TimeLog } from "@/api/se
 import { workspaceApi } from "@/api/services/workspace";
 import { versionApi, type Version } from "@/api/services/version";
 import { AppBadge, AppCard } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 
 const props = defineProps<{
   workspaceId: number;
@@ -29,6 +30,7 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
+const { t } = useTranslation();
 
 // ---- 数据 ----
 const issue = ref<any>(null);
@@ -39,22 +41,22 @@ const versions = ref<Version[]>([]);
 const loading = ref(true);
 const error = ref("");
 
-// ---- 活动动词 → 中文标签（与 ActivityTimelineWidget 保持一致） ----
+// ---- 活动动词 → 文案标签（与 ActivityTimelineWidget 保持一致） ----
 function verbLabel(verb: string): string {
   const map: Record<string, string> = {
-    created: "创建了",
-    updated: "更新了",
-    transitioned: "流转了",
-    commented: "评论了",
-    assigned: "指派了",
-    unassigned: "取消指派了",
+    created: t("view.focusMode.verb.created"),
+    updated: t("view.focusMode.verb.updated"),
+    transitioned: t("view.focusMode.verb.transitioned"),
+    commented: t("view.focusMode.verb.commented"),
+    assigned: t("view.focusMode.verb.assigned"),
+    unassigned: t("view.focusMode.verb.unassigned"),
   };
   return map[verb] ?? verb;
 }
 
 // ---- 派生 ----
 const totalMinutes = computed(() =>
-  timeLogs.value.reduce((s, t) => s + (t.duration_minutes ?? 0), 0),
+  timeLogs.value.reduce((sum, log) => sum + (log.duration_minutes ?? 0), 0),
 );
 
 const stateInfo = computed(() =>
@@ -62,18 +64,23 @@ const stateInfo = computed(() =>
 );
 
 const typeLabel = computed(() => {
-  const t = issue.value?.type;
-  return ({ epic: "史诗", requirement: "需求", task: "任务", defect: "缺陷" } as Record<string, string>)[t] ?? t ?? "";
+  const type = issue.value?.type;
+  return ({
+    epic: t("view.focusMode.type.epic"),
+    requirement: t("view.focusMode.type.requirement"),
+    task: t("view.focusMode.type.task"),
+    defect: t("view.focusMode.type.defect"),
+  } as Record<string, string>)[type] ?? type ?? "";
 });
 
 const priorityLabel = computed(() => {
   const p = issue.value?.priority;
   return ({
-    urgent: "紧急",
-    high: "高",
-    medium: "中",
-    low: "低",
-    none: "无",
+    urgent: t("view.focusMode.priority.urgent"),
+    high: t("view.focusMode.priority.high"),
+    medium: t("view.focusMode.priority.medium"),
+    low: t("view.focusMode.priority.low"),
+    none: t("view.focusMode.priority.none"),
   } as Record<string, string>)[p] ?? p ?? "-";
 });
 
@@ -93,20 +100,20 @@ const severityLabel = computed(() => {
   const s = issue.value?.severity;
   if (!s) return "-";
   const map: Record<number, string> = {
-    5: "S5 · 致命",
-    4: "S4 · 严重",
-    3: "S3 · 一般",
-    2: "S2 · 轻微",
-    1: "S1 · 建议",
+    5: t("view.focusMode.severity.s5"),
+    4: t("view.focusMode.severity.s4"),
+    3: t("view.focusMode.severity.s3"),
+    2: t("view.focusMode.severity.s2"),
+    1: t("view.focusMode.severity.s1"),
   };
   return map[s] ?? `S${s}`;
 });
 
 function fmtDuration(mins: number): string {
-  if (mins < 60) return `${mins}分钟`;
+  if (mins < 60) return t("view.time.minute", { n: mins });
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return m > 0 ? `${h}小时${m}分钟` : `${h}小时`;
+  return m > 0 ? t("view.focusMode.hoursMinutes", { h, m }) : t("view.focusMode.hours", { h });
 }
 
 const foundVersion = computed(() =>
@@ -142,7 +149,7 @@ async function load() {
       versions.value = Array.isArray(vData) ? vData : (vData as any).results ?? [];
     }
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("view.focusMode.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -195,12 +202,12 @@ function fmtTime(iso: string): string {
   const now = new Date();
   const diffMs = now.getTime() - d.getTime();
   const diffMin = Math.floor(diffMs / 60000);
-  if (diffMin < 1) return "刚刚";
-  if (diffMin < 60) return `${diffMin}分钟前`;
+  if (diffMin < 1) return t("view.focusMode.justNow");
+  if (diffMin < 60) return t("view.focusMode.minutesAgo", { n: diffMin });
   const diffH = Math.floor(diffMin / 60);
-  if (diffH < 24) return `${diffH}小时前`;
+  if (diffH < 24) return t("view.focusMode.hoursAgo", { n: diffH });
   const diffDay = Math.floor(diffH / 24);
-  if (diffDay < 30) return `${diffDay}天前`;
+  if (diffDay < 30) return t("view.focusMode.daysAgo", { n: diffDay });
   return d.toLocaleDateString("zh-CN");
 }
 </script>
@@ -210,27 +217,27 @@ function fmtTime(iso: string): string {
   <div class="focus-mode">
     <!-- 顶部工具栏 -->
     <header class="focus-mode__toolbar">
-      <button class="focus-mode__back" title="退出专注模式 (ESC)" @click="exitFocus">
-        ← 退出
+      <button class="focus-mode__back" :title="t('view.focusMode.exitTitle')" @click="exitFocus">
+        {{ t('view.focusMode.exitBtn') }}
       </button>
       <div class="focus-mode__title">
         <span class="focus-mode__identifier">{{ issue?.identifier ?? "..." }}</span>
-        <span class="focus-mode__name">{{ issue?.name ?? "加载中..." }}</span>
+        <span class="focus-mode__name">{{ issue?.name ?? t('common.loading') }}</span>
       </div>
       <div class="focus-mode__actions">
-        <button class="focus-mode__action-btn" @click="goToBoard">看板</button>
-        <button class="focus-mode__action-btn" @click="goToEdit">编辑</button>
+        <button class="focus-mode__action-btn" @click="goToBoard">{{ t('view.header.kanban') }}</button>
+        <button class="focus-mode__action-btn" @click="goToEdit">{{ t('common.edit') }}</button>
       </div>
     </header>
 
     <!-- 加载 / 错误 -->
     <div v-if="loading" class="focus-mode__loading">
       <span class="focus-mode__spinner"></span>
-      <p>加载需求/任务/缺陷...</p>
+      <p>{{ t('view.focusMode.loadingIssue') }}</p>
     </div>
     <div v-else-if="error" class="focus-mode__error">
       <p>{{ error }}</p>
-      <button @click="load">重试</button>
+      <button @click="load">{{ t('common.retry') }}</button>
     </div>
 
     <!-- 主体内容 -->
@@ -241,9 +248,9 @@ function fmtTime(iso: string): string {
           <div class="focus-mode__badges">
             <AppBadge variant="brand">{{ typeLabel }}</AppBadge>
             <AppBadge :variant="issue?.type === 'defect' ? 'danger' : 'success'">
-              {{ stateInfo?.name ?? "未知" }}
+              {{ stateInfo?.name ?? t('view.focusMode.unknownState') }}
             </AppBadge>
-            <AppBadge :variant="priorityVariant">{{ priorityLabel }}优先级</AppBadge>
+            <AppBadge :variant="priorityVariant">{{ t('view.focusMode.priorityBadge', { level: priorityLabel }) }}</AppBadge>
             <AppBadge v-if="issue?.severity" variant="warning">{{ severityLabel }}</AppBadge>
           </div>
         </section>
@@ -255,7 +262,7 @@ function fmtTime(iso: string): string {
             class="focus-mode__prose"
             v-html="issue.description_html"
           />
-          <p v-else class="focus-mode__empty">暂无描述</p>
+          <p v-else class="focus-mode__empty">{{ t('view.focusMode.noDescription') }}</p>
         </section>
 
         <!-- 属性网格 -->
@@ -263,27 +270,27 @@ function fmtTime(iso: string): string {
           <AppCard v-if="hasAttributes" padding="sm" shadow>
             <div class="attr-grid">
               <div v-if="issue?.assignee_name" class="attr-item">
-                <span class="attr-label">经办人</span>
+                <span class="attr-label">{{ t('view.focusMode.assignee') }}</span>
                 <span class="attr-value">{{ issue.assignee_name }}</span>
               </div>
               <div v-if="issue?.point != null && issue?.point >= 0" class="attr-item">
-                <span class="attr-label">故事点</span>
+                <span class="attr-label">{{ t('view.focusMode.storyPoint') }}</span>
                 <span class="attr-value">{{ issue.point }}</span>
               </div>
               <div v-if="issue?.found_phase" class="attr-item">
-                <span class="attr-label">发现阶段</span>
+                <span class="attr-label">{{ t('view.focusMode.foundPhase') }}</span>
                 <span class="attr-value">{{ issue.found_phase }}</span>
               </div>
               <div v-if="foundVersion" class="attr-item">
-                <span class="attr-label">发现版本</span>
+                <span class="attr-label">{{ t('view.focusMode.foundVersion') }}</span>
                 <span class="attr-value">{{ foundVersion.name }}</span>
               </div>
               <div v-if="fixVersion" class="attr-item">
-                <span class="attr-label">修复版本</span>
+                <span class="attr-label">{{ t('view.focusMode.fixVersion') }}</span>
                 <span class="attr-value">{{ fixVersion.name }}</span>
               </div>
               <div v-if="issue?.expected_date" class="attr-item">
-                <span class="attr-label">预计完成</span>
+                <span class="attr-label">{{ t('view.focusMode.expectedDone') }}</span>
                 <span class="attr-value">{{ issue.expected_date }}</span>
               </div>
             </div>
@@ -292,7 +299,7 @@ function fmtTime(iso: string): string {
 
         <!-- 工时汇总 -->
         <section v-if="timeLogs.length > 0" class="focus-mode__timesummary">
-          <h3 class="focus-mode__section-title">工时记录 ({{ fmtDuration(totalMinutes) }})</h3>
+          <h3 class="focus-mode__section-title">{{ t('view.focusMode.timeLogTitle', { duration: fmtDuration(totalMinutes) }) }}</h3>
           <AppCard padding="sm">
             <ul class="time-list">
               <li v-for="tl in timeLogs.slice(0, 10)" :key="tl.id" class="time-item">
@@ -306,13 +313,13 @@ function fmtTime(iso: string): string {
 
         <!-- 最近活动 -->
         <section v-if="activities.length > 0" class="focus-mode__activity">
-          <h3 class="focus-mode__section-title">最近活动</h3>
+          <h3 class="focus-mode__section-title">{{ t('view.focusMode.recentActivity') }}</h3>
           <AppCard padding="sm">
             <ul class="activity-list">
               <li v-for="act in activities.slice(0, 8)" :key="act.id" class="activity-item">
                 <span class="activity-action">{{ verbLabel(act.verb) }}</span>
                 <span class="activity-meta">
-                  {{ act.actor_name ?? "系统" }} · {{ fmtTime(act.created_at) }}
+                  {{ act.actor_name ?? t('view.activity.systemName') }} · {{ fmtTime(act.created_at) }}
                 </span>
               </li>
             </ul>
@@ -323,7 +330,7 @@ function fmtTime(iso: string): string {
 
     <!-- 底部提示 -->
     <footer class="focus-mode__footer">
-      <kbd>ESC</kbd> 退出专注模式
+      <kbd>ESC</kbd> {{ t('view.focusMode.exitFooter') }}
     </footer>
   </div>
 </template>

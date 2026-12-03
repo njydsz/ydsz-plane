@@ -14,8 +14,10 @@ import { knowledgeApi, type KnowledgePage, type KnowledgeSpace, type SpacePermis
 import { toast } from "@/lib/toast";
 import { AppButton, AppEmptyState, AppErrorState, AppModal, AppPageContainer, DynamicIcon } from "@/components";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const router = useRouter();
 
@@ -42,10 +44,10 @@ const formIsPrivate = ref(true);
 const formPermission = ref<SpacePermission>("viewer");
 
 const permissionOptions: Array<{ value: SpacePermission; label: string }> = [
-  { value: "viewer", label: "只读" },
-  { value: "editor", label: "可编辑" },
-  { value: "admin", label: "管理员" },
-  { value: "owner", label: "所有者" },
+  { value: "viewer", label: t("knowledge.permission.viewer") },
+  { value: "editor", label: t("knowledge.permission.editor") },
+  { value: "admin", label: t("knowledge.permission.admin") },
+  { value: "owner", label: t("knowledge.permission.owner") },
 ];
 
 /** 由名称生成 URL 友好的 slug */
@@ -68,7 +70,7 @@ async function load() {
   try {
     spaces.value = await knowledgeApi.listSpaces(workspaceId.value);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("knowledge.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -101,12 +103,12 @@ function onSlugInput() {
 
 async function createSpace() {
   if (!formName.value.trim()) {
-    toast.error("请输入空间名称");
+    toast.error(t("knowledge.nameRequired"));
     return;
   }
   const slug = formSlug.value.trim() || slugify(formName.value);
   if (!slug) {
-    toast.error("请输入有效的链接标识");
+    toast.error(t("knowledge.slugInvalid"));
     return;
   }
   creating.value = true;
@@ -118,24 +120,29 @@ async function createSpace() {
       is_private: formIsPrivate.value,
       default_permission: formPermission.value,
     });
-    toast.success("空间已创建");
+    toast.success(t("knowledge.spaceCreated"));
     closeCreate();
     router.push(`/${workspaceId.value}/knowledge/${sp.id}`);
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "创建空间失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.spaceCreateFailed"));
   } finally {
     creating.value = false;
   }
 }
 
 async function deleteSpace(sp: KnowledgeSpace) {
-  if (!await confirm({ title: "删除空间", message: `确定删除空间「${sp.name}」？该空间下所有文档将被一并删除。`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("knowledge.deleteSpaceTitle"),
+    message: t("knowledge.deleteSpaceMessage", { name: sp.name }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await knowledgeApi.deleteSpace(workspaceId.value, sp.id);
     spaces.value = spaces.value.filter((s) => s.id !== sp.id);
-    toast.success("空间已删除");
+    toast.success(t("knowledge.spaceDeleted"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除空间失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.spaceDeleteFailed"));
   }
 }
 
@@ -160,7 +167,7 @@ async function runSearch() {
 	try {
 		searchResults.value = await knowledgeApi.search(workspaceId.value, kw);
 	} catch (e: unknown) {
-		toast.error(e instanceof Error ? e.message : "搜索失败");
+		toast.error(e instanceof Error ? e.message : t("knowledge.searchFailed"));
 		searchResults.value = [];
 	} finally {
 		searching.value = false;
@@ -183,7 +190,7 @@ onMounted(load);
     <header class="knowledge-list__header">
       <div>
         <h1>{{ $t("knowledge.title") }}</h1>
-        <p class="hint">团队文档与知识沉淀 — 支持无限层级文档树、版本历史与需求/任务/缺陷关联</p>
+        <p class="hint">{{ $t("knowledge.subtitle") }}</p>
       </div>
       <div class="knowledge-list__header-right">
         <AppButton @click="openCreate"><DynamicIcon name="Plus" :size="14" /> {{ $t("knowledge.newSpace") }}</AppButton>
@@ -252,22 +259,22 @@ onMounted(load);
         <div class="space-card__body">
           <div class="space-card__title-row">
             <span class="space-card__title">{{ sp.name }}</span>
-            <span v-if="sp.is_private" class="space-card__private" title="私有">🔒</span>
+            <span v-if="sp.is_private" class="space-card__private" :title="t('knowledge.privateBadge')">🔒</span>
           </div>
-          <p class="space-card__desc">{{ sp.description || "暂无描述" }}</p>
+          <p class="space-card__desc">{{ sp.description || t("knowledge.noDescription") }}</p>
           <div class="space-card__meta">
             <span class="space-card__badge">{{ permissionLabel(sp.default_permission) }}</span>
-            <span class="space-card__time">更新于 {{ fmtTime(sp.updated_at) }}</span>
+            <span class="space-card__time">{{ $t("knowledge.updatedAt", { time: fmtTime(sp.updated_at) }) }}</span>
           </div>
         </div>
         <div class="space-card__footer">
           <span class="space-card__slug">/{{ sp.slug }}</span>
           <button
             class="space-card__delete"
-            title="删除空间"
+            :title="t('knowledge.deleteSpaceTitle')"
             @click.stop="deleteSpace(sp)"
           >
-删除
+{{ t("common.delete") }}
 </button>
         </div>
       </div>

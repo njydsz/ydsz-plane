@@ -111,6 +111,7 @@ import (
 	"github.com/njydsz/ydsz-plane/internal/application/search"
 	"github.com/njydsz/ydsz-plane/internal/application/sprint"
 	"github.com/njydsz/ydsz-plane/internal/application/teamspace"
+	"github.com/njydsz/ydsz-plane/internal/application/testmgmt"
 	"github.com/njydsz/ydsz-plane/internal/application/version"
 	"github.com/njydsz/ydsz-plane/internal/application/webhook"
 	"github.com/njydsz/ydsz-plane/internal/application/workbench"
@@ -320,6 +321,9 @@ func run() error {
 		Svc:    aiAgentSvc,
 		LLM:    aiagent.NewLLMBridge(llmClient, pool.Pool, aiagent.NewWorkspaceToolProvider(pool.Pool)),
 		RunSvc: aiAgentRunSvc,
+		Audit: func(ctx context.Context, userID int64, action, target string, detail map[string]any) {
+			auditSvc.Record(ctx, workspace.AuditEntry{ActorID: userID, Action: action, Target: target, Detail: detail})
+		},
 	})
 
 	// Agent 触发器钩子（mention / assignment / event / schedule）
@@ -605,6 +609,10 @@ func run() error {
 	workItemTypeSvc := workitemtype.NewService(pool.Pool)
 	workItemTypeHandler := workitemtype.NewHandler(&workitemtype.HandlerDeps{Svc: workItemTypeSvc})
 
+	// ---------- Test Management 测试管理（用例 / 轮次） ----------
+	testMgmtSvc := testmgmt.NewService(pool.Pool)
+	testMgmtHandler := testmgmt.NewHandler(&testmgmt.HandlerDeps{Svc: testMgmtSvc})
+
 	// ---------- Page Comment 页面评论（页面级 / 行内评论） ----------
 	pageCommentSvc := pagecomment.NewService(pool.Pool)
 	pageCommentHandler := pagecomment.NewHandler(&pagecomment.HandlerDeps{Svc: pageCommentSvc})
@@ -712,6 +720,8 @@ func run() error {
 		Storage: stClient,
 		// 自定义工作项类型域
 		WorkItemTypeHandler: workItemTypeHandler,
+		// 测试管理域
+		TestMgmtHandler: testMgmtHandler,
 		// 客户管理域（CRM：客户记录 + 客户请求）
 		CustomerHandler: customerHandler,
 		// 页面评论域（页面级 / 行内评论、线程、表情回应）
@@ -729,13 +739,13 @@ func run() error {
 
 	// 注册需求/任务/缺陷路由（必须在 NewEngine 之后）
 	httpapi.RegisterIssueRoutes(engine, &httpapi.Deps{
-		Auth:               authSvc,
-		PrincipalParser:    parsePrincipal,
-		WorkspaceStore:     wsStore,
-		RBACStore:          rbacStore,
-		IssueHandler:       issueHandler,
-		LabelHandler:       labelHandler,
-		ModuleHandler:      moduleHandler,
+		Auth:                 authSvc,
+		PrincipalParser:      parsePrincipal,
+		WorkspaceStore:       wsStore,
+		RBACStore:            rbacStore,
+		IssueHandler:         issueHandler,
+		LabelHandler:         labelHandler,
+		ModuleHandler:        moduleHandler,
 		EstimatePointHandler: estimatePointHandler,
 	})
 
@@ -1025,13 +1035,33 @@ func run() error {
 	})
 
 	// 注册 MCP Server 路由（AI 客户端通过标准 MCP 协议接入）
-	mcpHandler := mcpserver.NewHandler(fmt.Sprintf("http://127.0.0.1:%d", cfg.Server.Port), func(raw string) (int64, bool) {
+	mcpHandler := mcpserver.NewHandler(fmt.Sprintf("http://127.0.0.1:%d", cfg.Server.Port), func(raw string) (int64, []string, bool) {
 		p, err := apiTokenSvc.ResolvePrincipal(context.Background(), raw)
 		if err != nil {
-			return 0, false
+			return 0, nil, false
 		}
-		return p.UserID, true
+		return p.UserID, p.Scopes, true
 	})
+	// MCP 工具调用审计（失败也记录；workspace_id 缺省为 0，便于离线检索）
+	mcpHandler.Recorder = func(ctx context.Context, userID int64, tool string, args map[string]any, readOnly bool, callErr error) {
+		detail := map[string]any{"readOnly": readOnly}
+		if callErr != nil {
+			detail["error"] = callErr.Error()
+		}
+		wsID := int64(0)
+		if v, ok := args["workspace_id"]; ok {
+			if f, ok := v.(float64); ok {
+				wsID = int64(f)
+			}
+		}
+		auditSvc.Record(ctx, workspace.AuditEntry{
+			WorkspaceID: wsID,
+			ActorID:     userID,
+			Action:      "mcp.tool_call",
+			Target:      tool,
+			Detail:      detail,
+		})
+	}
 	mcpHandler.Register(engine)
 
 	// 注册项目状态与更新路由
@@ -1068,6 +1098,15 @@ func run() error {
 		WorkspaceStore:      wsStore,
 		RBACStore:           rbacStore,
 		WorkItemTypeHandler: workItemTypeHandler,
+	})
+
+	// 注册测试管理路由（项目级：读 workspace:read / 写 project:update）
+	httpapi.RegisterTestMgmtRoutes(engine, &httpapi.Deps{
+		Auth:            authSvc,
+		PrincipalParser: parsePrincipal,
+		WorkspaceStore:  wsStore,
+		RBACStore:       rbacStore,
+		TestMgmtHandler: testMgmtHandler,
 	})
 
 	// 注册页面评论路由（工作空间级：读 workspace:read / 写 comment:moderate）
@@ -1127,10 +1166,10 @@ func run() error {
 
 	// 注册应用商店路由
 	httpapi.RegisterMarketplaceRoutes(engine, &httpapi.Deps{
-		Auth:             authSvc,
-		PrincipalParser:  parsePrincipal,
-		WorkspaceStore:   wsStore,
-		RBACStore:        rbacStore,
+		Auth:               authSvc,
+		PrincipalParser:    parsePrincipal,
+		WorkspaceStore:     wsStore,
+		RBACStore:          rbacStore,
 		MarketplaceHandler: marketplaceHandler,
 	})
 

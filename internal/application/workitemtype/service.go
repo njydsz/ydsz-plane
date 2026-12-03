@@ -464,6 +464,33 @@ func (s *Service) GetCustomFieldValues(ctx context.Context, workItemID int64) ([
 	return out, rows.Err()
 }
 
+// GetCustomFieldValuesBatch 批量查询多个工作项的自定义属性值（单次查询，避免列表页 N+1）。
+func (s *Service) GetCustomFieldValuesBatch(ctx context.Context, workItemIDs []int64) (map[int64][]*WorkItemCustomFieldValue, error) {
+	out := make(map[int64][]*WorkItemCustomFieldValue, len(workItemIDs))
+	if len(workItemIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.Query(ctx, `
+		SELECT id, property_id, work_item_id, work_item_type, value, created_at, updated_at
+		FROM work_item_custom_values
+		WHERE work_item_id = ANY($1)
+		ORDER BY work_item_id, created_at ASC`, workItemIDs)
+	if err != nil {
+		return nil, errs.ErrInternal.Wrap(err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var v WorkItemCustomFieldValue
+		if err := rows.Scan(&v.ID, &v.PropertyID, &v.WorkItemID, &v.WorkItemType, &v.Value,
+			&v.CreatedAt, &v.UpdatedAt); err != nil {
+			return nil, errs.ErrInternal.Wrap(err)
+		}
+		out[v.WorkItemID] = append(out[v.WorkItemID], &v)
+	}
+	return out, rows.Err()
+}
+
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------

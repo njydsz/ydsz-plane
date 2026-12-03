@@ -8,6 +8,9 @@ import { useRouter } from "vue-router";
 
 import { ApiError } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -26,16 +29,16 @@ function validate(): boolean {
   fieldErrors.value = {};
 
   if (!form.displayName.trim()) {
-    fieldErrors.value.displayName = "请输入显示名称";
+    fieldErrors.value.displayName = t("auth.register.displayNameRequired");
   }
   if (!form.email.trim()) {
-    fieldErrors.value.email = "请输入邮箱";
+    fieldErrors.value.email = t("auth.login.emailPlaceholder");
   }
   if (form.password.length < 8) {
-    fieldErrors.value.password = "密码至少 8 位";
+    fieldErrors.value.password = t("auth.validation.passwordMinLength");
   }
   if (form.password !== form.confirmPassword) {
-    fieldErrors.value.confirmPassword = "两次密码不一致";
+    fieldErrors.value.confirmPassword = t("auth.validation.passwordMismatch");
   }
 
   return Object.keys(fieldErrors.value).length === 0;
@@ -61,7 +64,7 @@ async function onSubmit() {
         fieldErrors.value = e.fields;
       }
     } else {
-      errorMsg.value = "网络异常，请稍后再试";
+      errorMsg.value = t("auth.networkError");
     }
   } finally {
     loading.value = false;
@@ -74,17 +77,17 @@ async function onSubmit() {
     <form class="auth-card" @submit.prevent="onSubmit">
       <div class="brand">
         <span class="brand__mark">YD</span>
-        <h1 class="brand__name">创建账号</h1>
-        <p class="brand__slogan">加入 Ydsz Plane，开始高效协作</p>
+        <h1 class="brand__name">{{ t("auth.register.title") }}</h1>
+        <p class="brand__slogan">{{ t("auth.register.slogan") }}</p>
       </div>
 
       <label class="field">
-        <span class="field__label">显示名称</span>
+        <span class="field__label">{{ t("auth.register.displayNameLabel") }}</span>
         <input
           v-model.trim="form.displayName"
           type="text"
           required
-          placeholder="你的名字"
+          placeholder="{{ t('auth.register.displayNameYourName') }}"
           autocomplete="name"
           :class="{ error: fieldErrors.displayName }"
         />
@@ -92,7 +95,7 @@ async function onSubmit() {
       </label>
 
       <label class="field">
-        <span class="field__label">邮箱</span>
+        <span class="field__label">{{ t("auth.register.email") }}</span>
         <input
           v-model.trim="form.email"
           type="email"
@@ -105,13 +108,13 @@ async function onSubmit() {
       </label>
 
       <label class="field">
-        <span class="field__label">密码</span>
+        <span class="field__label">{{ t("auth.register.password") }}</span>
         <input
           v-model="form.password"
           type="password"
           required
           minlength="8"
-          placeholder="至少 8 位"
+          placeholder="{{ t('auth.validation.passwordMinLengthShort') }}"
           autocomplete="new-password"
           :class="{ error: fieldErrors.password }"
         />
@@ -119,13 +122,13 @@ async function onSubmit() {
       </label>
 
       <label class="field">
-        <span class="field__label">确认密码</span>
+        <span class="field__label">{{ t("auth.register.confirmPassword") }}</span>
         <input
           v-model="form.confirmPassword"
           type="password"
           required
           minlength="8"
-          placeholder="再次输入密码"
+          placeholder="{{ t('auth.register.confirmPasswordPlaceholder') }}"
           autocomplete="new-password"
           :class="{ error: fieldErrors.confirmPassword }"
         />
@@ -135,11 +138,11 @@ async function onSubmit() {
       <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
 
       <button class="submit" type="submit" :disabled="loading">
-        {{ loading ? "注册中…" : "注册" }}
+        {{ loading ? t("auth.register.registering") : t("auth.register.registerBtn") }}
       </button>
 
       <p class="footer-link">
-        已有账号？<router-link to="/login">立即登录</router-link>
+        {{ t("auth.register.hasAccount") }}<router-link to="/login">{{ t("auth.register.login") }}</router-link>
       </p>
     </form>
   </div>

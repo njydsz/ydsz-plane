@@ -72,11 +72,15 @@ function deepMerge<T>(base: T, patch: unknown): T {
   return out as T;
 }
 
-/** 自动收集所有 partials（每个文件默认导出一种或多种语言的增量文案） */
-const partials = import.meta.glob("./partials/*.ts", { eager: true }) as Record<
-  string,
-  Partial<Record<SupportedLocale, Record<string, unknown>>>
->;
+/**
+ * 自动收集所有 partials（每个文件默认导出一种或多种语言的增量文案）。
+ * 注意：必须用 `import: "default"` 取出默认导出，否则拿到的是模块命名空间 `{ default: {...} }`，
+ * 合并会静默失效。
+ */
+const partials = import.meta.glob("./partials/*.ts", {
+  eager: true,
+  import: "default",
+}) as Record<string, Partial<Record<SupportedLocale, Record<string, unknown>>>>;
 
 /** 合并基础语言包 + partials，得到最终 messages */
 function buildMessages(): Record<SupportedLocale, Record<string, unknown>> {
@@ -99,7 +103,8 @@ export const i18n = createI18n({
   legacy: false, // 使用 Composition API 模式
   locale: detectLocale(),
   fallbackLocale: "zh-CN",
-  messages: buildMessages(),
+  // partials 动态合并后类型宽松，显式断言以匹配 vue-i18n 的 LocaleMessage 重载
+  messages: buildMessages() as any,
   // 全球配置
   silentTranslationWarn: import.meta.env.PROD, // 生产环境静默缺失翻译警告
   missingWarn: import.meta.env.DEV, // 开发环境显示缺失翻译警告
@@ -118,5 +123,5 @@ export function setLocale(locale: SupportedLocale): void {
 
 /** 获取当前语言 */
 export function getLocale(): SupportedLocale {
-  return i18n.global.locale.value;
+  return i18n.global.locale.value as SupportedLocale;
 }

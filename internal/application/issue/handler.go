@@ -127,6 +127,8 @@ func (h *IssueHandler) Register(r *gin.RouterGroup, wsMiddleware []gin.HandlerFu
 	r.GET("/issue-dependencies", h.listProjectDependencies)
 	// 工时热力图（成员 × 日期）
 	r.GET("/workload-heatmap", h.getWorkloadHeatmap)
+	// 工时汇总报表（按成员 / 按工作项）
+	r.GET("/time-logs/summary", h.getTimeLogSummary)
 	// 内容模板（需求/任务/缺陷模板库）
 	r.GET("/content-templates", h.listContentTemplates)
 	r.POST("/content-templates", h.createContentTemplate)
@@ -482,6 +484,53 @@ func (h *IssueHandler) getWorkloadHeatmap(c *gin.Context) {
 	}
 
 	data, err := h.d.TimeLogSvc.GetWorkloadHeatmap(c.Request.Context(), wsID, projectID, dateFrom, dateTo)
+	if err != nil {
+		writeErr(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, data)
+}
+
+// getTimeLogSummary 工时汇总报表（按成员或工作项）。
+//
+//	@Summary		工时汇总
+//	@Description	按成员或工作项汇总指定日期范围内的工时
+//	@Tags			issue
+//	@Produce		json
+//	@Param			start		query	string	false	"起始日期 (YYYY-MM-DD，默认近 30 天)"
+//	@Param			end			query	string	false	"结束日期 (YYYY-MM-DD)"
+//	@Param			group_by	query	string	false	"汇总维度：member | work_item（默认 member）"
+//	@Param			project_id	query	int	false	"项目 ID（可选，须与路径一致）"
+//	@Success		200		{object}TimeLogSummary
+//	@Router			/time-logs/summary [get]
+func (h *IssueHandler) getTimeLogSummary(c *gin.Context) {
+	wsID := c.GetInt64(middleware.CtxWorkspaceID)
+	projectID := c.GetInt64(middleware.CtxProjectID)
+
+	// 可选 project_id 覆盖：提供时必须与路径参数一致，避免越权查询其他项目。
+	if v := c.Query("project_id"); v != "" {
+		pid, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || pid != projectID {
+			middleware.AbortWithError(c, errs.ErrValidation.WithDetails(errs.FieldDetail{
+				Field: "project_id", Reason: "无效的 project_id",
+			}))
+			return
+		}
+	}
+
+	groupBy, err := ParseTimeLogSummaryGroupBy(c.Query("group_by"))
+	if err != nil {
+		writeErr(c, err)
+		return
+	}
+
+	start, end, err := ParseSummaryDateRange(c.Query("start"), c.Query("end"))
+	if err != nil {
+		writeErr(c, err)
+		return
+	}
+
+	data, err := h.d.TimeLogSvc.GetSummary(c.Request.Context(), wsID, projectID, start, end, groupBy)
 	if err != nil {
 		writeErr(c, err)
 		return

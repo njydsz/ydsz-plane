@@ -10,6 +10,9 @@ import type { EChartsCoreOption } from "echarts";
 import { moduleApi } from "@/api/services/module";
 import { issueApi } from "@/api/services/issue";
 import ChartWidget from "./ChartWidget.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   wsId?: number;
@@ -58,11 +61,11 @@ async function loadStats() {
     const rest = allStats.slice(8);
     if (rest.length > 0) {
       const otherCount = rest.reduce((sum, r) => sum + r.issueCount, 0);
-      top.push({ name: `其他 (${rest.length})`, issueCount: otherCount });
+      top.push({ name: t("dashboard.widget.moduleDistribution.other", { count: rest.length }), issueCount: otherCount });
     }
     stats.value = top;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("common.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -77,7 +80,7 @@ const COLORS = [
 const chartOption = computed<EChartsCoreOption>(() => {
   if (stats.value.length === 0) {
     return {
-      title: { text: "暂无模块数据", left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } },
+      title: { text: t("dashboard.widget.moduleDistribution.empty"), left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } },
     };
   }
   return {
@@ -118,7 +121,7 @@ onMounted(loadStats);
       :option="chartOption"
       :height="180"
     />
-    <div v-else-if="loading" class="loading-hint">加载中...</div>
+    <div v-else-if="loading" class="loading-hint">{{ t("common.loading") }}</div>
     <div v-else class="error-hint">{{ error }}</div>
   </div>
 </template>

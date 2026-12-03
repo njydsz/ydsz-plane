@@ -9,6 +9,9 @@ import { computed, onMounted, ref } from "vue";
 import type { EChartsCoreOption } from "echarts";
 import { issueApi } from "@/api/services/issue";
 import ChartWidget from "./ChartWidget.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   wsId?: number;
@@ -50,7 +53,7 @@ async function loadStats() {
       remaining: s.total - s.done,
     }));
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("common.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -58,10 +61,10 @@ async function loadStats() {
 
 function typeName(code: string): string {
   const map: Record<string, string> = {
-    epic: "史诗",
-    requirement: "需求",
-    task: "任务",
-    defect: "缺陷",
+    epic: t("issue.typeEpic"),
+    requirement: t("issue.typeRequirement"),
+    task: t("issue.typeTask"),
+    defect: t("issue.typeDefect"),
   };
   return map[code] ?? code;
 }
@@ -69,13 +72,16 @@ function typeName(code: string): string {
 const chartOption = computed<EChartsCoreOption>(() => {
   if (versionStats.value.length === 0) {
     return {
-      title: { text: "暂无数据", left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } },
+      title: { text: t("common.noData"), left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } },
     };
   }
   return {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
     legend: {
-      data: ["已完成", "剩余"],
+      data: [
+        t("dashboard.widget.versionBurndown.legendDone"),
+        t("dashboard.widget.versionBurndown.legendRemaining"),
+      ],
       bottom: 0,
       textStyle: { color: "var(--text-secondary)", fontSize: 11 },
     },
@@ -93,7 +99,7 @@ const chartOption = computed<EChartsCoreOption>(() => {
     },
     series: [
       {
-        name: "已完成",
+        name: t("dashboard.widget.versionBurndown.legendDone"),
         type: "bar",
         stack: "total",
         data: versionStats.value.map((v) => v.done),
@@ -101,7 +107,7 @@ const chartOption = computed<EChartsCoreOption>(() => {
         barWidth: "40%",
       },
       {
-        name: "剩余",
+        name: t("dashboard.widget.versionBurndown.legendRemaining"),
         type: "bar",
         stack: "total",
         data: versionStats.value.map((v) => v.remaining),
@@ -122,7 +128,7 @@ onMounted(loadStats);
       :option="chartOption"
       :height="180"
     />
-    <div v-else-if="loading" class="loading-hint">加载中...</div>
+    <div v-else-if="loading" class="loading-hint">{{ t("common.loading") }}</div>
     <div v-else class="error-hint">{{ error }}</div>
     <!-- 进度总览 -->
     <div v-if="versionStats.length" class="version-stats">

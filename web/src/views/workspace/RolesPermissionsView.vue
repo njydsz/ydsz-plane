@@ -22,7 +22,9 @@ import { workspaceApi, type Member } from "@/api/services/workspace";
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
+const { t } = useTranslation();
 const confirm = useConfirm();
 const route = useRoute();
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
@@ -103,7 +105,7 @@ async function load() {
     members.value = memberList;
     matrix.value = matrixData;
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("view.rbac.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -113,26 +115,26 @@ async function changeRole(m: Member, role: string) {
   try {
     await workspaceApi.updateMemberRole(workspaceId.value, m.id, role);
     m.role = role;
-    toast.success("角色已更新");
+    toast.success(t("view.rbac.roleUpdated"));
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "更新失败");
+    toast.error(err instanceof Error ? err.message : t("view.rbac.updateFailed"));
   }
 }
 
 async function removeMember(m: Member) {
-  if (!await confirm({ title: "移除成员", message: `确定移除成员 ${m.display_name || m.email}？`, confirmText: "移除", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.rbac.removeTitle"), message: t("view.rbac.removeMessage", { name: m.display_name || m.email }), confirmText: t("view.rbac.removeConfirm"), variant: "danger" })) return;
   try {
     await workspaceApi.removeMember(workspaceId.value, m.id);
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "移除失败");
+    toast.error(err instanceof Error ? err.message : t("view.rbac.removeFailed"));
   }
 }
 
 /** 进入编辑模式：把当前授权复制到草稿。 */
 function startEditing() {
   if (!matrix.value) {
-    toast.error("权限矩阵未加载，无法编辑");
+    toast.error(t("view.rbac.matrixNotLoaded"));
     return;
   }
   const draft: Record<string, Set<string>> = {};
@@ -188,9 +190,9 @@ async function savePermissions() {
     }
     editing.value = false;
     draftGrants.value = {};
-    toast.success("权限已保存");
+    toast.success(t("view.rbac.permissionsSaved"));
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "保存失败");
+    toast.error(err instanceof Error ? err.message : t("view.rbac.saveFailed"));
   } finally {
     saving.value = false;
   }
@@ -201,24 +203,24 @@ onMounted(load);
 
 <template>
   <div class="space-y-6">
-    <h1 class="text-2xl font-bold tracking-tight">角色与权限</h1>
+    <h1 class="text-2xl font-bold tracking-tight">{{ t("view.rbac.title") }}</h1>
 
     <!-- 成员管理 -->
     <section>
-      <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">成员</h2>
+      <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">{{ t("view.rbac.membersSection") }}</h2>
       <div v-if="loading" class="space-y-3">
         <AppSkeleton v-for="i in 3" :key="i" class="h-12 w-full" />
       </div>
       <AppErrorState v-else-if="error" :message="error" @retry="load" />
-      <AppEmptyState v-else-if="members.length === 0" title="暂无成员" />
+      <AppEmptyState v-else-if="members.length === 0" :title="t('view.rbac.emptyMembers')" />
       <div v-else class="overflow-hidden rounded-md border border-[var(--border-subtle)]">
         <table class="w-full text-sm">
           <thead class="bg-[var(--surface-2)] text-xs uppercase tracking-wider text-[var(--text-tertiary)]">
             <tr>
-              <th class="px-4 py-2 text-left font-medium">成员</th>
-              <th class="px-4 py-2 text-left font-medium">邮箱</th>
-              <th class="px-4 py-2 text-left font-medium">角色</th>
-              <th class="px-4 py-2 text-left font-medium">操作</th>
+              <th class="px-4 py-2 text-left font-medium">{{ t("view.workspaceMembers.colMember") }}</th>
+              <th class="px-4 py-2 text-left font-medium">{{ t("view.workspaceMembers.colEmail") }}</th>
+              <th class="px-4 py-2 text-left font-medium">{{ t("view.workspaceMembers.colRole") }}</th>
+              <th class="px-4 py-2 text-left font-medium">{{ t("common.actions") }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--border-subtle)]">
@@ -235,7 +237,7 @@ onMounted(load);
                 </select>
               </td>
               <td class="px-4 py-2.5">
-                <button class="text-xs text-[var(--danger)]" @click="removeMember(m)">移除</button>
+                <button class="text-xs text-[var(--danger)]" @click="removeMember(m)">{{ t("view.rbac.removeConfirm") }}</button>
               </td>
             </tr>
           </tbody>
@@ -247,12 +249,12 @@ onMounted(load);
     <section>
       <div class="mb-3 flex items-center justify-between">
         <h2 class="text-sm font-semibold text-[var(--text-secondary)]">
-          权限矩阵
+          {{ t("view.rbac.matrixTitle") }}
           <span v-if="matrix" class="ml-2 text-xs font-normal text-[var(--text-tertiary)]">
-            来自后端 · {{ matrix.permissions.length }} 项权限
+            {{ t("view.rbac.matrixFromBackend", { count: matrix.permissions.length }) }}
           </span>
           <span v-else class="ml-2 text-xs font-normal text-[var(--text-tertiary)]">
-            静态矩阵（后端不可用）
+            {{ t("view.rbac.matrixStatic") }}
           </span>
         </h2>
         <div class="flex items-center gap-2">
@@ -261,7 +263,7 @@ onMounted(load);
               class="rounded-md border border-[var(--border-subtle)] px-3 py-1.5 text-xs hover:bg-[var(--surface-2)]"
               @click="startEditing"
             >
-              编辑权限
+              {{ t("view.rbac.editPermissions") }}
             </button>
           </template>
           <template v-else>
@@ -270,14 +272,14 @@ onMounted(load);
               :disabled="saving"
               @click="cancelEditing"
             >
-              取消
+              {{ t("common.cancel") }}
             </button>
             <button
               class="rounded-md bg-[var(--brand-600)] px-3 py-1.5 text-xs text-white disabled:opacity-50"
               :disabled="saving"
               @click="savePermissions"
             >
-              {{ saving ? "保存中…" : "保存" }}
+              {{ saving ? t("common.saving") : t("common.save") }}
             </button>
           </template>
         </div>
@@ -295,7 +297,7 @@ onMounted(load);
           <table class="w-full text-sm">
             <thead>
               <tr class="text-xs text-[var(--text-tertiary)]">
-                <th class="px-4 py-1.5 text-left font-medium">权限</th>
+                <th class="px-4 py-1.5 text-left font-medium">{{ t("view.rbac.colPermission") }}</th>
                 <th v-for="r in roles" :key="r.key" class="px-2 py-1.5 text-center font-medium">
                   {{ r.label }}
                 </th>
@@ -336,7 +338,7 @@ onMounted(load);
       <!-- 编辑模式下的汇总 -->
       <div v-if="editing" class="mt-4 rounded-md border border-[var(--border-subtle)] p-3 text-xs text-[var(--text-secondary)]">
         <div v-for="r in roles" :key="r.key" class="mr-4 inline-block">
-          {{ r.label }}：{{ checkedCount(r.key) }} 项
+          {{ r.label }}{{ t("view.rbac.itemCount", { count: checkedCount(r.key) }) }}
         </div>
       </div>
     </section>

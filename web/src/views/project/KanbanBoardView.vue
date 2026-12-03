@@ -9,6 +9,7 @@ import { VueDraggable } from "vue-draggable-plus";
 
 import { issueApi, type Issue, type IssuePriority } from "@/api/services/issue";
 import { preferenceApi } from "@/api/services/preference";
+import { workspaceApi, type Member } from "@/api/services/workspace";
 import { useIssueStore } from "@/stores/issue";
 import { usePeekStore } from "@/stores/peek";
 import { prefs } from "@/lib/prefs";
@@ -139,6 +140,8 @@ async function load() {
       issueStore.fetchStates(wsIdVal, projectId.value),
       issueStore.fetchIssues(wsIdVal, projectId.value, params),
     ]);
+    // 过滤条件变化后清理已不在列表中的选中项
+    pruneSelection();
     void loadViewPreferences();
   } catch (e: unknown) {
     error.value = e instanceof Error ? e.message : "加载失败";
@@ -178,7 +181,7 @@ function onDragEnd() {
   dragSourceStateId.value = null;
 }
 
-/** VueDraggable @add：item 从其他列转移到本列 — 触发 transition + reorder */
+/** VueDraggable @add：item 从其他列转移到本列 — 乐观移动 + transition + reorder */
 async function onColumnAdd(stateId: number, evt: { newIndex?: number }) {
   const dragged = dragIssue.value;
   if (!dragged || processingDrop.value) return;
@@ -187,8 +190,17 @@ async function onColumnAdd(stateId: number, evt: { newIndex?: number }) {
   const targetIdx = evt.newIndex ?? 0;
   const targetName = issueStore.states.find((s) => s.id === stateId)?.name ?? "";
 
+  // 快照：失败时回滚到流转前的本地状态
+  const snapshot: Issue = { ...dragged };
+
   processingDrop.value = true;
   try {
+    // 乐观更新：先把卡片移动到目标列，立即给出视觉反馈
+    const optIdx = issueStore.issues.findIndex((i) => i.id === dragged.id);
+    if (optIdx >= 0) {
+      issueStore.issues[optIdx] = { ...issueStore.issues[optIdx], state_id: stateId };
+    }
+
     // 状态流转
     const updatedIssue = await promiseToast(
       issueApi.transition(wsId.value, projectId.value, dragged.id, stateId),
@@ -236,8 +248,12 @@ async function onColumnAdd(stateId: number, evt: { newIndex?: number }) {
     }
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "操作失败";
+    // 回滚本地乐观更新（快照恢复流转前状态）
+    const idx = issueStore.issues.findIndex((i) => i.id === dragged.id);
+    if (idx >= 0) issueStore.issues[idx] = snapshot;
     toast.error(msg);
-    await issueStore.fetchIssues(wsId.value, projectId.value);
+    // 后台重新拉取，确保与服务端最终一致（可能部分成功）
+    void doFetch();
   } finally {
     processingDrop.value = false;
     onDragEnd();
@@ -338,6 +354,311 @@ const priorityOptions = [
   { value: "none" as IssuePriority, label: "⬜", color: "var(--text-tertiary)" },
 ];
 
+// --- 多选 + 批量操作 ---
+/** 选中的 issue ID 集合（跨列、跨筛选保持） */
+const selectedIds = ref<Set<number>>(new Set());
+/** 批量操作执行中（禁用操作按钮，阻止重复提交） */
+const batchBusy = ref(false);
+/** 当前打开的批量目标选择弹层 */
+const batchMenu = ref<null | "state" | "priority" | "assign">(null);
+/** 正在进行批量 API 调用的条目（视觉反馈） */
+const pendingBatchIds = ref<Set<number>>(new Set());
+/** 工作空间成员（批量指派候选，按需加载） */
+const members = ref<Member[]>([]);
+
+const hasSelection = computed(() => selectedIds.value.size > 0);
+
+function toggleSelect(id: number) {
+  const next = new Set(selectedIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  selectedIds.value = next;
+}
+
+/** 卡片点击：Ctrl/Cmd+点击切换选中，否则打开预览抽屉 */
+function onCardClick(id: number, e: MouseEvent) {
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    toggleSelect(id);
+    return;
+  }
+  openIssue(id);
+}
+
+/** 当前列是否已全部选中 */
+function isColumnFullySelected(stateId: number): boolean {
+  const ids = issuesInState(stateId);
+  return ids.length > 0 && ids.every((i) => selectedIds.value.has(i.id));
+}
+
+/** 全选 / 取消全选当前列 */
+function toggleSelectColumn(stateId: number) {
+  const ids = issuesInState(stateId).map((i) => i.id);
+  const next = new Set(selectedIds.value);
+  if (isColumnFullySelected(stateId)) ids.forEach((id) => next.delete(id));
+  else ids.forEach((id) => next.add(id));
+  selectedIds.value = next;
+}
+
+function clearSelection() {
+  selectedIds.value = new Set();
+  batchMenu.value = null;
+}
+
+/** 清理已不在列表中的选中项（过滤/刷新后调用） */
+function pruneSelection() {
+  if (selectedIds.value.size === 0) return;
+  const alive = new Set(issueStore.issues.map((i) => i.id));
+  const next = new Set([...selectedIds.value].filter((id) => alive.has(id)));
+  if (next.size !== selectedIds.value.size) selectedIds.value = next;
+}
+
+function toggleBatchMenu(menu: "state" | "priority" | "assign") {
+  batchMenu.value = batchMenu.value === menu ? null : menu;
+  if (batchMenu.value === "assign") void ensureMembers();
+}
+
+async function ensureMembers() {
+  if (members.value.length > 0 || !wsId.value) return;
+  try {
+    members.value = await workspaceApi.listMembers(wsId.value);
+  } catch {
+    members.value = [];
+  }
+}
+
+/** 简易并发限制：最多 limit 个任务同时执行，返回成功/失败计数 */
+async function runWithLimit<T>(
+  items: T[],
+  limit: number,
+  task: (item: T) => Promise<void>,
+): Promise<{ ok: number; fail: number }> {
+  let cursor = 0;
+  let ok = 0;
+  let fail = 0;
+  const worker = async () => {
+    while (cursor < items.length) {
+      const item = items[cursor++];
+      try {
+        await task(item);
+        ok++;
+      } catch {
+        fail++;
+      }
+    }
+  };
+  const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker);
+  await Promise.all(workers);
+  return { ok, fail };
+}
+
+function markPending(id: number) {
+  const next = new Set(pendingBatchIds.value);
+  next.add(id);
+  pendingBatchIds.value = next;
+}
+
+function unmarkPending(id: number) {
+  if (!pendingBatchIds.value.has(id)) return;
+  const next = new Set(pendingBatchIds.value);
+  next.delete(id);
+  pendingBatchIds.value = next;
+}
+
+/** 成功后移出选中集合 */
+function deselect(id: number) {
+  if (!selectedIds.value.has(id)) return;
+  const next = new Set(selectedIds.value);
+  next.delete(id);
+  selectedIds.value = next;
+}
+
+function finishBatchToast(ok: number, fail: number) {
+  if (fail > 0) toast.error(t("kanban.batch.doneFail", { ok, fail }));
+  else toast.success(t("kanban.batch.doneOk", { ok }));
+}
+
+/** 取当前选中且仍存在于列表中的 issue */
+function selectedIssues(): Issue[] {
+  return [...selectedIds.value]
+    .map((id) => issueStore.issues.find((i) => i.id === id))
+    .filter((i): i is Issue => !!i);
+}
+
+/** 批量变更状态：乐观移动到目标列，API 成功后以服务端结果覆盖；失败回滚并保持选中 */
+async function batchTransition(toStateId: number) {
+  if (batchBusy.value) return;
+  batchMenu.value = null;
+  const targets = selectedIssues();
+  // 已在目标状态的条目跳过，避免无意义的 transition 调用
+  const movable = targets.filter((i) => i.state_id !== toStateId);
+  const skipped = targets.length - movable.length;
+  if (movable.length === 0) {
+    toast.info(t("kanban.batch.skipSameState", { count: skipped }));
+    return;
+  }
+
+  const snapshots = new Map<number, Issue>();
+  movable.forEach((i) => snapshots.set(i.id, { ...i }));
+
+  // 乐观更新：立即移动到目标列
+  movable.forEach((iss) => {
+    const idx = issueStore.issues.findIndex((x) => x.id === iss.id);
+    if (idx >= 0) issueStore.issues[idx] = { ...issueStore.issues[idx], state_id: toStateId };
+  });
+
+  batchBusy.value = true;
+  try {
+    const { ok, fail } = await runWithLimit(movable, 4, async (iss) => {
+      const snap = snapshots.get(iss.id)!;
+      markPending(iss.id);
+      try {
+        const fresh = await issueApi.transition(wsId.value, projectId.value, iss.id, toStateId);
+        const idx = issueStore.issues.findIndex((x) => x.id === iss.id);
+        if (idx >= 0) issueStore.issues[idx] = { ...issueStore.issues[idx], ...fresh };
+        deselect(iss.id);
+      } catch (e) {
+        // 回滚：恢复快照（含 version），保持选中以便重试
+        const idx = issueStore.issues.findIndex((x) => x.id === iss.id);
+        if (idx >= 0) issueStore.issues[idx] = snap;
+        throw e;
+      } finally {
+        unmarkPending(iss.id);
+      }
+    });
+    finishBatchToast(ok, fail);
+    if (skipped > 0) toast.info(t("kanban.batch.skipSameState", { count: skipped }));
+  } finally {
+    batchBusy.value = false;
+  }
+}
+
+/** 批量修改优先级：乐观更新 + updateIssue，失败回滚 */
+async function batchPriority(priority: IssuePriority) {
+  if (batchBusy.value) return;
+  batchMenu.value = null;
+  const targets = selectedIssues();
+  if (targets.length === 0) return;
+
+  const snapshots = new Map<number, Issue>();
+  targets.forEach((i) => snapshots.set(i.id, { ...i }));
+
+  targets.forEach((iss) => {
+    const idx = issueStore.issues.findIndex((x) => x.id === iss.id);
+    if (idx >= 0) issueStore.issues[idx] = { ...issueStore.issues[idx], priority };
+  });
+
+  batchBusy.value = true;
+  try {
+    const { ok, fail } = await runWithLimit(targets, 4, async (iss) => {
+      const snap = snapshots.get(iss.id)!;
+      markPending(iss.id);
+      try {
+        const fresh = await issueApi.updateIssue(wsId.value, projectId.value, iss.id, {
+          priority,
+          version: snap.version,
+        });
+        const idx = issueStore.issues.findIndex((x) => x.id === iss.id);
+        if (idx >= 0) issueStore.issues[idx] = { ...issueStore.issues[idx], ...fresh };
+        deselect(iss.id);
+      } catch (e) {
+        const idx = issueStore.issues.findIndex((x) => x.id === iss.id);
+        if (idx >= 0) issueStore.issues[idx] = snap;
+        throw e;
+      } finally {
+        unmarkPending(iss.id);
+      }
+    });
+    finishBatchToast(ok, fail);
+  } finally {
+    batchBusy.value = false;
+  }
+}
+
+/** 批量指派（userId 为 null 表示清空指派）：乐观更新 + updateIssue，失败回滚 */
+async function batchAssign(userId: number | null) {
+  if (batchBusy.value) return;
+  batchMenu.value = null;
+  const targets = selectedIssues();
+  if (targets.length === 0) return;
+  const nextAssignees = userId == null ? [] : [userId];
+
+  const snapshots = new Map<number, Issue>();
+  targets.forEach((i) => snapshots.set(i.id, { ...i }));
+
+  targets.forEach((iss) => {
+    const idx = issueStore.issues.findIndex((x) => x.id === iss.id);
+    if (idx >= 0) issueStore.issues[idx] = { ...issueStore.issues[idx], assignees: [...nextAssignees] };
+  });
+
+  batchBusy.value = true;
+  try {
+    const { ok, fail } = await runWithLimit(targets, 4, async (iss) => {
+      const snap = snapshots.get(iss.id)!;
+      markPending(iss.id);
+      try {
+        const fresh = await issueApi.updateIssue(wsId.value, projectId.value, iss.id, {
+          assignees: [...nextAssignees],
+          version: snap.version,
+        });
+        const idx = issueStore.issues.findIndex((x) => x.id === iss.id);
+        if (idx >= 0) issueStore.issues[idx] = { ...issueStore.issues[idx], ...fresh };
+        deselect(iss.id);
+      } catch (e) {
+        const idx = issueStore.issues.findIndex((x) => x.id === iss.id);
+        if (idx >= 0) issueStore.issues[idx] = snap;
+        throw e;
+      } finally {
+        unmarkPending(iss.id);
+      }
+    });
+    finishBatchToast(ok, fail);
+  } finally {
+    batchBusy.value = false;
+  }
+}
+
+/** 批量删除：window.confirm 二次确认；乐观移除，失败按原位插回 */
+async function batchDelete() {
+  if (batchBusy.value) return;
+  batchMenu.value = null;
+  const ids = [...selectedIds.value];
+  if (ids.length === 0) return;
+  if (!window.confirm(t("kanban.batch.deleteConfirm", { count: ids.length }))) return;
+
+  const snapshots = new Map<number, { index: number; issue: Issue }>();
+  ids.forEach((id) => {
+    const index = issueStore.issues.findIndex((i) => i.id === id);
+    if (index >= 0) snapshots.set(id, { index, issue: { ...issueStore.issues[index] } });
+  });
+  if (snapshots.size === 0) return;
+
+  // 乐观更新：先从列表移除
+  issueStore.issues = issueStore.issues.filter((i) => !snapshots.has(i.id));
+
+  batchBusy.value = true;
+  try {
+    const { ok, fail } = await runWithLimit(ids, 4, async (id) => {
+      const snap = snapshots.get(id);
+      if (!snap) return;
+      markPending(id);
+      try {
+        await issueApi.deleteIssue(wsId.value, projectId.value, id);
+        deselect(id);
+      } catch (e) {
+        // 回滚：插回原位置附近（列内按 sort_order 排序，位置自动纠正），保持选中
+        issueStore.issues.splice(Math.min(snap.index, issueStore.issues.length), 0, snap.issue);
+        throw e;
+      } finally {
+        unmarkPending(id);
+      }
+    });
+    finishBatchToast(ok, fail);
+  } finally {
+    batchBusy.value = false;
+  }
+}
+
 onMounted(() => {
   prefs.setLastView(projectId.value, "board");
   load();
@@ -400,6 +721,85 @@ function handleRemoteIssueUpdate(data: { project_id?: number; issue_id?: number;
       @filter-change="onFilterChange"
     />
 
+    <!-- 批量操作条（有选中时显示）；弹层打开时用透明遮罩承接外部点击关闭 -->
+    <div v-if="batchMenu" class="kanban__batch-overlay" @click="batchMenu = null"></div>
+    <div v-if="hasSelection" class="kanban__batch-bar">
+      <span class="kanban__batch-count">{{ t('kanban.selection.count', { count: selectedIds.size }) }}</span>
+      <div class="kanban__batch-actions" role="toolbar" :aria-label="t('kanban.batch.title')">
+        <div class="kanban__batch-menu">
+          <AppButton size="sm" variant="secondary" :disabled="batchBusy" @click="toggleBatchMenu('state')">
+            {{ t('kanban.batch.transition') }}
+          </AppButton>
+          <div v-if="batchMenu === 'state'" class="kanban__batch-popover" role="menu" :aria-label="t('kanban.batch.transition')">
+            <button
+              v-for="s in issueStore.states"
+              :key="s.id"
+              type="button"
+              class="kanban__batch-option"
+              role="menuitem"
+              @click="batchTransition(s.id)"
+            >
+              <span class="kanban__batch-dot" :style="{ background: s.color }"></span>{{ s.name }}
+            </button>
+          </div>
+        </div>
+
+        <div class="kanban__batch-menu">
+          <AppButton size="sm" variant="secondary" :disabled="batchBusy" @click="toggleBatchMenu('priority')">
+            {{ t('kanban.batch.priority') }}
+          </AppButton>
+          <div v-if="batchMenu === 'priority'" class="kanban__batch-popover" role="menu" :aria-label="t('kanban.batch.priority')">
+            <button
+              v-for="opt in priorityOptions"
+              :key="opt.value"
+              type="button"
+              class="kanban__batch-option"
+              role="menuitem"
+              @click="batchPriority(opt.value)"
+            >
+              <span :style="{ color: opt.color }">{{ opt.label }}</span>
+              {{ t(`issue.priorityLabel.${opt.value}`) }}
+            </button>
+          </div>
+        </div>
+
+        <div class="kanban__batch-menu">
+          <AppButton size="sm" variant="secondary" :disabled="batchBusy" @click="toggleBatchMenu('assign')">
+            {{ t('kanban.batch.assign') }}
+          </AppButton>
+          <div v-if="batchMenu === 'assign'" class="kanban__batch-popover" role="menu" :aria-label="t('kanban.batch.assign')">
+            <button
+              v-for="m in members"
+              :key="m.id"
+              type="button"
+              class="kanban__batch-option"
+              role="menuitem"
+              @click="batchAssign(m.id)"
+            >
+              {{ m.display_name }}
+            </button>
+            <button
+              type="button"
+              class="kanban__batch-option kanban__batch-option--danger"
+              role="menuitem"
+              @click="batchAssign(null)"
+            >
+              {{ t('kanban.batch.clearAssign') }}
+            </button>
+            <p v-if="members.length === 0" class="kanban__batch-empty">{{ t('kanban.batch.noMembers') }}</p>
+          </div>
+        </div>
+
+        <AppButton size="sm" variant="danger" :disabled="batchBusy" @click="batchDelete">
+          {{ t('kanban.batch.delete') }}
+        </AppButton>
+        <AppButton size="sm" variant="ghost" :disabled="batchBusy" @click="clearSelection">
+          {{ t('kanban.selection.clear') }}
+        </AppButton>
+      </div>
+      <span v-if="batchBusy" class="kanban__batch-progress">{{ t('kanban.batch.processing') }}</span>
+    </div>
+
     <AppSkeleton v-if="loading" variant="board" :cols="issueStore.states.length || 4" />
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
     <AppEmptyState v-else-if="issueStore.issues.length === 0" icon="📋" :title="t('common.noData')" :description="t('view.kanban.createBtn')">
@@ -413,8 +813,20 @@ function handleRemoteIssueUpdate(data: { project_id?: number; issue_id?: number;
         class="kanban__column"
       >
         <div class="kanban__column-header" :style="{ borderTopColor: state.color }">
-          <span class="kanban__column-name">{{ state.name }}</span>
-          <span class="kanban__column-count">{{ issuesInState(state.id).length }}</span>
+          <div class="kanban__column-title">
+            <button
+              type="button"
+              class="kanban__column-check"
+              :class="{ 'is-checked': isColumnFullySelected(state.id) }"
+              :title="t('kanban.selection.selectAll')"
+              :aria-pressed="isColumnFullySelected(state.id)"
+              @click="toggleSelectColumn(state.id)"
+            >
+              {{ t('kanban.selection.selectAll') }}
+            </button>
+            <span class="kanban__column-name">{{ state.name }}</span>
+            <span class="kanban__column-count">{{ issuesInState(state.id).length }}</span>
+          </div>
           <span
             class="kanban__col-resize"
             :title="t('view.kanban.columnWidthHint')"
@@ -442,13 +854,27 @@ function handleRemoteIssueUpdate(data: { project_id?: number; issue_id?: number;
             v-for="iss in issuesInState(state.id)"
             :key="iss.id"
             class="issue-card"
+            :class="{
+              'issue-card--selected': selectedIds.has(iss.id),
+              'issue-card--pending': pendingBatchIds.has(iss.id),
+            }"
             :data-id="iss.id"
-            @click="openIssue(iss.id)"
+            @click="onCardClick(iss.id, $event)"
           >
             <div class="issue-card__header">
-              <span class="issue-card__identifier" :style="{ color: priorityColor(iss.priority) }">
-                {{ iss.identifier }}
-              </span>
+              <div class="issue-card__header-left">
+                <input
+                  type="checkbox"
+                  class="issue-card__check"
+                  :checked="selectedIds.has(iss.id)"
+                  :aria-label="t('kanban.selection.select')"
+                  @click.stop
+                  @change="toggleSelect(iss.id)"
+                />
+                <span class="issue-card__identifier" :style="{ color: priorityColor(iss.priority) }">
+                  {{ iss.identifier }}
+                </span>
+              </div>
               <InlineSelectEdit
                 class="issue-card__priority-edit"
                 :model-value="iss.priority"
@@ -858,6 +1284,143 @@ function handleRemoteIssueUpdate(data: { project_id?: number; issue_id?: number;
   transition: width 0.3s;
 }
 
+/* ===== 多选 + 批量操作 ===== */
+.kanban__batch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+}
+.kanban__batch-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--brand-300);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+.kanban__batch-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-600);
+}
+.kanban__batch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kanban__batch-progress {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+.kanban__batch-menu {
+  position: relative;
+}
+.kanban__batch-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 21;
+  min-width: 176px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-popover);
+}
+.kanban__batch-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.kanban__batch-option:hover {
+  background: var(--surface-3);
+}
+.kanban__batch-option--danger {
+  color: var(--danger-600);
+}
+.kanban__batch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.kanban__batch-empty {
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+/* 列头「全选本列」 */
+.kanban__column-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.kanban__column-check {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.kanban__column-check:hover {
+  color: var(--brand-600);
+  border-color: var(--brand-400);
+}
+.kanban__column-check.is-checked {
+  color: var(--text-on-brand);
+  background: var(--brand-500);
+  border-color: var(--brand-500);
+}
+
+/* 卡片多选 */
+.issue-card__header-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.issue-card__check {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  accent-color: var(--brand-500);
+}
+.issue-card--selected {
+  border-color: var(--brand-500);
+  box-shadow: 0 0 0 1px var(--brand-500), var(--shadow-card);
+}
+.issue-card--pending {
+  opacity: 0.55;
+}
+
 /* ===== S13 P1: 移动端响应式 ===== */
 @media (max-width: 768px) {
   .kanban__header {
@@ -889,6 +1452,13 @@ function handleRemoteIssueUpdate(data: { project_id?: number; issue_id?: number;
   .kanban__column-header {
     font-size: 14px;
     padding: 8px;
+  }
+  .kanban__column-title {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .kanban__column-check {
+    font-size: 10px;
   }
   .column-card {
     min-height: 48px;

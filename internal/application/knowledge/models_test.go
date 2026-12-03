@@ -15,24 +15,19 @@ import (
 
 // TestKnowledgeSpace_JSON_Roundtrip 验证 KnowledgeSpace 序列化与反序列化的一致性。
 func TestKnowledgeSpace_JSON_Roundtrip(t *testing.T) {
-	ownerID := int64(42)
-	projectID := int64(100)
 	now := time.Date(2025, 1, 15, 10, 30, 0, 0, time.UTC)
 
 	original := KnowledgeSpace{
-		ID:                1,
-		WorkspaceID:       10,
-		ProjectID:         &projectID,
-		Name:              "工程文档",
-		Slug:              "eng-docs",
-		Description:       "技术文档空间",
-		OwnerID:           &ownerID,
-		DefaultPermission: PermissionEditor,
-		IsPrivate:         true,
-		CoverImage:        "https://example.com/cover.png",
-		CreatedAt:         now,
-		UpdatedAt:         now,
-		DeletedAt:         nil,
+		ID:          1,
+		WorkspaceID: 10,
+		Name:        "工程文档",
+		Description: "技术文档空间",
+		Icon:        "📚",
+		Status:      "active",
+		CreatedBy:   42,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+		DeletedAt:   nil,
 	}
 
 	data, err := json.Marshal(original)
@@ -51,31 +46,26 @@ func TestKnowledgeSpace_JSON_Roundtrip(t *testing.T) {
 	if decoded.Name != original.Name {
 		t.Errorf("Name: got %q, want %q", decoded.Name, original.Name)
 	}
-	if decoded.Slug != original.Slug {
-		t.Errorf("Slug: got %q, want %q", decoded.Slug, original.Slug)
+	if decoded.Description != original.Description {
+		t.Errorf("Description: got %q, want %q", decoded.Description, original.Description)
 	}
-	if decoded.DefaultPermission != original.DefaultPermission {
-		t.Errorf("DefaultPermission: got %q, want %q", decoded.DefaultPermission, original.DefaultPermission)
+	if decoded.Icon != original.Icon {
+		t.Errorf("Icon: got %q, want %q", decoded.Icon, original.Icon)
 	}
-	if decoded.IsPrivate != original.IsPrivate {
-		t.Errorf("IsPrivate: got %v, want %v", decoded.IsPrivate, original.IsPrivate)
+	if decoded.Status != original.Status {
+		t.Errorf("Status: got %q, want %q", decoded.Status, original.Status)
 	}
-	if decoded.ProjectID == nil || *decoded.ProjectID != *original.ProjectID {
-		t.Errorf("ProjectID: got %v, want %v", decoded.ProjectID, original.ProjectID)
-	}
-	if decoded.OwnerID == nil || *decoded.OwnerID != *original.OwnerID {
-		t.Errorf("OwnerID: got %v, want %v", decoded.OwnerID, original.OwnerID)
+	if decoded.CreatedBy != original.CreatedBy {
+		t.Errorf("CreatedBy: got %d, want %d", decoded.CreatedBy, original.CreatedBy)
 	}
 }
 
 // TestKnowledgeSpace_JSON_NullableFields 验证 omitempty 字段在为零值时不出现在 JSON 中。
 func TestKnowledgeSpace_JSON_NullableFields(t *testing.T) {
 	original := KnowledgeSpace{
-		ID:                2,
-		WorkspaceID:       10,
-		Name:              "公开空间",
-		Slug:              "public",
-		DefaultPermission: PermissionViewer,
+		ID:          2,
+		WorkspaceID: 10,
+		Name:        "公开空间",
 	}
 
 	data, err := json.Marshal(original)
@@ -89,7 +79,7 @@ func TestKnowledgeSpace_JSON_NullableFields(t *testing.T) {
 	}
 
 	// omitempty 字段不应出现在 JSON 中
-	for _, key := range []string{"project_id", "owner_id", "description", "cover_image", "deleted"} {
+	for _, key := range []string{"description", "icon", "deleted_at"} {
 		if _, exists := raw[key]; exists {
 			t.Errorf("field %q should be omitted when zero value", key)
 		}

@@ -53,11 +53,13 @@ import { ApiError } from "@/api/client";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { AppButton, AppErrorState, AppEmptyState, AppSkeleton } from "@/components";
 import { toast } from "@/lib/toast";
+import { useTranslation } from "@/composables/useTranslation";
 
 // --- Route ---
 const route = useRoute();
 const router = useRouter();
 const wsStore = useWorkspaceStore();
+const { t } = useTranslation();
 
 const projectId = computed(() => Number(route.params.projectId));
 const workspaceId = computed(() => Number(route.params.workspaceId));
@@ -71,12 +73,12 @@ const states = ref<State[]>([]);
 
 /** 时间缩放级别 */
 type ZoomLevel = "week" | "month" | "quarter" | "all";
-const ZOOM_LEVELS: { value: ZoomLevel; label: string }[] = [
-  { value: "week", label: "周" },
-  { value: "month", label: "月" },
-  { value: "quarter", label: "季" },
-  { value: "all", label: "全部" },
-];
+const zoomLevels = computed<{ value: ZoomLevel; label: string }[]>(() => [
+  { value: "week", label: t("view.timeline.zoom.week") },
+  { value: "month", label: t("view.timeline.zoom.month") },
+  { value: "quarter", label: t("view.timeline.zoom.quarter") },
+  { value: "all", label: t("view.timeline.zoom.all") },
+]);
 const zoom = ref<ZoomLevel>("month");
 
 /** 筛选：全部状态 */
@@ -106,7 +108,7 @@ async function loadData() {
     issues.value = res.results;
     states.value = stRes;
   } catch (e: unknown) {
-    error.value = e instanceof ApiError ? e.message : "加载时间线数据失败";
+    error.value = e instanceof ApiError ? e.message : t("view.timeline.loadFailed");
     toast.error(error.value);
   } finally {
     loading.value = false;
@@ -250,7 +252,7 @@ function buildOption(): EChartsCoreOption {
         const start = dateFormat(dayjs(issue.start_date ?? issue.created_at).valueOf());
         const end = issue.target_date
           ? dateFormat(dayjs(issue.target_date).valueOf())
-          : "未设定";
+          : t("view.timeline.notSet");
         return `<b>${issue.identifier}</b><br/>${issue.name}<br/>${start} → ${end}`;
       },
     },
@@ -420,10 +422,10 @@ const stateGroups = computed(() => {
 const groupLabel = (g: string) =>
   (
     {
-      backlog: "待办",
-      started: "进行中",
-      completed: "已完成",
-      cancelled: "已取消",
+      backlog: t("view.timeline.stateGroups.backlog"),
+      started: t("view.timeline.stateGroups.started"),
+      completed: t("view.timeline.stateGroups.completed"),
+      cancelled: t("view.timeline.stateGroups.cancelled"),
     } as Record<string, string>
   )[g] ?? g;
 
@@ -449,16 +451,16 @@ const uniqueAssignees = computed(() => {
     <!-- 顶部栏 -->
     <header class="page-header">
       <div>
-        <h1 class="page-title">时间线</h1>
+        <h1 class="page-title">{{ t('view.timeline.title') }}</h1>
         <p class="page-subtitle">
-          甘特图式时间线 · 共 {{ datedIssues.length }} 项需求/任务/缺陷有日期
+          {{ t('view.timeline.subtitle', { count: datedIssues.length }) }}
         </p>
       </div>
 
       <div class="header-actions">
         <div class="range-tabs">
           <button
-            v-for="z in ZOOM_LEVELS"
+            v-for="z in zoomLevels"
             :key="z.value"
             :class="['range-tab', { active: zoom === z.value }]"
             @click="setZoom(z.value)"
@@ -472,9 +474,9 @@ const uniqueAssignees = computed(() => {
     <!-- 工具栏筛选 -->
     <div class="toolbar">
       <div class="filter-group">
-        <label class="filter-label">状态</label>
+        <label class="filter-label">{{ t('common.status') }}</label>
         <select v-model="filterState" class="filter-select">
-          <option value="all">全部</option>
+          <option value="all">{{ t('common.all') }}</option>
           <option v-for="g in stateGroups" :key="g" :value="g">
             {{ groupLabel(g) }}
           </option>
@@ -482,9 +484,9 @@ const uniqueAssignees = computed(() => {
       </div>
 
       <div class="filter-group">
-        <label class="filter-label">指派人</label>
+        <label class="filter-label">{{ t('view.timeline.filterAssignee') }}</label>
         <select v-model="filterAssignee" class="filter-select">
-          <option :value="null">全部</option>
+          <option :value="null">{{ t('common.all') }}</option>
           <option v-for="a in uniqueAssignees" :key="a.id" :value="a.id">
             {{ a.label }}
           </option>
@@ -493,11 +495,11 @@ const uniqueAssignees = computed(() => {
 
       <label class="toggle-label">
         <input v-model="showLabels" type="checkbox" />
-        标注
+        {{ t('view.timeline.showLabels') }}
       </label>
 
       <AppButton size="sm" variant="secondary" :loading="loading" :disabled="loading" @click="loadData">
-        {{ loading ? "加载中…" : "刷新" }}
+        {{ loading ? t('view.timeline.loadingEllipsis') : t('view.timeline.refresh') }}
       </AppButton>
     </div>
 
@@ -509,8 +511,8 @@ const uniqueAssignees = computed(() => {
       <!-- 没有日期数据 -->
       <AppEmptyState
         v-if="datedIssues.length === 0"
-        title="暂无时间安排"
-        description="为需求/任务/缺陷设置开始日期和截止日期后，这里将展示时间线。"
+        :title="t('view.timeline.emptyTitle')"
+        :description="t('view.timeline.emptyDesc')"
       />
 
       <!-- Gantt 图表 -->
@@ -520,7 +522,7 @@ const uniqueAssignees = computed(() => {
     </template>
 
     <div class="footer-hint">
-      提示: ↑↓ 导航 · Enter 打开详情 · 滚轮缩放 · 拖拽平移
+      {{ t('view.timeline.footerHint') }}
     </div>
   </div>
 </template>

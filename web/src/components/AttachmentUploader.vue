@@ -16,7 +16,9 @@ import { attachmentApi, type Attachment } from "@/api/services/attachment";
 import DynamicIcon from "./DynamicIcon.vue";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
+const { t } = useTranslation();
 const confirm = useConfirm();
 const props = defineProps<{
   workspaceId: number;
@@ -57,7 +59,7 @@ async function loadAttachments() {
     );
     attachments.value = res.results;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载附件失败";
+    error.value = e instanceof Error ? e.message : t("attachmentUploader.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -68,7 +70,7 @@ async function handleFileSelect(files: FileList | null) {
   const file = files[0];
 
   if (file.size > MAX_SIZE) {
-    error.value = `文件超过 20MB 限制：${file.name}`;
+    error.value = t("attachmentUploader.sizeExceeded", { size: "20MB", name: file.name });
     return;
   }
 
@@ -92,7 +94,7 @@ async function handleFileSelect(files: FileList | null) {
     // Step 2: 直接 PUT 到 MinIO（预签名 URL），带进度追踪
     const uploadOk = await putWithProgress(presigned.upload_url, file);
     if (!uploadOk) {
-      throw new Error("上传失败");
+      throw new Error(t("attachmentUploader.uploadFailed"));
     }
 
     // Step 3: 上传确认（服务端 stat 对象 + 写 DB）
@@ -108,10 +110,10 @@ async function handleFileSelect(files: FileList | null) {
     uploadProgress.value = 100;
     // Step 4: 刷新附件列表
     await loadAttachments();
-    toast.success(`已上传 ${file.name}`);
+    toast.success(t("attachmentUploader.uploaded", { name: file.name }));
     emit("change");
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "上传失败";
+    error.value = e instanceof Error ? e.message : t("attachmentUploader.uploadFailed");
     toast.error(error.value);
   } finally {
     uploading.value = false;
@@ -135,25 +137,30 @@ function putWithProgress(url: string, file: File): Promise<boolean> {
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve(true);
       } else {
-        reject(new Error(`上传失败 (${xhr.status})`));
+        reject(new Error(t("attachmentUploader.uploadFailedStatus", { status: xhr.status })));
       }
     };
-    xhr.onerror = () => reject(new Error("网络错误，上传中断"));
+    xhr.onerror = () => reject(new Error(t("attachmentUploader.networkError")));
     xhr.send(file);
   });
 }
 
 async function handleDelete(att: Attachment) {
-  if (!await confirm({ title: "删除附件", message: `确定删除附件「${att.file_name}」？`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("attachmentUploader.deleteTitle"),
+    message: t("attachmentUploader.deleteConfirm", { name: att.file_name }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     // 优先使用附件自身的 entity_type，回退到 props.entityType（兼容 "issue" 别名）
     const entityType = att.entity_type || props.entityType;
     await attachmentApi.deleteAttachment(props.workspaceId, props.projectId, att.id, entityType);
     attachments.value = attachments.value.filter((a) => a.id !== att.id);
-    toast.success(`已删除 ${att.file_name}`);
+    toast.success(t("attachmentUploader.deleted", { name: att.file_name }));
     emit("change");
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "删除失败";
+    error.value = e instanceof Error ? e.message : t("attachmentUploader.deleteFailed");
     toast.error(error.value);
   }
 }
@@ -198,20 +205,20 @@ onMounted(loadAttachments);
         @change="handleFileSelect(($event.target as HTMLInputElement).files)"
       />
       <template v-if="uploading">
-        <span class="attachment-uploader__text">上传中 {{ uploadProgress }}%</span>
+        <span class="attachment-uploader__text">{{ t("attachmentUploader.uploading", { percent: uploadProgress }) }}</span>
         <div class="attachment-uploader__progress">
           <div class="attachment-uploader__progress-bar" :style="{ width: uploadProgress + '%' }"></div>
         </div>
       </template>
-      <span v-else class="attachment-uploader__text">📎 点击或拖拽上传附件（≤20MB）</span>
+      <span v-else class="attachment-uploader__text">{{ t("attachmentUploader.dropHint") }}</span>
     </div>
 
     <div v-if="error" class="attachment-uploader__error">{{ error }}</div>
 
     <!-- 附件列表 -->
-    <div v-if="loading" class="attachment-uploader__muted">加载中...</div>
+    <div v-if="loading" class="attachment-uploader__muted">{{ t("common.loading") }}</div>
     <div v-else-if="attachments.length === 0" class="attachment-uploader__muted">
-      暂无附件
+      {{ t("attachmentUploader.empty") }}
     </div>
     <div v-else class="attachment-uploader__list">
       <div v-for="att in attachments" :key="att.id" class="attachment-uploader__item">
@@ -242,7 +249,7 @@ onMounted(loadAttachments);
 
         <button
           class="attachment-uploader__delete"
-          title="删除附件"
+          :title="t('attachmentUploader.deleteTitle')"
           @click="handleDelete(att)"
         >
           <DynamicIcon name="X" :size="14" />

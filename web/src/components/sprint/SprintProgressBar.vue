@@ -11,6 +11,10 @@
  */
 import { computed } from "vue";
 
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
+
 const props = withDefaults(
   defineProps<{
     donePoints: number;
@@ -31,7 +35,7 @@ const isOver = computed(() => props.donePoints > props.totalPoints && props.tota
 <template>
   <div class="sprint-progress">
     <div v-if="showText" class="sprint-progress__text">
-      <span>{{ donePoints }}/{{ totalPoints }} 故事点</span>
+      <span>{{ t("sprint.progressBar.points", { done: donePoints, total: totalPoints }) }}</span>
       <span class="pct" :class="{ over: isOver }">{{ percent }}%</span>
     </div>
     <div
@@ -40,7 +44,7 @@ const isOver = computed(() => props.donePoints > props.totalPoints && props.tota
       :aria-valuenow="percent"
       aria-valuemin="0"
       aria-valuemax="100"
-      :aria-label="`迭代进度 ${percent}%`"
+      :aria-label="t('sprint.progressBar.ariaLabel', { percent: percent })"
     >
       <div
         class="sprint-progress__fill"

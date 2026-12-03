@@ -6,6 +6,9 @@
 import type { EChartsCoreOption } from "echarts";
 import type { BurndownData } from "@/api/services/dashboard";
 import ChartWidget from "./ChartWidget.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   data?: BurndownData;
@@ -14,7 +17,7 @@ const props = defineProps<{
 
 function buildOption(): EChartsCoreOption {
   const data = props.data;
-  if (!data) return emptyOption;
+  if (!data) return getEmptyOption();
 
   // 根据 remaining_days + total_points 模拟理想/实际曲线
   // 后端若返回逐日点列，可直接替换此逻辑
@@ -41,7 +44,10 @@ function buildOption(): EChartsCoreOption {
   return {
     tooltip: { trigger: "axis" },
     legend: {
-      data: ["理想线", "实际线"],
+      data: [
+        t("dashboard.widget.lineChart.legendIdeal"),
+        t("dashboard.widget.lineChart.legendActual"),
+      ],
       bottom: 0,
       textStyle: { color: "var(--text-secondary)", fontSize: 11 },
     },
@@ -59,7 +65,7 @@ function buildOption(): EChartsCoreOption {
     },
     series: [
       {
-        name: "理想线",
+        name: t("dashboard.widget.lineChart.legendIdeal"),
         type: "line",
         smooth: true,
         lineStyle: { type: "dashed", color: "var(--text-tertiary)", width: 1.5 },
@@ -68,7 +74,7 @@ function buildOption(): EChartsCoreOption {
         data: idealLine,
       },
       {
-        name: "实际线",
+        name: t("dashboard.widget.lineChart.legendActual"),
         type: "line",
         smooth: true,
         lineStyle: { color: "var(--brand-500)", width: 2 },
@@ -82,16 +88,19 @@ function buildOption(): EChartsCoreOption {
   };
 }
 
-const emptyOption: EChartsCoreOption = {
-  title: { text: "暂无数据", left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } },
-};
+/** 空态配置（函数形式，保证切换语言后文案跟随更新） */
+function getEmptyOption(): EChartsCoreOption {
+  return {
+    title: { text: t("common.noData"), left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } },
+  };
+}
 </script>
 
 <template>
   <div class="line-chart">
     <div v-if="data" class="line-chart__meta">
-      <span class="line-chart__meta-item">迭代: <strong>{{ data.sprint_name || data.sprint_id }}</strong></span>
-      <span class="line-chart__meta-item">剩余天数: <strong>{{ data.remaining_days }}</strong></span>
+      <span class="line-chart__meta-item">{{ t("dashboard.widget.lineChart.sprintLabel") }}<strong>{{ data.sprint_name || data.sprint_id }}</strong></span>
+      <span class="line-chart__meta-item">{{ t("dashboard.widget.lineChart.remainingDays") }}<strong>{{ data.remaining_days }}</strong></span>
     </div>
     <ChartWidget :options="buildOption()" />
   </div>

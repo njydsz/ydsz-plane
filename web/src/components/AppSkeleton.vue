@@ -15,6 +15,10 @@
  *   rows:    row/table 变体行数
  *   cols:    board 变体列数
  */
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
+
 withDefaults(defineProps<{
   variant?: "card" | "row" | "table" | "board" | "text" | "dashboard";
   rows?: number;
@@ -27,7 +31,7 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <div class="skeleton" :class="`skeleton--${variant}`" role="status" aria-label="加载中">
+  <div class="skeleton" :class="`skeleton--${variant}`" role="status" :aria-label="t('appSkeleton.loading')">
     <!-- 文本行 -->
     <template v-if="variant === 'text'">
       <div v-for="n in rows" :key="n" class="sk-text" :style="{ width: (85 - n * 5) + '%' }" />

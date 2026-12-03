@@ -5,17 +5,17 @@
 <template>
   <div class="workbench">
     <div class="wb-header">
-      <h2>工作台</h2>
+      <h2>{{ t('workbench.title') }}</h2>
       <span class="wb-greeting">{{ greeting }}</span>
     </div>
 
-    <AppLoadingState v-if="loading" text="正在加载工作台..." />
+    <AppLoadingState v-if="loading" :text="t('workbench.loading')" />
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
 
     <template v-else>
       <!-- 快捷操作 -->
       <section class="wb-section">
-        <h3>快捷操作</h3>
+        <h3>{{ t('workbench.quickActions') }}</h3>
         <div class="quick-actions">
           <button v-for="act in quickActions" :key="act.type" class="qa-btn" @click="handleAction(act)">
             <span class="qa-icon">{{ act.icon }}</span>
@@ -27,10 +27,10 @@
       <div class="wb-grid">
         <!-- 我的任务 -->
         <section class="wb-section">
-          <h3>我的任务</h3>
+          <h3>{{ t('workbench.myTasks') }}</h3>
           <div class="task-section">
             <div v-if="overdueTasks.length" class="task-group">
-              <div class="task-group-title overdue">逾期 ({{ overdueTasks.length }})</div>
+              <div class="task-group-title overdue">{{ t('workbench.overdueCount', { count: overdueTasks.length }) }}</div>
               <div v-for="t in overdueTasks.slice(0,5)" :key="t.id" class="task-item" @click="goIssue(t.group_id, t.id)">
                 <span class="task-id">{{ t.identifier }}</span>
                 <span class="task-name">{{ t.title }}</span>
@@ -38,7 +38,7 @@
               </div>
             </div>
             <div v-if="todayTasks.length" class="task-group">
-              <div class="task-group-title today">今日 ({{ todayTasks.length }})</div>
+              <div class="task-group-title today">{{ t('workbench.todayCount', { count: todayTasks.length }) }}</div>
               <div v-for="t in todayTasks.slice(0,5)" :key="t.id" class="task-item" @click="goIssue(t.group_id, t.id)">
                 <span class="task-id">{{ t.identifier }}</span>
                 <span class="task-name">{{ t.title }}</span>
@@ -46,7 +46,7 @@
               </div>
             </div>
             <div v-if="inProgressTasks.length" class="task-group">
-              <div class="task-group-title in-progress">进行中 ({{ inProgressTasks.length }})</div>
+              <div class="task-group-title in-progress">{{ t('workbench.inProgressCount', { count: inProgressTasks.length }) }}</div>
               <div v-for="t in inProgressTasks.slice(0,5)" :key="t.id" class="task-item" @click="goIssue(t.group_id, t.id)">
                 <span class="task-id">{{ t.identifier }}</span>
                 <span class="task-name">{{ t.title }}</span>
@@ -54,27 +54,27 @@
               </div>
             </div>
           </div>
-          <AppEmptyState v-if="noTasks" text="暂无待处理任务" />
+          <AppEmptyState v-if="noTasks" :text="t('workbench.noPendingTasks')" />
         </section>
 
         <!-- 迭代概览 -->
         <section class="wb-section">
-          <h3>迭代概览</h3>
-          <AppEmptyState v-if="!currentSprint && !nextSprint" text="暂无迭代数据" />
+          <h3>{{ t('workbench.sprintOverview') }}</h3>
+          <AppEmptyState v-if="!currentSprint && !nextSprint" :text="t('workbench.noSprintData')" />
           <div v-else class="sprint-cards">
             <div v-if="currentSprint" class="sprint-card active">
-              <div class="sc-status active">进行中</div>
+              <div class="sc-status active">{{ t('sprint.status.active') }}</div>
               <div class="sc-name">{{ currentSprint.sprint_name }}</div>
               <div class="sc-project">{{ currentSprint.project_name }}</div>
               <ProgressBar :percent="currentSprint.progress * 100" />
-              <div class="sc-stats">{{ currentSprint.my_issue_count }} 项 · 剩 {{ currentSprint.days_remaining }} 天</div>
-              <router-link :to="`/${wsId}/projects/${currentSprint.project_id}/sprints/${currentSprint.sprint_id}`" class="sc-link">查看详情 →</router-link>
+              <div class="sc-stats">{{ t('workbench.sprintStats', { count: currentSprint.my_issue_count, days: currentSprint.days_remaining }) }}</div>
+              <router-link :to="`/${wsId}/projects/${currentSprint.project_id}/sprints/${currentSprint.sprint_id}`" class="sc-link">{{ t('workbench.viewDetails') }}</router-link>
             </div>
             <div v-if="nextSprint" class="sprint-card">
-              <div class="sc-status planned">规划中</div>
+              <div class="sc-status planned">{{ t('sprint.status.planning') }}</div>
               <div class="sc-name">{{ nextSprint.sprint_name }}</div>
               <div class="sc-project">{{ nextSprint.project_name }}</div>
-              <div v-if="nextSprint.days_remaining" class="sc-date">剩 {{ nextSprint.days_remaining }} 天</div>
+              <div v-if="nextSprint.days_remaining" class="sc-date">{{ t('workbench.daysRemaining', { days: nextSprint.days_remaining }) }}</div>
             </div>
           </div>
         </section>
@@ -82,7 +82,7 @@
 
       <!-- 最近访问 -->
       <section v-if="recentItems.length" class="wb-section">
-        <h3>最近访问</h3>
+        <h3>{{ t('workbench.recentAccess') }}</h3>
         <div class="recent-list">
           <div v-for="item in recentItems.slice(0,10)" :key="`${item.item_type}-${item.item_id}`" class="recent-item" @click="goRecent(item)">
             <span class="ri-type">{{ typeLabel(item.item_type) }}</span>
@@ -104,6 +104,9 @@ import AppLoadingState from '@/components/AppLoadingState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
+import { useTranslation } from '@/composables/useTranslation'
+
+const { t } = useTranslation()
 
 const router = useRouter()
 const wsStore = useWorkspaceStore()
@@ -117,9 +120,9 @@ const wsId = computed(() => wsStore.currentId)
 /** 根据当前小时返回问候语 */
 const greeting = computed(() => {
   const h = new Date().getHours()
-  if (h < 12) return '早上好 ☀️'
-  if (h < 18) return '下午好 🌤'
-  return '晚上好 🌙'
+  if (h < 12) return t('workbench.greeting.morning')
+  if (h < 18) return t('workbench.greeting.afternoon')
+  return t('workbench.greeting.evening')
 })
 
 /** 快捷操作：从后端 QuickActionSet 转换为 UI Action 列表 */
@@ -128,8 +131,8 @@ const quickActions = computed<QuickActionItem[]>(() => {
   const qa: QuickActionSet | undefined = summary.value?.quick_actions;
   if (!qa) return [];
   const out: QuickActionItem[] = [];
-  if (qa.can_create_issue) out.push({ type: 'create_issue', label: '新建需求/任务/缺陷', icon: '➕', route: `/${wsId.value}/projects` });
-  if (qa.can_start_sprint) out.push({ type: 'create_sprint', label: '新建迭代', icon: '🏃', route: `/${wsId.value}/projects` });
+  if (qa.can_create_issue) out.push({ type: 'create_issue', label: t('workbench.quickCreateIssue'), icon: '➕', route: `/${wsId.value}/projects` });
+  if (qa.can_start_sprint) out.push({ type: 'create_sprint', label: t('workbench.quickCreateSprint'), icon: '🏃', route: `/${wsId.value}/projects` });
   return out;
 })
 
@@ -156,7 +159,7 @@ async function load() {
   try {
     summary.value = await workbenchApi.getSummary(wsStore.current!.id)
   } catch (e: any) {
-    error.value = e?.message || '加载失败'
+    error.value = e?.message || t('workbench.loadFailed')
   } finally {
     loading.value = false
   }
@@ -179,10 +182,14 @@ function handleAction(act: QuickActionItem) {
   if (act.route) router.push(act.route)
 }
 
-/** 将实体类型转换为中文展示标签 */
-function typeLabel(t: string): string {
-  const map: Record<string, string> = { issue: '需求/任务/缺陷', sprint: '迭代', version: '版本' }
-  return map[t] || t
+/** 将实体类型转换为展示标签 */
+function typeLabel(kind: string): string {
+  const map: Record<string, string> = {
+    issue: 'workbench.type.issue',
+    sprint: 'workbench.type.sprint',
+    version: 'workbench.type.version',
+  }
+  return map[kind] ? t(map[kind]) : kind
 }
 
 

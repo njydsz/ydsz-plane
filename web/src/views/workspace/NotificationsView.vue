@@ -11,6 +11,9 @@ import {
   type AppNotification,
 } from "@/api/services/notification";
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 const router = useRouter();
@@ -42,7 +45,7 @@ async function load() {
     items.value = list.items ?? [];
     unread.value = count;
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("common.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -76,14 +79,14 @@ function open(n: AppNotification) {
 
 function eventLabel(eventType: string): string {
   const map: Record<string, string> = {
-"issue.created": "新建需求/任务/缺陷",
-"issue.updated": "更新需求/任务/缺陷",
-"issue.deleted": "删除需求/任务/缺陷",
-    "issue.commented": "评论",
-    "issue.assigned": "指派",
-    "issue.status_changed": "状态流转",
-    "sprint.started": "迭代启动",
-    "sprint.completed": "迭代完成",
+    "issue.created": t("view.notifications.event.issueCreated"),
+    "issue.updated": t("view.notifications.event.issueUpdated"),
+    "issue.deleted": t("view.notifications.event.issueDeleted"),
+    "issue.commented": t("view.notifications.event.issueCommented"),
+    "issue.assigned": t("view.notifications.event.issueAssigned"),
+    "issue.status_changed": t("view.notifications.event.issueStatusChanged"),
+    "sprint.started": t("view.notifications.event.sprintStarted"),
+    "sprint.completed": t("view.notifications.event.sprintCompleted"),
   };
   return map[eventType] ?? eventType;
 }
@@ -93,11 +96,19 @@ function timeLabel(iso?: string): string {
   const d = new Date(iso);
   const now = Date.now();
   const diff = now - d.getTime();
-  if (diff < 60_000) return "刚刚";
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
+  if (diff < 60_000) return t("pageComment.time.justNow");
+  if (diff < 3_600_000)
+    return t("pageComment.time.minutesAgo", { n: Math.floor(diff / 60_000) });
+  if (diff < 86_400_000)
+    return t("pageComment.time.hoursAgo", { n: Math.floor(diff / 3_600_000) });
   return iso.slice(0, 10);
 }
+
+/** 过滤器选项（文案随语言切换） */
+const filters = computed(() => [
+  { k: "all" as const, l: t("notificationBell.tabAll") },
+  { k: "unread" as const, l: t("notificationBell.unreadLabel") },
+]);
 
 onMounted(load);
 </script>
@@ -105,20 +116,20 @@ onMounted(load);
 <template>
   <div class="space-y-4">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">通知</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("view.notifications.title") }}</h1>
       <button
         v-if="unread > 0"
         class="text-sm text-[var(--brand-600)] hover:underline"
         @click="markAllRead"
       >
-        全部已读（{{ unread }}）
+        {{ t("view.notifications.markAllRead", { count: unread }) }}
       </button>
     </div>
 
     <!-- 过滤 -->
     <div class="flex gap-2">
       <button
-        v-for="f in [{ k: 'all', l: '全部' }, { k: 'unread', l: '未读' }] as const"
+        v-for="f in filters"
         :key="f.k"
         class="rounded-md px-3 py-1.5 text-sm"
         :class="filter === f.k
@@ -138,8 +149,8 @@ onMounted(load);
 
     <AppEmptyState
       v-else-if="items.length === 0"
-      title="暂无通知"
-      description="当有新的需求/任务/缺陷动态时，通知会显示在这里。"
+      :title="t('view.notifications.emptyTitle')"
+      :description="t('view.notifications.emptyDesc')"
     />
 
     <div v-else class="space-y-2">

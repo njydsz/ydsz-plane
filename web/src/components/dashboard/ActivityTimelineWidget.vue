@@ -5,6 +5,9 @@
  */
 import type { RecentActivityData } from "@/api/services/dashboard";
 import { formatRelativeTime } from "@/lib/formatTime";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 defineProps<{
   data?: RecentActivityData;
@@ -12,12 +15,12 @@ defineProps<{
 
 function verbLabel(verb: string): string {
   const map: Record<string, string> = {
-    created: "创建了",
-    updated: "更新了",
-    transitioned: "流转了",
-    commented: "评论了",
-    assigned: "指派了",
-    unassigned: "取消指派了",
+    created: t("dashboard.widget.activityTimeline.verb.created"),
+    updated: t("dashboard.widget.activityTimeline.verb.updated"),
+    transitioned: t("dashboard.widget.activityTimeline.verb.transitioned"),
+    commented: t("dashboard.widget.activityTimeline.verb.commented"),
+    assigned: t("dashboard.widget.activityTimeline.verb.assigned"),
+    unassigned: t("dashboard.widget.activityTimeline.verb.unassigned"),
   };
   return map[verb] ?? verb;
 }
@@ -38,7 +41,7 @@ function verbLabel(verb: string): string {
         </div>
       </li>
     </ul>
-    <div v-else class="activity-timeline__empty">暂无动态</div>
+    <div v-else class="activity-timeline__empty">{{ t("dashboard.widget.activityTimeline.empty") }}</div>
   </div>
 </template>
 

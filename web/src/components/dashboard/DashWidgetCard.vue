@@ -22,6 +22,9 @@ const emit = defineEmits<{
 }>();
 
 import DynamicIcon from "@/components/DynamicIcon.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 </script>
 
 <template>
@@ -33,8 +36,8 @@ import DynamicIcon from "@/components/DynamicIcon.vue";
       <span
         class="dash-card__handle"
         :class="{ 'dash-card__handle--hidden': !editMode }"
-        aria-label="拖拽手柄"
-        title="拖拽以重新排列"
+        :aria-label="t('dashboard.widget.card.dragHandle')"
+        :title="t('dashboard.widget.card.dragHint')"
       >
         <span class="dash-card__handle-grip"></span>
       </span>
@@ -42,8 +45,8 @@ import DynamicIcon from "@/components/DynamicIcon.vue";
       <button
         class="dash-card__remove"
         type="button"
-        aria-label="删除 widget"
-        title="删除 widget"
+        :aria-label="t('dashboard.widget.card.removeWidget')"
+        :title="t('dashboard.widget.card.removeWidget')"
         @click="emit('remove')"
       >
         <DynamicIcon name="X" :size="14" />
@@ -57,8 +60,8 @@ import DynamicIcon from "@/components/DynamicIcon.vue";
       v-if="editMode"
       class="dash-card__resize-handle"
       role="button"
-      aria-label="调整大小"
-      title="拖拽右下角以调整大小"
+      :aria-label="t('dashboard.widget.card.resize')"
+      :title="t('dashboard.widget.card.resizeHint')"
       @pointerdown.prevent.stop="emit('resizeStart', $event)"
     ></span>
   </div>

@@ -7,6 +7,9 @@
  */
 import { computed } from "vue";
 import { SUPPORTED_LOCALES, setLocale, getLocale, type SupportedLocale } from "../locales";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const currentLocale = computed(() => getLocale());
 
@@ -25,7 +28,7 @@ function switchTo(locale: SupportedLocale) {
       @click="switchTo(loc.code)"
     >
       <span class="locale-flag">{{ loc.flag }}</span>
-      <span class="locale-label">{{ loc.code === 'zh-CN' ? '中' : 'EN' }}</span>
+      <span class="locale-label">{{ t(loc.code === 'zh-CN' ? 'localeSwitcher.labelZh' : 'localeSwitcher.labelEn') }}</span>
     </button>
   </div>
 </template>

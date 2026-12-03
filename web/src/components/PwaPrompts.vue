@@ -10,7 +10,9 @@
 import { ref } from "vue";
 
 import { usePwa } from "@/composables/usePwa";
+import { useTranslation } from "@/composables/useTranslation";
 
+const { t } = useTranslation();
 const { isOnline, canInstall, swUpdated, promptInstall, applyUpdate } = usePwa();
 
 const dismissedInstall = ref(false);
@@ -27,25 +29,25 @@ async function install() {
   <div class="pwa">
     <!-- 安装提示 -->
     <div v-if="canInstall && !dismissedInstall" class="pwa__banner pwa__banner--install">
-      <span class="pwa__text">安装应用到桌面，获得更接近原生的体验</span>
+      <span class="pwa__text">{{ t("pwa.installBanner") }}</span>
       <div class="pwa__actions">
-        <button class="pwa__btn pwa__btn--primary" @click="install">安装</button>
+        <button class="pwa__btn pwa__btn--primary" @click="install">{{ t("pwa.installAction") }}</button>
         <button class="pwa__btn pwa__btn--ghost" @click="dismissedInstall = true">
-          暂不
+          {{ t("pwa.dismissAction") }}
         </button>
       </div>
     </div>
 
     <!-- 离线提示 -->
     <div v-if="!isOnline" class="pwa__banner pwa__banner--offline">
-      <span class="pwa__text">当前处于离线状态，部分功能可能不可用</span>
+      <span class="pwa__text">{{ t("pwa.offlineBanner") }}</span>
     </div>
 
     <!-- 更新就绪 -->
     <div v-if="swUpdated" class="pwa__banner pwa__banner--update">
-      <span class="pwa__text">新版本已就绪，刷新即可升级</span>
+      <span class="pwa__text">{{ t("pwa.updateBanner") }}</span>
       <div class="pwa__actions">
-        <button class="pwa__btn pwa__btn--primary" @click="applyUpdate">刷新</button>
+        <button class="pwa__btn pwa__btn--primary" @click="applyUpdate">{{ t("pwa.refreshAction") }}</button>
       </div>
     </div>
   </div>

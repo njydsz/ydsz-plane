@@ -16,7 +16,9 @@ import {
 import { AppBadge, AppEmptyState, AppErrorState, AppLoadingState, AppPageContainer } from "@/components";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
+const { t } = useTranslation();
 const confirm = useConfirm();
 const route = useRoute();
 const router = useRouter();
@@ -30,11 +32,11 @@ const loading = ref(true);
 const error = ref("");
 
 const statusLabelMap: Record<string, string> = {
-  new: "新建",
-  acknowledged: "已确认",
-  in_progress: "处理中",
-  resolved: "已解决",
-  closed: "已关闭",
+  new: t("view.customerRequests.statusNew"),
+  acknowledged: t("view.customerRequests.statusAcknowledged"),
+  in_progress: t("view.customerRequests.statusInProgress"),
+  resolved: t("view.customerRequests.statusResolved"),
+  closed: t("view.customerRequests.statusClosed"),
 };
 
 async function load() {
@@ -51,7 +53,7 @@ async function load() {
     stats.value = s;
     requests.value = (r as { items?: CustomerRequest[] }).items ?? [];
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载客户详情失败";
+    error.value = e instanceof Error ? e.message : t("view.customerDetail.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -62,13 +64,13 @@ watch(() => customerId.value, load);
 
 async function remove() {
   if (!customer.value) return;
-  if (!await confirm({ title: "删除客户", message: `确认删除客户「${customer.value.name}」？`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.customerDetail.deleteAction"), message: t("view.customerDetail.deleteMessage", { name: customer.value.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await customerApi.remove(wsId.value, customer.value.id);
-    toast.success("已删除");
+    toast.success(t("view.customerDetail.deleted"));
     router.push(`/${wsId.value}/customers`);
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除失败");
+    toast.error(e instanceof Error ? e.message : t("view.customerDetail.deleteFailed"));
   }
 }
 
@@ -82,28 +84,28 @@ function back() {
   <AppPageContainer max="1000px">
     <div class="cdetail">
     <div class="cdetail__header">
-      <button class="cdetail__back" @click="back">← 返回</button>
+      <button class="cdetail__back" @click="back">{{ t("view.customerDetail.back") }}</button>
       <div class="cdetail__head-main">
-        <h1 class="cdetail__title">{{ customer?.name || "客户详情" }}</h1>
+        <h1 class="cdetail__title">{{ customer?.name || t("view.customerDetail.titleFallback") }}</h1>
         <p v-if="customer?.notes" class="cdetail__desc">{{ customer.notes }}</p>
       </div>
       <button class="cdetail__link cdetail__link--danger" @click="remove">
-        删除客户
+        {{ t("view.customerDetail.deleteAction") }}
       </button>
     </div>
 
     <AppLoadingState v-if="loading" />
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
-    <AppEmptyState v-else-if="!customer" title="客户不存在" description="该客户可能已被删除" />
+    <AppEmptyState v-else-if="!customer" :title="t('view.customerDetail.notFoundTitle')" :description="t('view.customerDetail.notFoundDesc')" />
 
     <template v-else>
       <div class="cdetail__columns">
         <!-- 客户信息 -->
         <section class="cdetail__section">
-          <h2 class="cdetail__section-title">基本信息</h2>
+          <h2 class="cdetail__section-title">{{ t("view.customerDetail.basicInfoTitle") }}</h2>
           <dl class="cdetail__info">
             <div class="cdetail__info-row">
-              <dt>阶段</dt>
+              <dt>{{ t("view.customerDetail.stageLabel") }}</dt>
               <dd>
                 <AppBadge
                   :variant="
@@ -119,31 +121,31 @@ function back() {
               </dd>
             </div>
             <div class="cdetail__info-row">
-              <dt>等级</dt>
+              <dt>{{ t("view.customerDetail.tierLabel") }}</dt>
               <dd>{{ customer.tier }}</dd>
             </div>
             <div class="cdetail__info-row">
-              <dt>行业</dt>
+              <dt>{{ t("view.customerDetail.industryLabel") }}</dt>
               <dd>{{ customer.industry || "—" }}</dd>
             </div>
             <div class="cdetail__info-row">
-              <dt>地区</dt>
+              <dt>{{ t("view.customerDetail.regionLabel") }}</dt>
               <dd>{{ customer.region || "—" }}</dd>
             </div>
             <div class="cdetail__info-row">
-              <dt>邮箱</dt>
+              <dt>{{ t("view.customerDetail.emailLabel") }}</dt>
               <dd>{{ customer.email || "—" }}</dd>
             </div>
             <div class="cdetail__info-row">
-              <dt>网站</dt>
+              <dt>{{ t("view.customerDetail.websiteLabel") }}</dt>
               <dd>{{ customer.website || "—" }}</dd>
             </div>
             <div class="cdetail__info-row">
-              <dt>员工数</dt>
+              <dt>{{ t("view.customerDetail.employeesLabel") }}</dt>
               <dd>{{ customer.employees || "—" }}</dd>
             </div>
             <div class="cdetail__info-row">
-              <dt>营收</dt>
+              <dt>{{ t("view.customerDetail.revenueLabel") }}</dt>
               <dd>{{ customer.revenue || "—" }}</dd>
             </div>
           </dl>
@@ -151,11 +153,11 @@ function back() {
 
         <!-- 统计 -->
         <section class="cdetail__section">
-          <h2 class="cdetail__section-title">请求统计</h2>
+          <h2 class="cdetail__section-title">{{ t("view.customerDetail.requestStatsTitle") }}</h2>
           <div class="cdetail__stats">
             <div class="cdetail__stat">
               <span class="cdetail__stat-value">{{ stats?.total_requests ?? 0 }}</span>
-              <span class="cdetail__stat-label">总请求</span>
+              <span class="cdetail__stat-label">{{ t("view.customerDetail.totalRequests") }}</span>
             </div>
             <div
               v-for="(count, status) in stats?.by_status ?? {}"
@@ -173,7 +175,7 @@ function back() {
 
       <!-- 该客户的请求 -->
       <section class="cdetail__section">
-        <h2 class="cdetail__section-title">客户请求</h2>
+        <h2 class="cdetail__section-title">{{ t("view.customerDetail.customerRequestsTitle") }}</h2>
         <div class="cdetail__list">
           <div
             v-for="r in requests"
@@ -199,7 +201,7 @@ function back() {
             </div>
             <span class="cdetail__list-item-meta">
               {{ r.priority }} · {{ r.source }}
-              <template v-if="r.work_item_id"> · 工作项 #{{ r.work_item_id }}</template>
+              <template v-if="r.work_item_id"> · {{ t("view.customerDetail.workItemRef", { id: r.work_item_id }) }}</template>
             </span>
           </div>
         </div>

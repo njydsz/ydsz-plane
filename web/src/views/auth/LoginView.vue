@@ -15,6 +15,9 @@ import { useRoute, useRouter } from "vue-router";
 import { ApiError, apiClient } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -79,7 +82,7 @@ async function onSubmit() {
     const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/";
     await router.push(redirect);
   } catch (e) {
-    errorMsg.value = e instanceof ApiError ? e.message : "网络异常，请稍后再试";
+    errorMsg.value = e instanceof ApiError ? e.message : t("auth.networkError");
   } finally {
     loading.value = false;
   }
@@ -92,28 +95,28 @@ async function onSubmit() {
       <div class="brand">
         <span class="brand__mark">YD</span>
         <h1 class="brand__name">Ydsz Plane</h1>
-        <p class="brand__slogan">面向中国软件团队的开源项目管理平台</p>
+        <p class="brand__slogan">{{ t("auth.login.slogan") }}</p>
       </div>
 
       <label class="field">
-        <span class="field__label">邮箱</span>
+        <span class="field__label">{{ t("auth.login.email") }}</span>
         <input v-model.trim="form.email" type="email" required placeholder="you@example.com" autocomplete="email" />
       </label>
 
       <label class="field">
-        <span class="field__label">密码</span>
-        <input v-model="form.password" type="password" required minlength="8" placeholder="至少 8 位" autocomplete="current-password" />
+        <span class="field__label">{{ t("auth.login.password") }}</span>
+        <input v-model="form.password" type="password" required minlength="8" :placeholder="t('auth.validation.passwordMinLengthShort')" autocomplete="current-password" />
       </label>
 
       <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
 
       <button class="submit" type="submit" :disabled="loading">
-        {{ loading ? "登录中…" : "登录" }}
+        {{ loading ? t("auth.login.loggingIn") : t("auth.login.loginBtn") }}
       </button>
 
       <div class="footer-links">
-        <router-link to="/register">注册账号</router-link>
-        <router-link to="/forgot-password">忘记密码？</router-link>
+        <router-link to="/register">{{ t("auth.login.createAccount") }}</router-link>
+        <router-link to="/forgot-password">{{ t("auth.login.forgotPassword") }}</router-link>
       </div>
 
       <!-- S13 P2: 语言切换器 -->
@@ -124,7 +127,7 @@ async function onSubmit() {
       <!-- S13 SSO divider -->
       <div v-if="ssoProviders.length > 0" class="sso-divider">
         <span class="sso-divider__line"></span>
-        <span class="sso-divider__text">或使用企业账号登录</span>
+        <span class="sso-divider__text">{{ t("auth.login.orSso") }}</span>
         <span class="sso-divider__line"></span>
       </div>
 

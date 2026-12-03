@@ -30,6 +30,9 @@ import { PwaPrompts } from "@/components";
 import ThemeToggle from "@/components/ThemeToggle.vue";
 import SidebarUserMenu from "@/components/SidebarUserMenu.vue";
 import { WORKSPACE_MENU } from "@/types/permission";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 const router = useRouter();
@@ -87,15 +90,15 @@ const sidebarFavorites = computed(() => favoritesStore.favorites.slice(0, 8));
 
 function roleLabel(role?: string): string {
   const map: Record<string, string> = {
-    admin: "系统管理员",
-    owner: "空间管理员",
-    pm: "项目经理",
-    po: "产品经理",
-    techlead: "技术经理",
-    qalead: "测试经理",
-    dev: "开发",
-    guest: "访客",
-    member: "成员",
+    admin: t("workspace.layout.roleAdmin"),
+    owner: t("workspace.layout.roleOwner"),
+    pm: t("workspace.layout.rolePm"),
+    po: t("workspace.layout.rolePo"),
+    techlead: t("workspace.layout.roleTechlead"),
+    qalead: t("workspace.layout.roleQalead"),
+    dev: t("workspace.layout.roleDev"),
+    guest: t("workspace.layout.roleGuest"),
+    member: t("workspace.layout.roleMember"),
   };
   return map[role ?? ""] ?? "";
 }
@@ -272,7 +275,7 @@ watch(
       <button
         v-if="isMobile"
         class="mobile-close-btn"
-        aria-label="关闭菜单"
+        :aria-label="t('workspace.layout.closeMenu')"
         @click="closeMobileSidebar"
       >
         <DynamicIcon name="X" :size="18" />
@@ -285,7 +288,7 @@ watch(
           <span v-else>?</span>
         </div>
         <div v-if="!collapsed" class="ws-switcher__meta">
-          <span class="ws-switcher__name">{{ currentWs?.name ?? "选择空间" }}</span>
+          <span class="ws-switcher__name">{{ currentWs?.name ?? t("workspace.layout.selectSpace") }}</span>
           <span class="ws-switcher__role">{{ roleLabel(currentWs?.role) }}</span>
         </div>
         <span v-if="!collapsed" class="ws-switcher__caret"><DynamicIcon name="ChevronDown" :size="14" /></span>
@@ -299,7 +302,7 @@ watch(
           <input
             v-model="switcherFilter"
             class="ws-switcher__search"
-            placeholder="搜索工作空间..."
+            :placeholder="t('workspace.layout.searchSpacesPlaceholder')"
             autofocus
           />
           <div class="ws-switcher__list">
@@ -313,13 +316,13 @@ watch(
               <span class="ws-item__avatar">{{ ws.name.charAt(0) }}</span>
               <span class="ws-item__info">
                 <span class="ws-item__name">{{ ws.name }}</span>
-                <span class="ws-item__sub">{{ ws.member_count }} 成员 · {{ roleLabel(ws.role) }}</span>
+                <span class="ws-item__sub">{{ t("workspace.layout.memberCount", { count: ws.member_count }) }} · {{ roleLabel(ws.role) }}</span>
               </span>
             </button>
           </div>
           <div class="ws-switcher__actions">
-            <button class="ws-switcher__action" @click="gotoList">📋 查看所有空间</button>
-            <button class="ws-switcher__action" @click="gotoCreate"><DynamicIcon name="Plus" :size="14" /> 创建工作空间</button>
+            <button class="ws-switcher__action" @click="gotoList">{{ t("workspace.layout.viewAllSpaces") }}</button>
+            <button class="ws-switcher__action" @click="gotoCreate"><DynamicIcon name="Plus" :size="14" /> {{ t("workspace.layout.createWorkspace") }}</button>
           </div>
         </div>
       </div>
@@ -330,15 +333,15 @@ watch(
         :class="{ 'quick-create--collapsed': collapsed }"
         :title="
           isHome
-            ? '新建空间'
+            ? t('workspace.layout.newSpace')
             : currentProjectId
-            ? '新建需求/任务/缺陷'
-            : '新建项目'
+            ? t('workspace.layout.newIssue')
+            : t('workspace.layout.newProject')
         "
         @click="handleQuickCreate"
       >
         <span v-if="!collapsed">
-          <DynamicIcon name="Plus" :size="14" />{{ isHome ? "新建空间" : currentProjectId ? "新建需求/任务/缺陷" : "新建项目" }}
+          <DynamicIcon name="Plus" :size="14" />{{ isHome ? t("workspace.layout.newSpace") : currentProjectId ? t("workspace.layout.newIssue") : t("workspace.layout.newProject") }}
         </span>
         <span v-else><DynamicIcon name="Plus" :size="14" /></span>
       </button>
@@ -348,7 +351,7 @@ watch(
         <!-- 收藏区 -->
         <template v-if="!collapsed && sidebarFavorites.length > 0">
           <div class="nav-group">
-            <span class="nav-group__label">收藏</span>
+            <span class="nav-group__label">{{ t("workspace.layout.favorites") }}</span>
             <router-link
               v-for="fav in sidebarFavorites"
               :key="fav.id"
@@ -375,7 +378,7 @@ watch(
           >
             <DynamicIcon :name="item.icon" class="nav-icon" />
             <span v-if="!collapsed">
-              {{ item.isRaw ? '工作台' : $t(item.labelKey) }}
+              {{ item.isRaw ? t("workbench.title") : $t(item.labelKey) }}
             </span>
           </router-link>
         </div>
@@ -390,7 +393,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="KanbanSquare" class="nav-icon" />
-              <span v-if="!collapsed">看板</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectBoard") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/requirements`"
@@ -399,7 +402,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="ClipboardList" class="nav-icon" />
-              <span v-if="!collapsed">需求</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectRequirements") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/tasks`"
@@ -408,7 +411,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="SquareCheckBig" class="nav-icon" />
-              <span v-if="!collapsed">任务</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectTasks") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/defects`"
@@ -417,7 +420,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="Bug" class="nav-icon" />
-              <span v-if="!collapsed">缺陷</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectDefects") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/pages`"
@@ -426,7 +429,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="FileText" class="nav-icon" />
-              <span v-if="!collapsed">文档</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectPages") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/calendar`"
@@ -435,7 +438,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="Calendar" class="nav-icon" />
-              <span v-if="!collapsed">日历</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectCalendar") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/metrics`"
@@ -444,7 +447,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="Gauge" class="nav-icon" />
-              <span v-if="!collapsed">效能</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectMetrics") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/analytics`"
@@ -453,7 +456,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="LineChart" class="nav-icon" />
-              <span v-if="!collapsed">分析</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectAnalytics") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/gantt`"
@@ -462,7 +465,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="GanttChart" class="nav-icon" />
-              <span v-if="!collapsed">甘特图</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectGantt") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/timeline`"
@@ -471,7 +474,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="History" class="nav-icon" />
-              <span v-if="!collapsed">时间线</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectTimeline") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/dashboard`"
@@ -480,7 +483,7 @@ watch(
               exact-active-class="is-active"
             >
               <DynamicIcon name="LayoutDashboard" class="nav-icon" />
-              <span v-if="!collapsed">仪表盘</span>
+              <span v-if="!collapsed">{{ t("workspace.layout.projectDashboard") }}</span>
             </router-link>
             <router-link
               :to="`/${wsStore.currentId}/projects/${currentProjectId}/milestones`"
@@ -499,6 +502,33 @@ watch(
             >
               <DynamicIcon name="Repeat" class="nav-icon" />
               <span v-if="!collapsed">{{ $t('menu.recurringRules') }}</span>
+            </router-link>
+            <router-link
+              :to="`/${wsStore.currentId}/projects/${currentProjectId}/test-cases`"
+              class="nav-item"
+              active-class="is-active"
+              exact-active-class="is-active"
+            >
+              <DynamicIcon name="ListChecks" class="nav-icon" />
+              <span v-if="!collapsed">{{ $t('menu.testCases') }}</span>
+            </router-link>
+            <router-link
+              :to="`/${wsStore.currentId}/projects/${currentProjectId}/test-runs`"
+              class="nav-item"
+              active-class="is-active"
+              exact-active-class="is-active"
+            >
+              <DynamicIcon name="Play" class="nav-icon" />
+              <span v-if="!collapsed">{{ $t('menu.testRuns') }}</span>
+            </router-link>
+            <router-link
+              :to="`/${wsStore.currentId}/projects/${currentProjectId}/timesheet`"
+              class="nav-item"
+              active-class="is-active"
+              exact-active-class="is-active"
+            >
+              <DynamicIcon name="Clock" class="nav-icon" />
+              <span v-if="!collapsed">{{ $t('menu.timesheet') }}</span>
             </router-link>
           </div>
         </template>
@@ -522,7 +552,7 @@ watch(
         <button
           v-if="isMobile"
           class="hamburger-btn"
-          aria-label="打开菜单"
+          :aria-label="t('workspace.layout.openMenu')"
           @click="toggleMobileSidebar"
         >
           <span class="hamburger-icon"><i></i><i></i><i></i></span>
@@ -533,7 +563,7 @@ watch(
           </slot>
         </div>
         <div class="header__actions">
-          <kbd class="cmdk-hint" title="搜索 (Ctrl+K)" @click="searchStore.toggle()"><DynamicIcon name="Command" :size="12" /> K</kbd>
+          <kbd class="cmdk-hint" :title="t('workspace.layout.searchHint')" @click="searchStore.toggle()"><DynamicIcon name="Command" :size="12" /> K</kbd>
           <ThemeToggle />
           <NotificationBell />
         </div>

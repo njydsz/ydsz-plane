@@ -236,7 +236,12 @@ async function saveType() {
 /* ------------------------------------------------------------------ */
 
 async function archiveType(type: WorkItemType) {
-  if (!await confirm({ title: "归档类型", message: t("workItemType.confirmArchive", { name: type.name }), confirmText: "归档", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("workItemType.archiveTypeTitle"),
+    message: t("workItemType.confirmArchive", { name: type.name }),
+    confirmText: t("workItemType.archiveType"),
+    variant: "danger",
+  })) return;
   try {
     await workItemTypeApi.archive(props.workspaceId, props.projectId, type.id);
     toast.success(t("workItemType.archiveSuccess"));
@@ -257,7 +262,12 @@ async function restoreType(type: WorkItemType) {
 }
 
 async function deleteType(type: WorkItemType) {
-  if (!await confirm({ title: "删除类型", message: t("workItemType.confirmDelete", { name: type.name }), confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("workItemType.deleteType"),
+    message: t("workItemType.confirmDelete", { name: type.name }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await workItemTypeApi.remove(props.workspaceId, props.projectId, type.id);
     toast.success(t("workItemType.deleteSuccess"));
@@ -373,7 +383,12 @@ async function saveProperty() {
 }
 
 async function deleteProperty(type: WorkItemType, prop: WorkItemTypeProperty) {
-  if (!await confirm({ title: "删除属性", message: t("workItemType.confirmDelete", { name: prop.name }), confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("workItemType.deleteProperty"),
+    message: t("workItemType.confirmDelete", { name: prop.name }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await workItemTypeApi.removeProperty(
       props.workspaceId,

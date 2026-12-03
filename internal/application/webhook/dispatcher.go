@@ -281,7 +281,7 @@ func (d *Dispatcher) enqueueRetry(ctx context.Context, w *Webhook, envelope mq.E
 		return fmt.Errorf("marshal retry task: %w", err)
 	}
 
-	delay := RetryBackoffs[min(attempt-1, len(RetryBackoffs)-1)]
+	delay := retryDelay(attempt)
 	return d.mq.Enqueue(ctx, mq.Task{
 		ID:         fmt.Sprintf("webhook-retry-%d-%d", w.ID, time.Now().UnixNano()),
 		Type:       "webhook.retry",
@@ -439,4 +439,19 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// retryDelay 返回第 attempt 次重试（从 1 开始计数）的退避时长。
+//
+// attempt 超出已配置退避级数时收敛到最后一个值；attempt <= 0 按首次退避处理。
+// 抽取为纯函数以便单测覆盖边界（钳制）行为。
+func retryDelay(attempt int) time.Duration {
+	idx := attempt - 1
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(RetryBackoffs) {
+		idx = len(RetryBackoffs) - 1
+	}
+	return RetryBackoffs[idx]
 }

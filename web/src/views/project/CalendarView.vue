@@ -17,8 +17,10 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { AppButton, AppEmptyState, AppErrorState, AppPageContainer, AppSkeleton } from "@/components";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 
 interface IssueCalendarEvent {
   id: number;
@@ -61,11 +63,11 @@ const createForm = ref({
 const saving = ref(false);
 
 type ViewMode = 'month' | 'week' | 'day';
-const VIEW_MODES: { value: ViewMode; label: string }[] = [
-  { value: 'month', label: '月' },
-  { value: 'week', label: '周' },
-  { value: 'day', label: '日' },
-];
+const viewModes = computed<{ value: ViewMode; label: string }[]>(() => [
+  { value: 'month', label: t('view.calendar.mode.month') },
+  { value: 'week', label: t('view.calendar.mode.week') },
+  { value: 'day', label: t('view.calendar.mode.day') },
+]);
 const viewMode = ref<ViewMode>('month');
 
 /** 视图范围 */
@@ -197,7 +199,7 @@ async function load() {
       }));
     calendarEvents.value = calEvents;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : '加载失败';
+    error.value = e instanceof Error ? e.message : t('view.calendar.loadFailed');
   } finally {
     loading.value = false;
   }
@@ -213,11 +215,11 @@ function openCreateModal() {
 async function submitCreate() {
   const f = createForm.value;
   if (!f.title.trim()) {
-    toast.error('请填写事件标题');
+    toast.error(t('view.calendar.titleRequired'));
     return;
   }
   if (!f.date) {
-    toast.error('请选择日期');
+    toast.error(t('view.calendar.dateRequired'));
     return;
   }
 
@@ -250,10 +252,10 @@ async function submitCreate() {
       eventType: 'meeting',
       isAllDay: false,
     };
-    toast.success('事件已创建');
+    toast.success(t('view.calendar.createSuccess'));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : '创建失败');
+    toast.error(e instanceof Error ? e.message : t('view.calendar.createFailed'));
   } finally {
     saving.value = false;
   }
@@ -261,13 +263,13 @@ async function submitCreate() {
 
 /** 归档独立日历事件。 */
 async function archiveEvent(eventId: number) {
-  if (!await confirm({ title: "归档事件", message: "确定归档该事件？", confirmText: "归档", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.calendar.archiveTitle"), message: t("view.calendar.archiveConfirm"), confirmText: t("view.calendar.archiveAction"), variant: "danger" })) return;
   try {
     await calendarApi.archive(wsId.value, eventId);
     calendarEvents.value = calendarEvents.value.filter((e) => e.id !== eventId);
-    toast.success('事件已归档');
+    toast.success(t('view.calendar.archiveSuccess'));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : '归档失败');
+    toast.error(e instanceof Error ? e.message : t('view.calendar.archiveFailed'));
   }
 }
 
@@ -316,10 +318,23 @@ function goToIssue(issueId: number) {
 /** 视图标题 */
 const viewTitle = computed(() => {
   switch (viewMode.value) {
-    case 'month': return currentDate.value.format('YYYY 年 MM 月');
+    case 'month':
+      return t('view.calendar.titleMonth', {
+        year: currentDate.value.format('YYYY'),
+        month: currentDate.value.format('MM'),
+      });
     case 'week': return `${viewRange.value.start.format('MM/DD')} - ${viewRange.value.end.format('MM/DD')}`;
-    case 'day': return currentDate.value.format('YYYY 年 MM 月 DD 日');
-    default: return currentDate.value.format('YYYY 年 MM 月');
+    case 'day':
+      return t('view.calendar.titleDay', {
+        year: currentDate.value.format('YYYY'),
+        month: currentDate.value.format('MM'),
+        day: currentDate.value.format('DD'),
+      });
+    default:
+      return t('view.calendar.titleMonth', {
+        year: currentDate.value.format('YYYY'),
+        month: currentDate.value.format('MM'),
+      });
   }
 });
 
@@ -350,14 +365,20 @@ function calendarColor(type: CalendarEventType): string {
   }
 }
 
-/** 事件类型中文标签。 */
-const EVENT_TYPE_LABELS: Record<CalendarEventType, string> = {
-  meeting: '会议',
-  milestone: '里程碑',
-  release: '发布',
-  deadline: '截止',
-  other: '其他',
-};
+/** 事件类型标签。 */
+const eventTypeLabels = computed<Record<CalendarEventType, string>>(() => ({
+  meeting: t('view.calendar.eventType.meeting'),
+  milestone: t('view.calendar.eventType.milestone'),
+  release: t('view.calendar.eventType.release'),
+  deadline: t('view.calendar.eventType.deadline'),
+  other: t('view.calendar.eventType.other'),
+}));
+
+/** 星期头标签（与月视图网格列对应）。 */
+const weekdayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+const weekdayLabels = computed(() =>
+  weekdayKeys.map((k) => t(`view.calendar.weekdays.${k}`)),
+);
 </script>
 
 <template>
@@ -367,25 +388,25 @@ const EVENT_TYPE_LABELS: Record<CalendarEventType, string> = {
     <!-- 顶部栏 -->
     <header class="page-header">
       <div class="header-left">
-        <h1 class="page-title">日历</h1>
+        <h1 class="page-title">{{ t('view.calendar.title') }}</h1>
         <div class="nav-controls">
-          <button class="icon-btn" aria-label="上一个" @click="prev">‹</button>
+          <button class="icon-btn" :aria-label="t('view.calendar.prevAria')" @click="prev">‹</button>
           <span class="view-title">{{ viewTitle }}</span>
-          <button class="icon-btn" aria-label="下一个" @click="next">›</button>
-          <AppButton size="sm" variant="secondary" @click="goToday">今天</AppButton>
+          <button class="icon-btn" :aria-label="t('view.calendar.nextAria')" @click="next">›</button>
+          <AppButton size="sm" variant="secondary" @click="goToday">{{ t('view.calendar.todayBtn') }}</AppButton>
         </div>
       </div>
       <div class="header-actions">
-        <AppButton @click="openCreateModal">+ 新建事件</AppButton>
+        <AppButton @click="openCreateModal">{{ t('view.calendar.createBtn') }}</AppButton>
         <div class="view-tabs">
           <button
-            v-for="v in VIEW_MODES"
+            v-for="v in viewModes"
             :key="v.value"
             :class="['view-tab', { active: viewMode === v.value }]"
             @click="setView(v.value)"
           >
-{{ v.label }}
-</button>
+            {{ v.label }}
+          </button>
         </div>
       </div>
     </header>
@@ -399,7 +420,7 @@ const EVENT_TYPE_LABELS: Record<CalendarEventType, string> = {
     <div v-else-if="viewMode === 'month'" class="calendar-month">
       <!-- 星期头 -->
       <div class="weekday-header">
-        <span v-for="d in ['日', '一', '二', '三', '四', '五', '六']" :key="d" class="weekday-cell">{{ d }}</span>
+        <span v-for="d in weekdayLabels" :key="d" class="weekday-cell">{{ d }}</span>
       </div>
       <!-- 日期网格 -->
       <div class="month-grid">
@@ -460,7 +481,7 @@ const EVENT_TYPE_LABELS: Record<CalendarEventType, string> = {
 
     <!-- 日视图 -->
     <div v-else class="calendar-day">
-      <AppEmptyState v-if="dayViewEvents.length === 0" description="当日无需求/任务/缺陷或日历事件" />
+      <AppEmptyState v-if="dayViewEvents.length === 0" :description="t('view.calendar.emptyDay')" />
       <div v-else class="day-events">
         <div
           v-for="ev in dayViewEvents"
@@ -478,45 +499,45 @@ const EVENT_TYPE_LABELS: Record<CalendarEventType, string> = {
     <!-- 新建事件弹窗 -->
     <div v-if="showCreateModal" class="modal-overlay" @click.self="showCreateModal = false">
       <div class="modal-card">
-        <h2 class="modal-title">新建日历事件</h2>
+        <h2 class="modal-title">{{ t('view.calendar.createTitle') }}</h2>
         <div class="modal-body">
           <label class="form-field">
-            <span>标题 *</span>
-            <input v-model="createForm.title" type="text" placeholder="如：需求评审会" />
+            <span>{{ t('view.calendar.titleField') }}</span>
+            <input v-model="createForm.title" type="text" :placeholder="t('view.calendar.titlePlaceholder')" />
           </label>
           <label class="form-field">
-            <span>类型</span>
+            <span>{{ t('view.calendar.typeLabel') }}</span>
             <select v-model="createForm.eventType">
-              <option v-for="(label, key) in EVENT_TYPE_LABELS" :key="key" :value="key">{{ label }}</option>
+              <option v-for="(label, key) in eventTypeLabels" :key="key" :value="key">{{ label }}</option>
             </select>
           </label>
           <label class="form-field">
-            <span>日期 *</span>
+            <span>{{ t('view.calendar.dateField') }}</span>
             <input v-model="createForm.date" type="date" />
           </label>
           <label v-if="!createForm.isAllDay" class="form-field form-field--inline">
-            <span>开始时间</span>
+            <span>{{ t('view.calendar.startTime') }}</span>
             <input v-model="createForm.startTime" type="time" />
-            <span>结束时间</span>
+            <span>{{ t('view.calendar.endTime') }}</span>
             <input v-model="createForm.endTime" type="time" />
           </label>
           <label class="form-field form-field--checkbox">
             <input v-model="createForm.isAllDay" type="checkbox" />
-            <span>全天事件</span>
+            <span>{{ t('view.calendar.allDay') }}</span>
           </label>
           <label class="form-field">
-            <span>地点</span>
-            <input v-model="createForm.location" type="text" placeholder="可选" />
+            <span>{{ t('view.calendar.location') }}</span>
+            <input v-model="createForm.location" type="text" :placeholder="t('common.optional')" />
           </label>
           <label class="form-field">
-            <span>描述</span>
-            <textarea v-model="createForm.description" rows="2" placeholder="可选"></textarea>
+            <span>{{ t('common.description') }}</span>
+            <textarea v-model="createForm.description" rows="2" :placeholder="t('common.optional')"></textarea>
           </label>
         </div>
         <div class="modal-footer">
-          <AppButton variant="secondary" @click="showCreateModal = false">取消</AppButton>
+          <AppButton variant="secondary" @click="showCreateModal = false">{{ t('common.cancel') }}</AppButton>
           <AppButton :loading="saving" :disabled="saving" @click="submitCreate">
-            {{ saving ? '创建中…' : '创建' }}
+            {{ saving ? t('view.calendar.creating') : t('common.create') }}
           </AppButton>
         </div>
       </div>

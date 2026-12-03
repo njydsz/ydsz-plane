@@ -7,6 +7,9 @@
  */
 import { toasts, dismiss, type ToastItem } from "@/lib/toast";
 import DynamicIcon from "./DynamicIcon.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const icons: Record<ToastItem["type"], string> = {
   success: "Check",
@@ -18,42 +21,42 @@ const icons: Record<ToastItem["type"], string> = {
 
 function label(type: ToastItem["type"]): string {
   const map: Record<ToastItem["type"], string> = {
-    success: "成功",
-    error: "错误",
-    info: "提示",
-    warning: "警告",
-    loading: "处理中",
+    success: t("toast.labelSuccess"),
+    error: t("toast.labelError"),
+    info: t("toast.labelInfo"),
+    warning: t("toast.labelWarning"),
+    loading: t("toast.labelLoading"),
   };
   return map[type] ?? "";
 }
 </script>
 
 <template>
-  <div class="toast-container" aria-live="polite" aria-label="通知">
+  <div class="toast-container" aria-live="polite" :aria-label="t('toast.ariaLabel')">
     <TransitionGroup name="toast">
       <div
-        v-for="t in toasts"
-        :key="t.id"
+        v-for="toastItem in toasts"
+        :key="toastItem.id"
         class="toast"
-        :class="`toast--${t.type}`"
+        :class="`toast--${toastItem.type}`"
         role="status"
       >
         <!-- loading 类型使用 spinner -->
-        <span v-if="t.type === 'loading'" class="toast__spinner" aria-hidden="true" />
+        <span v-if="toastItem.type === 'loading'" class="toast__spinner" aria-hidden="true" />
         <!-- 普通类型使用图标 -->
-        <span v-else class="toast__icon"><DynamicIcon :name="icons[t.type]" :size="16" /></span>
+        <span v-else class="toast__icon"><DynamicIcon :name="icons[toastItem.type]" :size="16" /></span>
 
         <div class="toast__body">
-          <span class="toast__label">{{ label(t.type) }}</span>
-          <span class="toast__message">{{ t.message }}</span>
+          <span class="toast__label">{{ label(toastItem.type) }}</span>
+          <span class="toast__message">{{ toastItem.message }}</span>
         </div>
 
         <!-- loading 类型不展示关闭按钮（常驻） -->
         <button
-          v-if="t.type !== 'loading'"
+          v-if="toastItem.type !== 'loading'"
           class="toast__close"
-          aria-label="关闭"
-          @click="dismiss(t.id)"
+          :aria-label="t('common.close')"
+          @click="dismiss(toastItem.id)"
         >
           ×
         </button>

@@ -3,6 +3,10 @@
  * EmptyStateWidget - 无 widget 时的空态占位。
  * 显示引导文本和"添加 Widget"按钮。
  */
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
+
 const emit = defineEmits<{
   add: [];
 }>();
@@ -11,10 +15,10 @@ const emit = defineEmits<{
 <template>
   <div class="empty-state">
     <div class="empty-state__icon">📊</div>
-    <h3 class="empty-state__title">暂无仪表盘</h3>
-    <p class="empty-state__hint">添加 widget 来追踪项目进度、迭代燃尽与风险告警</p>
+    <h3 class="empty-state__title">{{ t("dashboard.widget.emptyState.title") }}</h3>
+    <p class="empty-state__hint">{{ t("dashboard.widget.emptyState.hint") }}</p>
     <button class="empty-state__btn" type="button" @click="emit('add')">
-      添加第一个 Widget
+      {{ t("dashboard.widget.emptyState.addFirst") }}
     </button>
   </div>
 </template>

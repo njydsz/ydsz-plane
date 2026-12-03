@@ -8,9 +8,10 @@
  *
  * 输出：通过 update:modelValue 向上抛出 PQL 字符串。
  */
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import { pqlApi, type PQLField, type PQLParseResult } from "@/api/services/pql";
+import { useTranslation } from "@/composables/useTranslation";
 
 const props = withDefaults(defineProps<{
   modelValue: string;
@@ -25,6 +26,8 @@ const emit = defineEmits<{
   (e: "update:modelValue", v: string): void;
   (e: "change", v: string): void;
 }>();
+
+const { t } = useTranslation();
 
 const mode = ref<"visual" | "text">("text");
 const raw = ref(props.modelValue);
@@ -58,16 +61,16 @@ const opOptions: Record<string, string[]> = {
   user: ["=", "!="],
 };
 
-const opLabels: Record<string, string> = {
-  "=": "等于",
-  "!=": "不等于",
-  "~": "包含",
-  ">": "大于",
-  ">=": "大于等于",
-  "<": "小于",
-  "<=": "小于等于",
-  in: "属于",
-};
+const opLabels = computed<Record<string, string>>(() => ({
+  "=": t("pql.op.eq"),
+  "!=": t("pql.op.ne"),
+  "~": t("pql.op.contains"),
+  ">": t("pql.op.gt"),
+  ">=": t("pql.op.gte"),
+  "<": t("pql.op.lt"),
+  "<=": t("pql.op.lte"),
+  in: t("pql.op.in"),
+}));
 
 function addGroup() {
   groups.value.push({
@@ -145,7 +148,7 @@ async function validate(q?: string) {
   try {
     result.value = await pqlApi.validate(props.workspaceId, query);
   } catch {
-    result.value = { valid: false, error: "校验失败", limit: 100, offset: 0 };
+    result.value = { valid: false, error: t("pql.validateFailed"), limit: 100, offset: 0 };
   } finally {
     validating.value = false;
   }
@@ -169,14 +172,14 @@ onMounted(async () => {
   if (raw.value) void validate(raw.value);
 });
 
-const examples = [
+const examples = computed<string[]>(() => [
   'state = "in_progress" AND priority = "high"',
   'assignee = me AND target_date <= "2026-12-31"',
   'type = "defect" AND severity >= 4',
-  'title ~ "登录" OR description ~ "鉴权"',
+  t("pql.exampleAuth"),
   'label in ("backend", "urgent") AND NOT state_group = "cancelled"',
   'state_group = "started" sort:updated_at desc limit:20',
-];
+]);
 
 </script>
 
@@ -189,17 +192,17 @@ const examples = [
         :class="{ 'pql__mode--active': mode === 'text' }"
         @click="mode = 'text'"
       >
-        文本
+        {{ t('pql.modeText') }}
       </button>
       <button
         class="pql__mode"
         :class="{ 'pql__mode--active': mode === 'visual' }"
         @click="mode = 'visual'"
       >
-        可视化
+        {{ t('pql.modeVisual') }}
       </button>
       <button class="pql__help" @click="showHelp = !showHelp">
-        {{ showHelp ? "收起示例" : "示例" }}
+        {{ showHelp ? t('pql.hideExamples') : t('pql.examples') }}
       </button>
     </div>
 
@@ -221,21 +224,21 @@ const examples = [
         v-model="raw"
         class="pql__textarea"
         :rows="compact ? 2 : 3"
-        placeholder='例如：state = "in_progress" AND priority = "high"'
+        :placeholder="t('pql.placeholder')"
         @input="onRawInput"
       />
-      <div v-if="validating" class="pql__status pql__status--pending">校验中...</div>
+      <div v-if="validating" class="pql__status pql__status--pending">{{ t('pql.validating') }}</div>
       <div
         v-else-if="result"
         class="pql__status"
         :class="result.valid ? 'pql__status--ok' : 'pql__status--err'"
       >
-        {{ result.valid ? "✓ 语法正确" : `✗ ${result.error}` }}
+        {{ result.valid ? t('pql.syntaxOk') : `✗ ${result.error}` }}
       </div>
       <div v-if="result?.valid && result.where_sql" class="pql__sql">
         <code>{{ result.where_sql }}</code>
         <span v-if="result.args?.length" class="pql__args">
-          参数: {{ JSON.stringify(result.args) }}
+          {{ t('pql.argsLabel') }} {{ JSON.stringify(result.args) }}
         </span>
       </div>
     </div>
@@ -243,25 +246,25 @@ const examples = [
     <!-- 可视化模式 -->
     <div v-else class="pql__visual">
       <div v-if="!groups.length" class="pql__empty">
-        尚未添加条件
-        <button class="pql__link" @click="addGroup">添加条件组</button>
+        {{ t('pql.emptyConditions') }}
+        <button class="pql__link" @click="addGroup">{{ t('pql.addGroup') }}</button>
       </div>
 
       <div v-for="(g, gi) in groups" :key="g.id" class="pql__group">
         <div class="pql__group-head">
           <select v-if="gi > 0" v-model="g.op" class="pql__select pql__select--op">
-            <option value="AND">且</option>
-            <option value="OR">或</option>
+            <option value="AND">{{ t('pql.and') }}</option>
+            <option value="OR">{{ t('pql.or') }}</option>
           </select>
-          <span v-else class="pql__group-label">条件组</span>
+          <span v-else class="pql__group-label">{{ t('pql.groupLabel') }}</span>
           <button class="pql__link pql__link--danger" @click="removeGroup(g.id)">
-            删除组
+            {{ t('pql.deleteGroup') }}
           </button>
         </div>
 
         <div v-for="c in g.conditions" :key="c.id" class="pql__cond">
           <select v-model="c.field" class="pql__select" @change="onFieldChange(c)">
-            <option value="" disabled>字段</option>
+            <option value="" disabled>{{ t('pql.fieldPlaceholder') }}</option>
             <option v-for="f in fields" :key="f.name" :value="f.name">{{ f.name }}</option>
           </select>
 
@@ -279,14 +282,14 @@ const examples = [
             v-if="fieldOf(c.field)?.type === 'user'"
             v-model="c.value"
             class="pql__input"
-            placeholder="me 或 用户名"
+            :placeholder="t('pql.userPlaceholder')"
           />
           <select
             v-else-if="fieldOf(c.field)?.type === 'enum' && fieldOf(c.field)?.values?.length"
             v-model="c.value"
             class="pql__select"
           >
-            <option value="" disabled>值</option>
+            <option value="" disabled>{{ t('pql.valuePlaceholder') }}</option>
             <option v-for="v in fieldOf(c.field)!.values" :key="v" :value="v">
               {{ v }}
             </option>
@@ -295,19 +298,19 @@ const examples = [
             v-else
             v-model="c.value"
             class="pql__input"
-            placeholder="值"
+            :placeholder="t('pql.valuePlaceholder')"
           />
 
           <button class="pql__link pql__link--danger" @click="removeCondition(g, c.id)">
-            删除
+            {{ t('pql.deleteCondition') }}
           </button>
         </div>
 
-        <button class="pql__link" @click="addCondition(g)">+ 添加条件</button>
+        <button class="pql__link" @click="addCondition(g)">{{ t('pql.addCondition') }}</button>
       </div>
 
       <button v-if="groups.length" class="pql__link" @click="addGroup">
-        + 添加条件组
+        {{ t('pql.addGroupTrailing') }}
       </button>
     </div>
   </div>

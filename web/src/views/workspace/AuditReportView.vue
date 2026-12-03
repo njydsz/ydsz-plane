@@ -8,6 +8,9 @@ import { useRoute } from "vue-router";
 
 import { auditApi, type AuditLogEntry } from "@/api/services/audit";
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
@@ -23,7 +26,7 @@ async function load() {
   try {
     logs.value = await auditApi.list(workspaceId.value, 200);
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("common.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -31,13 +34,13 @@ async function load() {
 
 function actionLabel(action: string): string {
   const map: Record<string, string> = {
-    "workspace.create": "创建工作空间",
-    "workspace.update": "更新工作空间",
-    "member.invite": "邀请成员",
-    "member.remove": "移除成员",
-    "member.role_change": "变更角色",
-    "project.create": "创建项目",
-    "project.archive": "归档项目",
+    "workspace.create": t("view.auditLog.action.workspaceCreate"),
+    "workspace.update": t("view.auditLog.action.workspaceUpdate"),
+    "member.invite": t("view.auditLog.action.memberInvite"),
+    "member.remove": t("view.auditLog.action.memberRemove"),
+    "member.role_change": t("view.auditLog.action.memberRoleChange"),
+    "project.create": t("view.auditLog.action.projectCreate"),
+    "project.archive": t("view.auditLog.action.projectArchive"),
   };
   return map[action] ?? action;
 }
@@ -52,8 +55,8 @@ onMounted(load);
 <template>
   <div class="space-y-4">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">审计日志</h1>
-      <button class="text-sm text-[var(--brand-600)] hover:underline" @click="load">刷新</button>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("view.auditLog.title") }}</h1>
+      <button class="text-sm text-[var(--brand-600)] hover:underline" @click="load">{{ t("view.auditLog.refresh") }}</button>
     </div>
 
     <div v-if="loading" class="space-y-3">
@@ -64,19 +67,19 @@ onMounted(load);
 
     <AppEmptyState
       v-else-if="logs.length === 0"
-      title="暂无审计记录"
-      description="工作空间内的关键操作将被记录在此。"
+      :title="t('view.auditLog.emptyTitle')"
+      :description="t('view.auditLog.emptyDesc')"
     />
 
     <div v-else class="overflow-hidden rounded-md border border-[var(--border-subtle)]">
       <table class="w-full text-sm">
         <thead class="bg-[var(--surface-2)] text-xs uppercase tracking-wider text-[var(--text-tertiary)]">
           <tr>
-            <th class="px-4 py-2 text-left font-medium">操作</th>
-            <th class="px-4 py-2 text-left font-medium">操作人</th>
-            <th class="px-4 py-2 text-left font-medium">对象</th>
-            <th class="hidden md:table-cell px-4 py-2 text-left font-medium">IP</th>
-            <th class="px-4 py-2 text-left font-medium">时间</th>
+            <th class="px-4 py-2 text-left font-medium">{{ t("view.auditLog.colAction") }}</th>
+            <th class="px-4 py-2 text-left font-medium">{{ t("view.auditLog.colActor") }}</th>
+            <th class="px-4 py-2 text-left font-medium">{{ t("view.auditLog.colTarget") }}</th>
+            <th class="hidden md:table-cell px-4 py-2 text-left font-medium">{{ t("view.auditLog.colIp") }}</th>
+            <th class="px-4 py-2 text-left font-medium">{{ t("view.auditLog.colTime") }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-[var(--border-subtle)]">

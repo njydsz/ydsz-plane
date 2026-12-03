@@ -403,7 +403,7 @@ func SessionAuth(cfg *config.Config, authSvc *auth.Service, rdb *redis.Client) g
 			c.Abort()
 			return
 		}
-		if len(token) > 5 && token[:5] == "reks_" {
+		if strings.HasPrefix(token, apitoken.TokenPrefix) {
 			respondError(c, errs.ErrUnauthorized)
 			c.Abort()
 			return
@@ -432,7 +432,7 @@ func APIKeyAuth(apiTokenSvc *apitoken.Service, authSvc *auth.Service, rdb *redis
 			c.Abort()
 			return
 		}
-		if len(key) < 5 || key[:5] != "reks_" {
+		if !strings.HasPrefix(key, apitoken.TokenPrefix) {
 			if uid, err := authSvc.ParseAccess(key); err == nil {
 				c.Set(CtxUserID, uid)
 				c.Set(CtxAuthKind, string(auth.PrincipalJWT))

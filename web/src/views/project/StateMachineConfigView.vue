@@ -15,8 +15,6 @@ import { useRoute } from "vue-router";
 
 import {
   stateMachineApi,
-  STATE_GROUP_LABELS,
-  TYPE_CODE_LABELS,
   type State,
   type StateGroup,
   type TransitionRule,

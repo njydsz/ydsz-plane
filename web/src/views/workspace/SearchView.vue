@@ -13,7 +13,9 @@ import {
   type SearchBookmark,
 } from "@/api/services/search";
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 
+const { t } = useTranslation();
 const route = useRoute();
 const router = useRouter();
 
@@ -36,7 +38,7 @@ async function runSearch(q: string) {
     result.value = await searchApi.searchWorkspace(workspaceId.value, { q });
     await loadHistory();
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "搜索失败";
+    error.value = err instanceof Error ? err.message : t("view.searchWorkspace.searchFailed");
   } finally {
     searching.value = false;
   }
@@ -67,11 +69,11 @@ function openItem(url?: string) {
   }
 }
 
-const GROUPS: { key: keyof SearchResponse["results"]; label: string }[] = [
-  { key: "issues", label: "需求/任务/缺陷" },
-  { key: "sprints", label: "迭代" },
-  { key: "versions", label: "版本" },
-  { key: "projects", label: "项目" },
+const GROUPS: { key: keyof SearchResponse["results"]; labelKey: string }[] = [
+  { key: "issues", labelKey: "view.searchWorkspace.groupIssue" },
+  { key: "sprints", labelKey: "view.searchWorkspace.groupSprint" },
+  { key: "versions", labelKey: "view.searchWorkspace.groupVersion" },
+  { key: "projects", labelKey: "view.searchWorkspace.groupProject" },
 ];
 
 onMounted(() => {
@@ -83,7 +85,7 @@ onMounted(() => {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">全局搜索</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("view.searchWorkspace.title") }}</h1>
     </div>
 
     <!-- 搜索框 -->
@@ -94,7 +96,7 @@ onMounted(() => {
       <input
         v-model="query"
         type="text"
-        placeholder="搜索需求/任务/缺陷、迭代、版本、项目…"
+        :placeholder="t('view.searchWorkspace.placeholder')"
         class="flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--brand-500)]"
       />
       <button
@@ -102,7 +104,7 @@ onMounted(() => {
         :disabled="searching || !query.trim()"
         class="rounded-md bg-[var(--brand-600)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand-700)] disabled:opacity-50"
       >
-        {{ searching ? "搜索中…" : "搜索" }}
+        {{ searching ? t("view.searchWorkspace.searching") : t("common.search") }}
       </button>
     </form>
 
@@ -120,7 +122,7 @@ onMounted(() => {
 
     <!-- 搜索历史 -->
     <div v-if="!result && history.length" class="flex flex-wrap gap-2">
-      <span class="text-xs text-[var(--text-tertiary)]">历史：</span>
+      <span class="text-xs text-[var(--text-tertiary)]">{{ t("view.searchWorkspace.historyLabel") }}</span>
       <button
         v-for="h in history.slice(0, 10)"
         :key="h.id"
@@ -142,13 +144,13 @@ onMounted(() => {
     <!-- 结果 -->
     <template v-else-if="result">
       <div class="text-xs text-[var(--text-tertiary)]">
-        共 {{ result.total }} 条结果（{{ result.time_ms }}ms）
+        {{ t("view.searchWorkspace.resultCount", { total: result.total, time_ms: result.time_ms }) }}
       </div>
 
       <AppEmptyState
         v-if="result.total === 0"
-        title="未找到匹配结果"
-        description="尝试更换关键词或减少过滤条件。"
+        :title="t('view.searchWorkspace.noResultsTitle')"
+        :description="t('view.searchWorkspace.noResultsDesc')"
       />
 
       <div v-else class="space-y-6">
@@ -157,7 +159,7 @@ onMounted(() => {
           :key="g.key"
         >
           <template v-if="result.results[g.key]?.length">
-            <h2 class="mb-2 text-sm font-semibold text-[var(--text-secondary)]">{{ g.label }}</h2>
+            <h2 class="mb-2 text-sm font-semibold text-[var(--text-secondary)]">{{ t(g.labelKey) }}</h2>
             <div class="space-y-1">
               <div
                 v-for="item in result.results[g.key]"
@@ -188,8 +190,8 @@ onMounted(() => {
     <!-- 初始空态 -->
     <AppEmptyState
       v-else
-      title="搜索工作空间内容"
-      description="输入关键词搜索需求/任务/缺陷、迭代、版本和项目。"
+      :title="t('view.searchWorkspace.initialTitle')"
+      :description="t('view.searchWorkspace.initialDesc')"
     />
   </div>
 </template>

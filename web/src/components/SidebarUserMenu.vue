@@ -19,6 +19,9 @@ import { useAuthStore } from "@/stores/auth";
 import { useWorkspaceStore } from "@/stores/workspace";
 import ThemeToggle from "@/components/ThemeToggle.vue";
 import DynamicIcon from "@/components/DynamicIcon.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const auth = useAuthStore();
 const wsStore = useWorkspaceStore();
@@ -111,22 +114,22 @@ onBeforeUnmount(() => document.removeEventListener("mousedown", onClickOutside))
       <div class="user-menu__divider" />
       <button class="user-menu__item" role="menuitem" @click="goToProfile">
         <span class="user-menu__item-icon">👤</span>
-        <span class="user-menu__item-label">个人设置</span>
+        <span class="user-menu__item-label">{{ t("sidebar.userMenu.profile") }}</span>
       </button>
       <button class="user-menu__item" role="menuitem" @click="goToApiTokens">
         <span class="user-menu__item-icon">🔑</span>
-        <span class="user-menu__item-label">访问令牌</span>
+        <span class="user-menu__item-label">{{ t("sidebar.userMenu.apiTokens") }}</span>
       </button>
       <div class="user-menu__divider" />
       <div class="user-menu__item user-menu__item--row">
         <span class="user-menu__item-icon">🎨</span>
-        <span class="user-menu__item-label">外观主题</span>
+        <span class="user-menu__item-label">{{ t("sidebar.userMenu.theme") }}</span>
         <ThemeToggle />
       </div>
       <div class="user-menu__divider" />
       <button class="user-menu__item user-menu__item--danger" role="menuitem" @click="handleLogout">
         <span class="user-menu__item-icon">⎋</span>
-        <span class="user-menu__item-label">退出登录</span>
+        <span class="user-menu__item-label">{{ t("sidebar.userMenu.logout") }}</span>
       </button>
     </div>
   </div>

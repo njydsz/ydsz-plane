@@ -7,6 +7,9 @@
 import { computed } from "vue";
 import type { RiskAlert } from "@/api/services/dashboard";
 import { formatRelativeTime } from "@/lib/formatTime";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   /** 告警列表 */
@@ -27,11 +30,11 @@ function severityClass(severity: RiskAlert["severity"]): string {
 
 function severityLabel(severity: RiskAlert["severity"]): string {
   const map: Record<string, string> = {
-    critical: "紧急",
-    high: "高",
-    medium: "中",
-    low: "低",
-    info: "提示",
+    critical: t("dashboard.widget.riskAlert.severity.critical"),
+    high: t("dashboard.widget.riskAlert.severity.high"),
+    medium: t("dashboard.widget.riskAlert.severity.medium"),
+    low: t("dashboard.widget.riskAlert.severity.low"),
+    info: t("dashboard.widget.riskAlert.severity.info"),
   };
   return map[severity] ?? severity;
 }
@@ -61,18 +64,18 @@ function severityLabel(severity: RiskAlert["severity"]): string {
             v-if="!alert.is_resolved"
             class="alert-card__resolve"
             type="button"
-            title="标记为已处理"
+            :title="t('dashboard.widget.riskAlert.resolveTitle')"
             @click="emit('resolve', alert.id)"
           >
-            解决
+            {{ t("dashboard.widget.riskAlert.resolve") }}
           </button>
-          <span v-else class="alert-card__resolved-tag">已处理</span>
+          <span v-else class="alert-card__resolved-tag">{{ t("dashboard.widget.riskAlert.resolved") }}</span>
         </div>
         <p class="alert-card__desc">{{ alert.description }}</p>
         <span class="alert-card__time">{{ formatRelativeTime(alert.created_at) }}</span>
       </div>
     </div>
-    <div v-else class="risk-alerts__empty">暂无告警</div>
+    <div v-else class="risk-alerts__empty">{{ t("dashboard.widget.riskAlert.empty") }}</div>
   </div>
 </template>
 

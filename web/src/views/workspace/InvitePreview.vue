@@ -9,7 +9,10 @@ import { useRoute, useRouter } from "vue-router";
 import { workspaceApi, type InvitationPreview } from "@/api/services/workspace";
 import { AppErrorState, AppSkeleton } from "@/components";
 import { useAuthStore } from "@/stores/auth";
+import { useTranslation } from "@/composables/useTranslation";
 import { toast } from "@/lib/toast";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 const router = useRouter();
@@ -28,7 +31,7 @@ async function load() {
   try {
     preview.value = await workspaceApi.previewInvitation(token);
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "邀请无效或已过期";
+    error.value = err instanceof Error ? err.message : t("view.invitePreview.invalidOrExpired");
   } finally {
     loading.value = false;
   }
@@ -39,10 +42,10 @@ async function accept() {
   accepting.value = true;
   try {
     const inv = await workspaceApi.acceptInvitation(token);
-    toast.success("已加入工作空间");
+    toast.success(t("view.invitePreview.joined"));
     router.push(`/${inv.workspace_id}/workbench`);
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "接受失败");
+    toast.error(err instanceof Error ? err.message : t("view.invitePreview.acceptFailed"));
   } finally {
     accepting.value = false;
   }
@@ -71,12 +74,12 @@ onMounted(load);
         </div>
         <div>
           <h1 class="text-xl font-bold text-[var(--text-primary)]">
-            加入「{{ preview.workspace_name }}」
+            {{ t("view.invitePreview.joinTitle", { name: preview.workspace_name }) }}
           </h1>
           <p class="mt-1 text-sm text-[var(--text-secondary)]">
-            {{ preview.inviter_name }} 邀请你以
+            {{ t("view.invitePreview.inviteBefore", { name: preview.inviter_name }) }}
             <span class="font-medium text-[var(--text-primary)]">{{ preview.role }}</span>
-            角色加入该工作空间
+            {{ t("view.invitePreview.inviteAfter") }}
           </p>
           <p class="mt-0.5 text-xs text-[var(--text-tertiary)]">
             {{ preview.email }}
@@ -89,7 +92,7 @@ onMounted(load);
             class="w-full rounded-md bg-[var(--brand-600)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand-700)] disabled:opacity-50"
             @click="accept"
           >
-            {{ accepting ? "接受中…" : "接受邀请" }}
+            {{ accepting ? t("view.invitePreview.accepting") : t("view.invitePreview.accept") }}
           </button>
         </template>
         <template v-else>
@@ -97,7 +100,7 @@ onMounted(load);
             class="w-full rounded-md bg-[var(--brand-600)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand-700)]"
             @click="router.push('/login')"
           >
-            登录后接受邀请
+            {{ t("view.invitePreview.loginToAccept") }}
           </button>
         </template>
       </div>

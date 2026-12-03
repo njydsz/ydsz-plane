@@ -12,7 +12,9 @@ import {
   type RiskAlert,
 } from "@/api/services/dashboard";
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 
+const { t } = useTranslation();
 const route = useRoute();
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
 
@@ -33,7 +35,7 @@ async function load() {
     compare.value = c ?? [];
     alerts.value = a ?? [];
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("view.workspaceDashboard.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -41,7 +43,11 @@ async function load() {
 
 function severityLabel(s: RiskAlert["severity"]): string {
   const map: Record<string, string> = {
-    info: "提示", low: "低", medium: "中", high: "高", critical: "严重",
+    info: t("view.workspaceDashboard.severityInfo"),
+    low: t("view.workspaceDashboard.severityLow"),
+    medium: t("view.workspaceDashboard.severityMedium"),
+    high: t("view.workspaceDashboard.severityHigh"),
+    critical: t("view.workspaceDashboard.severityCritical"),
   };
   return map[s] ?? s;
 }
@@ -52,8 +58,8 @@ onMounted(load);
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">仪表盘</h1>
-      <button class="text-sm text-[var(--brand-600)] hover:underline" @click="load">刷新</button>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("dashboard.title") }}</h1>
+      <button class="text-sm text-[var(--brand-600)] hover:underline" @click="load">{{ t("workbench.refresh") }}</button>
     </div>
 
     <div v-if="loading" class="space-y-3">
@@ -65,11 +71,11 @@ onMounted(load);
     <template v-else>
       <!-- 项目对比 -->
       <section>
-        <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">项目完成率</h2>
+        <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">{{ t("view.workspaceDashboard.completionTitle") }}</h2>
         <AppEmptyState
           v-if="compare.length === 0"
-          title="暂无项目"
-          description="创建项目后，各项目的完成率与缺陷统计将在此汇总。"
+          :title="t('view.workspaceDashboard.emptyCompareTitle')"
+          :description="t('view.workspaceDashboard.emptyCompareDesc')"
         />
         <div v-else class="space-y-3">
           <div
@@ -93,7 +99,7 @@ onMounted(load);
               />
             </div>
             <div class="mt-1 text-xs text-[var(--text-tertiary)]">
-              {{ p.done_issues }}/{{ p.total_issues }} 完成 · 缺陷 {{ p.defect_count }} · 进行中迭代 {{ p.active_sprint_count }}
+              {{ t("view.workspaceDashboard.statSummary", { done: p.done_issues, total: p.total_issues, defects: p.defect_count, sprints: p.active_sprint_count }) }}
             </div>
           </div>
         </div>
@@ -101,11 +107,11 @@ onMounted(load);
 
       <!-- 风险告警 -->
       <section>
-        <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">风险告警</h2>
+        <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">{{ t("view.workspaceDashboard.alertsTitle") }}</h2>
         <AppEmptyState
           v-if="alerts.length === 0"
-          title="暂无告警"
-          description="当前没有需要关注的风险。"
+          :title="t('view.workspaceDashboard.emptyAlertTitle')"
+          :description="t('view.workspaceDashboard.emptyAlertDesc')"
         />
         <div v-else class="space-y-2">
           <div

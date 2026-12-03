@@ -1,4 +1,14 @@
-﻿<script setup lang="ts">
+﻿<script lang="ts">
+/**
+ * 项目自定义字段模式缓存（模块级，跨详情页实例复用，避免重复请求）。
+ */
+const customFieldSchemaCache: {
+  key: string;
+  value: import("@/lib/customFields").ProjectFieldSchema | null;
+} = { key: "", value: null };
+</script>
+
+<script setup lang="ts">
 /**
  * 需求/任务/缺陷详情页 — 展示描述、状态流转、活动日志与工时记录。
  */
@@ -10,6 +20,16 @@ import { issueApi, type Issue, type IssueActivity, type State, type TimeLog } fr
 import { workspaceApi, type Workspace, type Member } from "@/api/services/workspace";
 import { versionApi, type Version } from "@/api/services/version";
 import { attachmentApi, type Attachment } from "@/api/services/attachment";
+import { workItemTypeApi, type WorkItemTypeProperty } from "@/api/services/workitemtype";
+import {
+  fetchProjectFieldSchema,
+  propertiesOfCode,
+  valuesMapOf,
+  parseFieldValue,
+  serializeFieldValue,
+  parseOptions,
+  type ProjectFieldSchema,
+} from "@/lib/customFields";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores/auth";
 import { useWorkspaceStore } from "@/stores/workspace";
@@ -79,6 +99,129 @@ const versions = ref<Version[]>([]);
 const versionsLoading = ref(false);
 const members = ref<Member[]>([]);
 const membersLoading = ref(false);
+
+// --- 自定义字段（EAV） ---
+const customFieldSchema = ref<ProjectFieldSchema | null>(null);
+const customFieldProps = computed(() =>
+  propertiesOfCode(customFieldSchema.value, issue.value?.type_code ?? ""),
+);
+const customDrafts = ref<Record<number, unknown>>({});
+const customErrors = ref<Record<number, string>>({});
+const customFieldsError = ref("");
+const savingCustomFieldId = ref<number | null>(null);
+
+/** 文本类控件统一走原生 input，其余按类型分支渲染。 */
+function isInputControl(fieldType: string): boolean {
+  return ["text", "url", "date", "number"].includes(fieldType);
+}
+
+function inputTypeOf(fieldType: string): string {
+  if (fieldType === "number") return "number";
+  if (fieldType === "date") return "date";
+  if (fieldType === "url") return "url";
+  return "text";
+}
+
+function multiValue(prop: WorkItemTypeProperty): string[] {
+  const v = customDrafts.value[prop.id];
+  return Array.isArray(v) ? (v as string[]) : [];
+}
+
+function hasCustomValue(prop: WorkItemTypeProperty, value: unknown): boolean {
+  if (prop.field_type === "checkbox") return true;
+  if (prop.field_type === "multiselect") return Array.isArray(value) && value.length > 0;
+  return value != null && String(value).trim() !== "";
+}
+
+/** 只读态展示值：按字段类型格式化，空值统一占位符。 */
+function displayCustomValue(prop: WorkItemTypeProperty): string {
+  const v = customDrafts.value[prop.id];
+  switch (prop.field_type) {
+    case "checkbox":
+      return v ? t("customField.yes") : t("customField.no");
+    case "multiselect":
+      return multiValue(prop).length > 0 ? multiValue(prop).join(", ") : t("view.list.emptyCell");
+    default:
+      return v == null || v === "" ? t("view.list.emptyCell") : String(v);
+  }
+}
+
+function toggleMulti(prop: WorkItemTypeProperty, opt: string, ev: Event) {
+  const checked = (ev.target as HTMLInputElement).checked;
+  const cur = multiValue(prop);
+  const idx = cur.indexOf(opt);
+  if (checked && idx < 0) cur.push(opt);
+  if (!checked && idx >= 0) cur.splice(idx, 1);
+  customDrafts.value[prop.id] = cur;
+}
+
+/** 拉取项目属性模式 + 当前工作项的属性值，并初始化本地草稿。 */
+async function loadCustomFields(iss: Issue) {
+  if (!ws.value) return;
+  customFieldsError.value = "";
+  try {
+    const key = `${ws.value.id}:${props.projectId}`;
+    if (customFieldSchemaCache.key !== key || !customFieldSchemaCache.value) {
+      customFieldSchemaCache.value = await fetchProjectFieldSchema(ws.value.id, props.projectId);
+      customFieldSchemaCache.key = key;
+    }
+    const schema = customFieldSchemaCache.value;
+    customFieldSchema.value = schema;
+
+    const propsList = propertiesOfCode(schema, iss.type_code);
+    if (propsList.length === 0) {
+      customDrafts.value = {};
+      customErrors.value = {};
+      return;
+    }
+    const type = schema.codeToType.get(iss.type_code);
+    if (!type) {
+      customDrafts.value = {};
+      return;
+    }
+    const res = await workItemTypeApi.getValues(ws.value.id, props.projectId, type.id, iss.id);
+    const vals = valuesMapOf(res.items);
+    const drafts: Record<number, unknown> = {};
+    for (const p of propsList) drafts[p.id] = parseFieldValue(p.field_type, vals.get(p.id));
+    customDrafts.value = drafts;
+    customErrors.value = {};
+  } catch (e: unknown) {
+    customFieldsError.value = e instanceof Error ? e.message : t("customField.loadFailed");
+  }
+}
+
+/** 逐条保存单个自定义属性值。 */
+async function saveCustomField(prop: WorkItemTypeProperty) {
+  if (!ws.value || !issue.value || savingCustomFieldId.value !== null) return;
+  const type = customFieldSchema.value?.codeToType.get(issue.value.type_code);
+  if (!type) return;
+  const draft = customDrafts.value[prop.id];
+  if (prop.required && !hasCustomValue(prop, draft)) {
+    customErrors.value[prop.id] = t("customField.requiredMissing");
+    toast.error(customErrors.value[prop.id]);
+    return;
+  }
+
+  savingCustomFieldId.value = prop.id;
+  delete customErrors.value[prop.id];
+  try {
+    const value = serializeFieldValue(prop.field_type, draft);
+    await workItemTypeApi.setValue(ws.value.id, props.projectId, type.id, {
+      property_id: prop.id,
+      work_item_id: issue.value.id,
+      work_item_type: issue.value.type_code,
+      value,
+    });
+    customDrafts.value[prop.id] = parseFieldValue(prop.field_type, value);
+    toast.success(t("customField.saveSuccess"));
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : t("customField.saveFailed");
+    customErrors.value[prop.id] = msg;
+    toast.error(msg);
+  } finally {
+    savingCustomFieldId.value = null;
+  }
+}
 
 // --- 行内编辑 ---
 const editField = ref<string | null>(null);
@@ -270,6 +413,8 @@ async function load() {
     issue.value = iss;
     states.value = st;
     activities.value = acts.results;
+    // 自定义字段（EAV）独立加载，失败不影响主内容
+    void loadCustomFields(iss);
     // 缺陷类型才需要版本 / 成员下拉数据
     if (iss.type_code === "defect") {
       loadVersions();
@@ -713,6 +858,69 @@ onMounted(() => {
               {{ t('view.issueDetail.detail.delayReasonPrefix') }} <strong>{{ delayReasonLabel(issue.delay_reason) }}</strong>
             </span>
           </template>
+        </div>
+
+        <!-- 自定义字段（EAV） -->
+        <div v-if="customFieldProps.length > 0" class="issue-detail__section">
+          <h3>{{ t('customField.sectionTitle') }}</h3>
+          <div v-if="customFieldsError" class="form-error">{{ customFieldsError }}</div>
+          <div class="issue-detail__fields">
+            <div v-for="prop in customFieldProps" :key="prop.id" class="field-row">
+              <span class="field-label">
+                {{ prop.name }}
+                <span v-if="prop.required" class="custom-field__required" :title="t('customField.required')">*</span>
+              </span>
+              <div class="field-value field-value--grow">
+                <span v-if="!canEditIssue" class="custom-field__readonly">{{ displayCustomValue(prop) }}</span>
+                <template v-else>
+                  <input
+                    v-if="isInputControl(prop.field_type)"
+                    class="custom-field__control"
+                    :type="inputTypeOf(prop.field_type)"
+                    v-model="customDrafts[prop.id]"
+                  />
+                  <select
+                    v-else-if="prop.field_type === 'select'"
+                    v-model="customDrafts[prop.id]"
+                    class="custom-field__control custom-field__select"
+                  >
+                    <option value="">{{ t('view.issueDetail.detail.unset') }}</option>
+                    <option v-for="opt in parseOptions(prop.options)" :key="opt" :value="opt">{{ opt }}</option>
+                  </select>
+                  <div v-else-if="prop.field_type === 'multiselect'" class="custom-field__options">
+                    <label v-for="opt in parseOptions(prop.options)" :key="opt" class="custom-field__option">
+                      <input
+                        type="checkbox"
+                        class="custom-field__checkbox"
+                        :checked="multiValue(prop).includes(opt)"
+                        @change="toggleMulti(prop, opt, $event)"
+                      />
+                      {{ opt }}
+                    </label>
+                    <span v-if="parseOptions(prop.options).length === 0" class="text-muted">—</span>
+                  </div>
+                  <input
+                    v-else-if="prop.field_type === 'checkbox'"
+                    type="checkbox"
+                    class="custom-field__checkbox"
+                    v-model="customDrafts[prop.id]"
+                  />
+                  <div class="custom-field__actions">
+                    <AppButton
+                      size="sm"
+                      variant="secondary"
+                      :loading="savingCustomFieldId === prop.id"
+                      :disabled="savingCustomFieldId !== null"
+                      @click="saveCustomField(prop)"
+                    >
+                      {{ savingCustomFieldId === prop.id ? t('view.detail.saving') : t('common.save') }}
+                    </AppButton>
+                    <span v-if="customErrors[prop.id]" class="form-error">{{ customErrors[prop.id] }}</span>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- 关注栏 -->
@@ -1467,6 +1675,59 @@ onMounted(() => {
 .field-row--editable .field-value {
   display: flex;
   align-items: flex-start;
+}
+
+/* 自定义字段（EAV） */
+.custom-field__required {
+  color: var(--danger-500);
+  margin-left: 2px;
+}
+
+.custom-field__readonly {
+  color: var(--text-secondary);
+}
+
+.custom-field__control {
+  width: 100%;
+  max-width: 360px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-primary);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+
+.custom-field__select {
+  cursor: pointer;
+}
+
+.custom-field__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.custom-field__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.custom-field__checkbox {
+  cursor: pointer;
+}
+
+.custom-field__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 .editable--textarea {

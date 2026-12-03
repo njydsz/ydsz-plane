@@ -315,7 +315,7 @@ async function submitEdit() {
 
 /* ---- 删除 ---- */
 async function handleDelete(comment: PageComment) {
-  if (!await confirm({ title: "删除评论", message: t("pageComment.deleteConfirm"), confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("pageComment.deleteTitle"), message: t("pageComment.deleteConfirm"), confirmText: t("pageComment.delete"), variant: "danger" })) return;
   try {
     await pageCommentApi.remove(props.workspaceId, comment.id);
     toast.success(t("pageComment.deleteSuccess"));

@@ -480,6 +480,36 @@ const router = createRouter({
             projectId: Number(route.params.projectId),
           }),
         },
+        // 测试用例
+        {
+          path: ":workspaceId(\\d+)/projects/:projectId/test-cases",
+          name: "project-test-cases",
+          component: () => import("@/views/project/TestCaseListView.vue"),
+          props: (route) => ({
+            workspaceId: Number(route.params.workspaceId),
+            projectId: Number(route.params.projectId),
+          }),
+        },
+        // 测试执行
+        {
+          path: ":workspaceId(\\d+)/projects/:projectId/test-runs",
+          name: "project-test-runs",
+          component: () => import("@/views/project/TestRunListView.vue"),
+          props: (route) => ({
+            workspaceId: Number(route.params.workspaceId),
+            projectId: Number(route.params.projectId),
+          }),
+        },
+        // 工时汇总/负载报表
+        {
+          path: ":workspaceId(\\d+)/projects/:projectId/timesheet",
+          name: "project-timesheet",
+          component: () => import("@/views/project/TimesheetView.vue"),
+          props: (route) => ({
+            workspaceId: Number(route.params.workspaceId),
+            projectId: Number(route.params.projectId),
+          }),
+        },
         // S11 效能度量
         {
           path: ":workspaceId(\\d+)/projects/:projectId/metrics",

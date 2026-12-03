@@ -6,7 +6,7 @@
   <Teleport to="body">
     <Transition name="cp-overlay">
       <div v-if="open" class="cp-overlay" @click.self="close">
-        <div class="cp-dialog" role="dialog" aria-modal="true" aria-label="命令面板">
+        <div class="cp-dialog" role="dialog" aria-modal="true" :aria-label="t('commandPalette.ariaLabel')">
           <!-- 输入区 -->
           <div class="cp-input-wrap">
             <kbd class="cp-input-kbd">⌘K</kbd>
@@ -15,7 +15,7 @@
               ref="inputRef"
               v-model="query"
               class="cp-input"
-              :placeholder="mode === 'search' ? '搜索需求/任务/缺陷、迭代、版本、项目...' : '输入命令或搜索...'"
+              :placeholder="mode === 'search' ? t('commandPalette.placeholderSearch') : t('commandPalette.placeholderCommand')"
               @keydown.esc="close"
               @keydown.enter="handleEnter"
               @keydown.down.prevent="moveDown"
@@ -31,7 +31,7 @@
             <template v-if="!query.trim() && mode === 'command'">
               <!-- 最近访问分组 -->
               <div v-if="recentItemsInWs.length > 0" class="cp-group">
-                <div class="cp-group-title">最近访问</div>
+                <div class="cp-group-title">{{ t('commandPalette.recentGroup') }}</div>
                 <div
                   v-for="(item, idx) in recentItemsInWs.slice(0, 5)"
                   :key="'recent-' + item.type + '-' + item.id"
@@ -66,7 +66,7 @@
 
               <!-- 最近使用命令分组 -->
               <div v-if="recentCommands.length > 0" class="cp-group">
-                <div class="cp-group-title">最近使用</div>
+                <div class="cp-group-title">{{ t('commandPalette.recentCommandsGroup') }}</div>
                 <div
                   v-for="(cmd, idx) in recentCommands.slice(0, RECENT_SHOW)"
                   :key="'recent-cmd-' + cmd.id"
@@ -88,14 +88,14 @@
             <template v-else>
               <!-- Loading -->
               <div v-if="store.loading" class="cp-status">
-                <span class="cp-spinner" />搜索中...
+                <span class="cp-spinner" />{{ t('commandPalette.searching') }}
               </div>
 
               <!-- Results -->
               <template v-else-if="store.results">
                 <!-- issues -->
                 <div v-if="store.results.results.issues?.length" class="cp-group">
-                  <div class="cp-group-title">需求/任务/缺陷</div>
+                  <div class="cp-group-title">{{ t('commandPalette.search.groupIssue') }}</div>
                   <div
                     v-for="(item, idx) in store.results.results.issues"
                     :key="'issue-' + item.id"
@@ -113,7 +113,7 @@
 
                 <!-- sprints -->
                 <div v-if="store.results.results.sprints?.length" class="cp-group">
-                  <div class="cp-group-title">迭代</div>
+                  <div class="cp-group-title">{{ t('commandPalette.search.groupSprint') }}</div>
                   <div
                     v-for="(item, idx) in store.results.results.sprints"
                     :key="'sprint-' + item.id"
@@ -131,7 +131,7 @@
 
                 <!-- versions -->
                 <div v-if="store.results.results.versions?.length" class="cp-group">
-                  <div class="cp-group-title">版本</div>
+                  <div class="cp-group-title">{{ t('commandPalette.search.groupVersion') }}</div>
                   <div
                     v-for="(item, idx) in store.results.results.versions"
                     :key="'version-' + item.id"
@@ -149,7 +149,7 @@
 
                 <!-- projects -->
                 <div v-if="store.results.results.projects?.length" class="cp-group">
-                  <div class="cp-group-title">项目</div>
+                  <div class="cp-group-title">{{ t('commandPalette.search.groupProject') }}</div>
                   <div
                     v-for="(item, idx) in store.results.results.projects"
                     :key="'project-' + item.id"
@@ -161,29 +161,29 @@
                     <span class="cp-item-icon" style="background: var(--extended-color-indigo-50);">📁</span>
                     <!-- eslint-disable-next-line vue/no-v-html -- highlight 由服务端 ts_headline 生成，内容已转义 -->
                     <span class="cp-item-label" v-html="item.highlight || item.name" />
-                    <span class="cp-item-meta">{{ item.identifier ?? '项目' }}</span>
+                    <span class="cp-item-meta">{{ item.identifier ?? t('commandPalette.type.project') }}</span>
                   </div>
                 </div>
 
                 <!-- 空结果 -->
                 <div v-if="isEmpty && !store.loading" class="cp-status">
                   <span class="cp-status-icon">🔍</span>
-                  未找到与「{{ query }}」相关的结果
+                  {{ t('commandPalette.emptyResult', { query }) }}
                 </div>
               </template>
 
               <!-- 无搜索词提示 -->
               <div v-else-if="query.trim() && !store.loading && !store.results" class="cp-status">
-                输入关键字搜索需求/任务/缺陷、迭代、版本、项目...
+                {{ t('commandPalette.searchHint') }}
               </div>
             </template>
           </div>
 
           <!-- 底部 hint -->
           <div class="cp-footer">
-            <span><kbd>↑</kbd><kbd>↓</kbd> 导航</span>
-            <span><kbd>↵</kbd> 确认</span>
-            <span><kbd>ESC</kbd> 关闭</span>
+            <span><kbd>↑</kbd><kbd>↓</kbd> {{ t('commandPalette.footerNavigate') }}</span>
+            <span><kbd>↵</kbd> {{ t('commandPalette.footerConfirm') }}</span>
+            <span><kbd>ESC</kbd> {{ t('commandPalette.footerClose') }}</span>
           </div>
         </div>
       </div>
@@ -197,10 +197,12 @@ import { useRouter, useRoute } from "vue-router"
 import { useSearchStore } from "@/stores/search"
 import { useWorkspaceStore } from "@/stores/workspace"
 import { useRecentVisitedStore } from "@/stores/recent-visited"
+import { useTranslation } from "@/composables/useTranslation"
 
 // ---------------------------------------------------------------------------
 //  Router / Store
 // ---------------------------------------------------------------------------
+const { t } = useTranslation()
 const router = useRouter()
 const route = useRoute()
 const store = useSearchStore()
@@ -222,7 +224,7 @@ const recentItemsInWs = computed(() =>
 // ---------------------------------------------------------------------------
 const query = ref("")
 const inputRef = ref<HTMLInputElement | null>(null)
-const selectedGroup = ref("Jump")
+const selectedGroup = ref(t("commandPalette.group.jump"))
 const selectedIdx = ref(-1)
 const mode = ref<"command" | "search">("command")
 
@@ -261,25 +263,25 @@ const commandGroups = computed<CommandGroupDef[]>(() => {
 
   const groups: CommandGroupDef[] = [
     {
-      title: "跳转",
+      title: t("commandPalette.group.jump"),
       commands: [
         {
           id: "go-home",
-          label: "工作台",
+          label: t("commandPalette.cmd.home"),
           icon: "🏠",
           iconBg: "var(--brand-50)",
           action: () => router.push(`/${wsId}`),
         },
         {
           id: "go-projects",
-          label: "项目列表",
+          label: t("commandPalette.cmd.projects"),
           icon: "📁",
           iconBg: "var(--brand-50)",
           action: () => router.push(`/${wsId}/projects`),
         },
         {
           id: "go-search",
-          label: "全局搜索",
+          label: t("commandPalette.cmd.globalSearch"),
           icon: "🔍",
           iconBg: "var(--neutral-200)",
           shortcut: "Ctrl+K",
@@ -287,21 +289,21 @@ const commandGroups = computed<CommandGroupDef[]>(() => {
         },
         {
           id: "go-notifications",
-          label: "通知中心",
+          label: t("commandPalette.cmd.notifications"),
           icon: "🔔",
           iconBg: "var(--amber-50)",
           action: () => router.push(`/${wsId}/notifications`),
         },
         {
           id: "go-workbench",
-          label: "我的工作台",
+          label: t("commandPalette.cmd.workbench"),
           icon: "📋",
           iconBg: "var(--extended-color-indigo-50)",
           action: () => router.push(`/${wsId}/workbench`),
         },
         {
           id: "go-settings",
-          label: "工作空间设置",
+          label: t("commandPalette.cmd.workspaceSettings"),
           icon: "⚙️",
           iconBg: "var(--neutral-200)",
           action: () => router.push(`/${wsId}/settings`),
@@ -313,30 +315,30 @@ const commandGroups = computed<CommandGroupDef[]>(() => {
   // 项目上下文命令（进入项目后展示项目级视图跳转）
   if (projectId) {
     groups.push({
-      title: "项目",
+      title: t("commandPalette.group.project"),
       commands: [
-        { id: "pj-dashboard", label: "项目仪表盘", icon: "📊", iconBg: "var(--brand-50)", action: () => router.push(`/${wsId}/projects/${projectId}/dashboard`) },
-        { id: "pj-board", label: "看板视图", icon: "🗂️", iconBg: "var(--brand-50)", action: () => router.push(`/${wsId}/projects/${projectId}/board`) },
-        { id: "pj-list", label: "列表视图", icon: "📃", iconBg: "var(--brand-50)", action: () => router.push(`/${wsId}/projects/${projectId}/list`) },
-        { id: "pj-sprints", label: "迭代列表", icon: "🏃", iconBg: "var(--extended-color-purple-50)", action: () => router.push(`/${wsId}/projects/${projectId}/sprints`) },
-        { id: "pj-versions", label: "版本管理", icon: "🏷️", iconBg: "var(--extended-color-emerald-50)", action: () => router.push(`/${wsId}/projects/${projectId}/versions`) },
-        { id: "pj-pages", label: "项目文档", icon: "📄", iconBg: "var(--amber-50)", action: () => router.push(`/${wsId}/projects/${projectId}/pages`) },
-        { id: "pj-gantt", label: "甘特图", icon: "📈", iconBg: "var(--extended-color-indigo-50)", action: () => router.push(`/${wsId}/projects/${projectId}/gantt`) },
-        { id: "pj-calendar", label: "日历视图", icon: "📅", iconBg: "var(--brand-50)", action: () => router.push(`/${wsId}/projects/${projectId}/calendar`) },
-        { id: "pj-metrics", label: "效能度量", icon: "📉", iconBg: "var(--extended-color-cyan-50)", action: () => router.push(`/${wsId}/projects/${projectId}/metrics`) },
-        { id: "pj-analytics", label: "缺陷分析", icon: "🐞", iconBg: "var(--danger-50)", action: () => router.push(`/${wsId}/projects/${projectId}/analytics`) },
-        { id: "pj-automation", label: "自动化规则", icon: "🤖", iconBg: "var(--extended-color-purple-50)", action: () => router.push(`/${wsId}/projects/${projectId}/automation`) },
-        { id: "pj-settings", label: "项目设置", icon: "⚙️", iconBg: "var(--neutral-200)", action: () => router.push(`/${wsId}/projects/${projectId}/settings`) },
+        { id: "pj-dashboard", label: t("commandPalette.cmd.pjDashboard"), icon: "📊", iconBg: "var(--brand-50)", action: () => router.push(`/${wsId}/projects/${projectId}/dashboard`) },
+        { id: "pj-board", label: t("commandPalette.cmd.pjBoard"), icon: "🗂️", iconBg: "var(--brand-50)", action: () => router.push(`/${wsId}/projects/${projectId}/board`) },
+        { id: "pj-list", label: t("commandPalette.cmd.pjList"), icon: "📃", iconBg: "var(--brand-50)", action: () => router.push(`/${wsId}/projects/${projectId}/list`) },
+        { id: "pj-sprints", label: t("commandPalette.cmd.pjSprints"), icon: "🏃", iconBg: "var(--extended-color-purple-50)", action: () => router.push(`/${wsId}/projects/${projectId}/sprints`) },
+        { id: "pj-versions", label: t("commandPalette.cmd.pjVersions"), icon: "🏷️", iconBg: "var(--extended-color-emerald-50)", action: () => router.push(`/${wsId}/projects/${projectId}/versions`) },
+        { id: "pj-pages", label: t("commandPalette.cmd.pjPages"), icon: "📄", iconBg: "var(--amber-50)", action: () => router.push(`/${wsId}/projects/${projectId}/pages`) },
+        { id: "pj-gantt", label: t("commandPalette.cmd.pjGantt"), icon: "📈", iconBg: "var(--extended-color-indigo-50)", action: () => router.push(`/${wsId}/projects/${projectId}/gantt`) },
+        { id: "pj-calendar", label: t("commandPalette.cmd.pjCalendar"), icon: "📅", iconBg: "var(--brand-50)", action: () => router.push(`/${wsId}/projects/${projectId}/calendar`) },
+        { id: "pj-metrics", label: t("commandPalette.cmd.pjMetrics"), icon: "📉", iconBg: "var(--extended-color-cyan-50)", action: () => router.push(`/${wsId}/projects/${projectId}/metrics`) },
+        { id: "pj-analytics", label: t("commandPalette.cmd.pjAnalytics"), icon: "🐞", iconBg: "var(--danger-50)", action: () => router.push(`/${wsId}/projects/${projectId}/analytics`) },
+        { id: "pj-automation", label: t("commandPalette.cmd.pjAutomation"), icon: "🤖", iconBg: "var(--extended-color-purple-50)", action: () => router.push(`/${wsId}/projects/${projectId}/automation`) },
+        { id: "pj-settings", label: t("commandPalette.cmd.pjSettings"), icon: "⚙️", iconBg: "var(--neutral-200)", action: () => router.push(`/${wsId}/projects/${projectId}/settings`) },
       ],
     })
   }
 
   groups.push({
-    title: "创建",
+    title: t("commandPalette.group.create"),
     commands: [
       {
         id: "create-issue",
-        label: "创建需求/任务/缺陷",
+        label: t("commandPalette.cmd.createIssue"),
         icon: "✏️",
         iconBg: "var(--brand-50)",
         shortcut: "C",
@@ -351,14 +353,14 @@ const commandGroups = computed<CommandGroupDef[]>(() => {
       },
       {
         id: "create-project",
-        label: "创建项目",
+        label: t("commandPalette.cmd.createProject"),
         icon: "📂",
         iconBg: "var(--extended-color-emerald-50)",
         action: () => window.dispatchEvent(new CustomEvent("command:create-project")),
       },
       {
         id: "create-sprint",
-        label: "创建迭代",
+        label: t("commandPalette.cmd.createSprint"),
         icon: "🏃",
         iconBg: "var(--extended-color-purple-50)",
         action: () => window.dispatchEvent(new CustomEvent("command:create-sprint")),
@@ -368,12 +370,12 @@ const commandGroups = computed<CommandGroupDef[]>(() => {
 
   // 设置分组（工作空间级设置入口）
   groups.push({
-    title: "设置",
+    title: t("commandPalette.group.settings"),
     commands: [
-      { id: "st-webhooks", label: "Webhook 集成", icon: "🔗", iconBg: "var(--neutral-200)", action: () => router.push(`/${wsId}/settings/webhooks`) },
-      { id: "st-notifications", label: "通知偏好", icon: "🔔", iconBg: "var(--brand-50)", action: () => router.push(`/${wsId}/settings/notifications`) },
-      { id: "st-audit", label: "审计日志", icon: "🛡️", iconBg: "var(--extended-color-indigo-50)", action: () => router.push(`/${wsId}/audit-logs`) },
-      { id: "st-apikeys", label: "API Token", icon: "🗝️", iconBg: "var(--danger-50)", action: () => router.push({ path: `/${wsId}/settings`, query: { tab: "api-tokens" } }) },
+      { id: "st-webhooks", label: t("commandPalette.cmd.stWebhooks"), icon: "🔗", iconBg: "var(--neutral-200)", action: () => router.push(`/${wsId}/settings/webhooks`) },
+      { id: "st-notifications", label: t("commandPalette.cmd.stNotifications"), icon: "🔔", iconBg: "var(--brand-50)", action: () => router.push(`/${wsId}/settings/notifications`) },
+      { id: "st-audit", label: t("commandPalette.cmd.stAudit"), icon: "🛡️", iconBg: "var(--extended-color-indigo-50)", action: () => router.push(`/${wsId}/audit-logs`) },
+      { id: "st-apikeys", label: t("commandPalette.cmd.stApikeys"), icon: "🗝️", iconBg: "var(--danger-50)", action: () => router.push({ path: `/${wsId}/settings`, query: { tab: "api-tokens" } }) },
     ],
   })
 
@@ -608,13 +610,13 @@ function goToRecent(item: import("@/stores/recent-visited").RecentItem) {
   close()
 }
 
-/** 类型 → 中文标签 */
+/** 类型 → 标签 */
 function typeLabel(type: string): string {
   const map: Record<string, string> = {
-    issue: "需求/任务/缺陷",
-    sprint: "迭代",
-    version: "版本",
-    project: "项目",
+    issue: t("commandPalette.type.issue"),
+    sprint: t("commandPalette.type.sprint"),
+    version: t("commandPalette.type.version"),
+    project: t("commandPalette.type.project"),
   }
   return map[type] ?? type
 }
@@ -634,7 +636,7 @@ function handleEnter() {
 // ---------------------------------------------------------------------------
 function handleInput() {
   selectedIdx.value = -1
-  selectedGroup.value = "Jump"
+  selectedGroup.value = t("commandPalette.group.jump")
 
   // Mode switching based on query
   if (query.value.trim()) {
@@ -669,7 +671,7 @@ function close() {
   store.clear()
   query.value = ""
   selectedIdx.value = -1
-  selectedGroup.value = "Jump"
+  selectedGroup.value = t("commandPalette.group.jump")
   mode.value = "command"
 }
 
@@ -678,7 +680,7 @@ watch(open, (val) => {
     query.value = ""
     mode.value = "command"
     selectedIdx.value = -1
-    selectedGroup.value = "Jump"
+    selectedGroup.value = t("commandPalette.group.jump")
     loadRecentCommands()
     nextTick(() => inputRef.value?.focus())
   }
@@ -700,7 +702,7 @@ function handleKeydown(e: KeyboardEvent) {
       e.preventDefault()
       mode.value = "command"
       // Set filter to show create commands
-      selectedGroup.value = "创建"
+      selectedGroup.value = t("commandPalette.group.create")
       selectedIdx.value = 0
       // Open palette if not open
       if (!store.open) store.toggle()

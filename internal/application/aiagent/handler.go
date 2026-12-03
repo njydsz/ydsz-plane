@@ -2,7 +2,9 @@
 package aiagent
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -19,6 +21,8 @@ type HandlerDeps struct {
 	LLM *LLMBridge
 	// RunSvc 可选；提供 Run 生命周期查询。
 	RunSvc *RunService
+	// Audit 可选审计回调：AI 动作审批/执行事件（action=ai.action_approve|reject|execute）。
+	Audit func(ctx context.Context, userID int64, action, target string, detail map[string]any)
 }
 
 // Handler Gin handler 集合。
@@ -58,9 +62,26 @@ func (h *Handler) Register(r *gin.RouterGroup) {
 	act.POST("/:action_id/approve", h.ApproveAction)
 	act.POST("/:action_id/reject", h.RejectAction)
 	act.POST("/:action_id/execute", h.ExecuteAction)
+
+	// Run 可观测性
+	runs := r.Group("/ai/runs")
+	runs.GET("", h.ListRuns)
+	runs.GET("/:run_id", h.GetRun)
+	runs.GET("/:run_id/steps", h.ListRunSteps)
+	runs.POST("/:run_id/stop", h.StopRun)
 }
 
 // --- helpers ---
+
+// isExecutableActionType 执行器实际支持的动作白名单（与 Service.ExecuteAction 的 switch 保持一致）。
+func isExecutableActionType(t ActionType) bool {
+	switch t {
+	case ActionCreateWorkItem, ActionUpdateWorkItem, ActionUpdateState, ActionAssign,
+		ActionAddComment, ActionLogTime, ActionCreateModule, ActionCreateCycle, ActionDeleteWorkItem:
+		return true
+	}
+	return false
+}
 
 func (h *Handler) fail(c *gin.Context, err error) {
 	switch err {
@@ -478,7 +499,9 @@ func (h *Handler) Chat(c *gin.Context) {
 		return
 	}
 
-	// 6. 持久化 assistant 回复
+	// 6. 持久化 assistant 回复。
+	// 注意：LLMBridge 的工具由 Registry 在桥接层即时执行（含结果回填），此处不再额外生成待批准动作；
+	// 需要「先确认后执行」的动作走 /ai/actions 的 approve → execute 流程。
 	assistantMsg, err := h.d.Svc.AppendMessage(ctx, conversationID, "assistant", result.FinalText, nil)
 	if err != nil {
 		h.fail(c, err)
@@ -548,6 +571,10 @@ func (h *Handler) ApproveAction(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
+	if h.d.Audit != nil {
+		h.d.Audit(c.Request.Context(), c.GetInt64(middleware.CtxUserID), "ai.action_approve", fmt.Sprintf("action:%d", a.ID),
+			map[string]any{"action_type": a.Type})
+	}
 	c.JSON(http.StatusOK, a)
 }
 
@@ -564,6 +591,10 @@ func (h *Handler) RejectAction(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
+	if h.d.Audit != nil {
+		h.d.Audit(c.Request.Context(), c.GetInt64(middleware.CtxUserID), "ai.action_reject", fmt.Sprintf("action:%d", a.ID),
+			map[string]any{"action_type": a.Type})
+	}
 	c.JSON(http.StatusOK, a)
 }
 
@@ -575,27 +606,30 @@ func (h *Handler) RejectAction(c *gin.Context) {
 //	@Success		200	{object}	AIAction
 //	@Router			/ai/actions/{action_id}/execute [post]
 func (h *Handler) ExecuteAction(c *gin.Context) {
-	actions, err := h.d.Svc.ListPendingActions(c.Request.Context(), 0)
-	if err == nil {
-		for _, a := range actions {
-			if a.ID == paramInt(c, "action_id") {
-				res, eerr := h.d.Svc.ExecuteAction(c.Request.Context(), a, c.GetInt64(middleware.CtxUserID))
-				if eerr != nil {
-					h.fail(c, eerr)
-					return
-				}
-				c.JSON(http.StatusOK, res)
-				return
-			}
-		}
-	}
-	// 回退：直接按 ID 查询并执行
-	a, err := h.d.Svc.getActionByID(c.Request.Context(), paramInt(c, "action_id"))
+	actionID := paramInt(c, "action_id")
+	// 仅允许执行「已批准」的动作：彻底去掉按 ID 直接执行的回退，防止绕过人工确认。
+	a, err := h.d.Svc.getActionByID(c.Request.Context(), actionID)
 	if err != nil {
 		h.fail(c, err)
 		return
 	}
-	res, err := h.d.Svc.ExecuteAction(c.Request.Context(), a, c.GetInt64(middleware.CtxUserID))
+	if a.Status != ActionStatusApproved {
+		c.JSON(http.StatusConflict, gin.H{"error": "action must be approved before execution", "status": a.Status})
+		return
+	}
+	if !isExecutableActionType(a.Type) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "unsupported action type: " + a.Type})
+		return
+	}
+	userID := c.GetInt64(middleware.CtxUserID)
+	res, err := h.d.Svc.ExecuteAction(c.Request.Context(), a, userID)
+	if h.d.Audit != nil {
+		detail := map[string]any{"action_type": a.Type}
+		if err != nil {
+			detail["error"] = err.Error()
+		}
+		h.d.Audit(c.Request.Context(), userID, "ai.action_execute", fmt.Sprintf("action:%d", a.ID), detail)
+	}
 	if err != nil {
 		h.fail(c, err)
 		return

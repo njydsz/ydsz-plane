@@ -4,6 +4,10 @@
  */
 import { useRoute } from "vue-router";
 
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
+
 const route = useRoute();
 const from = (route.query.from as string) ?? "/";
 </script>
@@ -11,9 +15,9 @@ const from = (route.query.from as string) ?? "/";
 <template>
   <div class="forbidden">
     <div class="forbidden__code">403</div>
-    <h2>没有权限</h2>
-    <p class="forbidden__desc">您没有访问该页面的工作空间权限。如需访问，请联系空间管理员或系统管理员。</p>
-    <router-link :to="from" class="forbidden__back">返回上一页</router-link>
+    <h2>{{ t("view.forbidden.title") }}</h2>
+    <p class="forbidden__desc">{{ t("view.forbidden.desc") }}</p>
+    <router-link :to="from" class="forbidden__back">{{ t("view.forbidden.back") }}</router-link>
   </div>
 </template>
 

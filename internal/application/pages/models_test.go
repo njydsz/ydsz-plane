@@ -31,7 +31,6 @@ func TestPage_JSON_Roundtrip(t *testing.T) {
 		DescriptionStripped: "API",
 		ParentID:            &parentID,
 		SortOrder:           65535,
-		Category:            "api",
 		CreatedBy:           7,
 		CreatedAt:           now,
 		UpdatedAt:           now,

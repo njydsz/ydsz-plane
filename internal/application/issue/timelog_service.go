@@ -375,6 +375,193 @@ func (s *TimeLogService) GetWorkloadHeatmap(ctx context.Context, wsID, projectID
 	}, nil
 }
 
+// --- 工时汇总（报表）---
+
+// TimeLogSummaryGroupBy 工时汇总维度。
+const (
+	TimeLogSummaryByMember   = "member"
+	TimeLogSummaryByWorkItem = "work_item"
+)
+
+// TimeLogSummaryItem 单条汇总结果（成员或工作项）。
+type TimeLogSummaryItem struct {
+	Key   string  `json:"key"`   // 成员 user_id 或工作项 id（字符串）
+	Name  string  `json:"name"`  // 展示名（成员名 / 工作项标题）
+	Hours float64 `json:"hours"` // 工时（小时，分钟换算）
+	Count int     `json:"count"` // 工时记录条数
+}
+
+// TimeLogSummary 工时汇总响应。
+type TimeLogSummary struct {
+	Start   string               `json:"start"`
+	End     string               `json:"end"`
+	GroupBy string               `json:"group_by"`
+	Items   []TimeLogSummaryItem `json:"items"`
+}
+
+// summaryRow 聚合查询原始行。
+type summaryRow struct {
+	Key          string
+	Name         string
+	TotalMinutes int
+	Count        int
+}
+
+// ParseTimeLogSummaryGroupBy 解析汇总维度，默认 member；非法值返回校验错误。
+func ParseTimeLogSummaryGroupBy(s string) (string, error) {
+	switch s {
+	case "", TimeLogSummaryByMember:
+		return TimeLogSummaryByMember, nil
+	case TimeLogSummaryByWorkItem:
+		return TimeLogSummaryByWorkItem, nil
+	default:
+		return "", errs.ErrValidation.WithDetails(errs.FieldDetail{
+			Field: "group_by", Reason: "仅支持 member 或 work_item",
+		})
+	}
+}
+
+// ParseSummaryDateRange 解析起止日期（YYYY-MM-DD）。
+// 任一为空时默认最近 30 天（含今天）；格式非法或 start > end 返回校验错误。
+func ParseSummaryDateRange(start, end string) (string, string, error) {
+	if start == "" || end == "" {
+		now := time.Now()
+		return now.AddDate(0, 0, -29).Format("2006-01-02"), now.Format("2006-01-02"), nil
+	}
+	for _, s := range []string{start, end} {
+		if _, err := time.Parse("2006-01-02", s); err != nil {
+			return "", "", errs.ErrValidation.WithDetails(errs.FieldDetail{
+				Field: "date", Reason: "日期格式应为 YYYY-MM-DD",
+			})
+		}
+	}
+	if start > end {
+		return "", "", errs.ErrValidation.WithDetails(errs.FieldDetail{
+			Field: "date", Reason: "起始日期不能晚于结束日期",
+		})
+	}
+	return start, end, nil
+}
+
+// BuildTimeLogSummary 将聚合行转换为响应结构：分钟换算为小时，按工时降序。
+func BuildTimeLogSummary(groupBy, start, end string, rows []summaryRow) TimeLogSummary {
+	items := make([]TimeLogSummaryItem, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, TimeLogSummaryItem{
+			Key:   r.Key,
+			Name:  r.Name,
+			Hours: float64(r.TotalMinutes) / 60.0,
+			Count: r.Count,
+		})
+	}
+	for i := 0; i < len(items); i++ {
+		for j := i + 1; j < len(items); j++ {
+			if items[j].Hours > items[i].Hours {
+				items[i], items[j] = items[j], items[i]
+			}
+		}
+	}
+	return TimeLogSummary{Start: start, End: end, GroupBy: groupBy, Items: items}
+}
+
+// timelogUnionSQL 三张工时分表按项目 + 日期范围的并集（$1=wsID, $2=projectID, $3=start, $4=end）。
+const timelogUnionSQL = `
+	SELECT user_id, task_id AS workitem_id, duration_minutes
+	FROM task_timelogs
+	WHERE workspace_id = $1 AND project_id = $2 AND deleted = false AND spent_date BETWEEN $3 AND $4
+	UNION ALL
+	SELECT user_id, requirement_id, duration_minutes
+	FROM requirement_timelogs
+	WHERE workspace_id = $1 AND project_id = $2 AND deleted = false AND spent_date BETWEEN $3 AND $4
+	UNION ALL
+	SELECT user_id, defect_id, duration_minutes
+	FROM defect_timelogs
+	WHERE workspace_id = $1 AND project_id = $2 AND deleted = false AND spent_date BETWEEN $3 AND $4`
+
+// GetSummary 按成员或工作项汇总指定日期范围内的工时。
+func (s *TimeLogService) GetSummary(ctx context.Context, wsID, projectID int64, start, end, groupBy string) (*TimeLogSummary, error) {
+	var rows []summaryRow
+	var err error
+
+	if groupBy == TimeLogSummaryByWorkItem {
+		rows, err = s.summaryByWorkItem(ctx, wsID, projectID, start, end)
+	} else {
+		rows, err = s.summaryByMember(ctx, wsID, projectID, start, end)
+	}
+	if err != nil {
+		return nil, errs.ErrInternal.Wrap(err)
+	}
+	if rows == nil {
+		rows = []summaryRow{}
+	}
+	data := BuildTimeLogSummary(groupBy, start, end, rows)
+	return &data, nil
+}
+
+// summaryByMember 按成员工时汇总（LEFT JOIN users 取展示名）。
+func (s *TimeLogService) summaryByMember(ctx context.Context, wsID, projectID int64, start, end string) ([]summaryRow, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT tl.user_id::text AS key,
+		       COALESCE(u.name, '') AS name,
+		       SUM(tl.duration_minutes)::int AS total_minutes,
+		       COUNT(*)::int AS cnt
+		FROM (`+timelogUnionSQL+`) tl
+		LEFT JOIN users u ON u.id = tl.user_id
+		GROUP BY tl.user_id, u.name
+		ORDER BY total_minutes DESC`, wsID, projectID, start, end)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []summaryRow
+	for rows.Next() {
+		var r summaryRow
+		if err := rows.Scan(&r.Key, &r.Name, &r.TotalMinutes, &r.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// summaryByWorkItem 按工作项工时汇总（task/requirement/defect 名称并集回查）。
+func (s *TimeLogService) summaryByWorkItem(ctx context.Context, wsID, projectID int64, start, end string) ([]summaryRow, error) {
+	rows, err := s.db.Query(ctx, `
+		WITH agg AS (
+		    SELECT tl.workitem_id, SUM(tl.duration_minutes)::int AS total_minutes, COUNT(*)::int AS cnt
+		    FROM (`+timelogUnionSQL+`) tl
+		    GROUP BY tl.workitem_id
+		),
+		names AS (
+		    SELECT id, name FROM task WHERE workspace_id = $1 AND deleted = false
+		    UNION ALL
+		    SELECT id, name FROM requirement WHERE workspace_id = $1 AND deleted = false
+		    UNION ALL
+		    SELECT id, name FROM defect WHERE workspace_id = $1 AND deleted = false
+		)
+		SELECT a.workitem_id::text AS key,
+		       COALESCE(n.name, '') AS name,
+		       a.total_minutes, a.cnt
+		FROM agg a
+		LEFT JOIN names n ON n.id = a.workitem_id
+		ORDER BY a.total_minutes DESC`, wsID, projectID, start, end)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []summaryRow
+	for rows.Next() {
+		var r summaryRow
+		if err := rows.Scan(&r.Key, &r.Name, &r.TotalMinutes, &r.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 // withTx 在事务内执行 fn，并自动设置 RLS app.workspace_id。
 //
 // 提交由调用方在 fn 中返回 nil 时自动完成；fn 返回 error 时回滚。

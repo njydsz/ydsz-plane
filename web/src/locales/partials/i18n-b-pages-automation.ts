@@ -201,6 +201,7 @@ export default {
 
     automation: {
       subtitle: "配置事件驱动的需求/任务/缺陷自动化，减少重复操作",
+      edit: "编辑规则",
       triggerTypeLabel: "触发器类型",
       formName: "规则名称",
       formNamePlaceholder: "如：分配负责人后自动变更状态",
@@ -585,6 +586,7 @@ export default {
     automation: {
       subtitle:
         "Configure event-driven automation for issues / tasks / defects and cut repetitive work",
+      edit: "Edit rule",
       triggerTypeLabel: "Trigger type",
       formName: "Rule name",
       formNamePlaceholder: "e.g. Auto-transition after assigning an owner",
@@ -971,6 +973,7 @@ export default {
     automation: {
       subtitle:
         "要件 / タスク / バグのイベント駆動自動化を設定し、反復作業を削減します",
+      edit: "ルールを編集",
       triggerTypeLabel: "トリガータイプ",
       formName: "ルール名",
       formNamePlaceholder: "例：担当者割当後に状態を自動変更",

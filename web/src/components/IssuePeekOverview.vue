@@ -24,6 +24,7 @@ import { issueApi, type Issue, type State, type IssuePriority } from "@/api/serv
 import { workspaceApi } from "@/api/services/workspace";
 import { usePeekStore } from "@/stores/peek";
 import { useAuthStore } from "@/stores/auth";
+import { useTranslation } from "@/composables/useTranslation";
 import { AppButton, IssueSocialBar } from "@/components";
 import RichTextEditor from "@/components/RichTextEditor.vue";
 import CommentList from "@/components/CommentList.vue";
@@ -32,6 +33,7 @@ import InlineSelectEdit, { type SelectOption } from "@/components/InlineSelectEd
 import DynamicIcon from "@/components/DynamicIcon.vue";
 import { promiseToast } from "@/lib/toast";
 
+const { t } = useTranslation();
 const router = useRouter();
 const peek = usePeekStore();
 const auth = useAuthStore();
@@ -101,20 +103,25 @@ const stateOptions = computed<SelectOption<number>[]>(() =>
     .map((s) => ({ value: s.id, label: s.name, color: s.color, title: `${s.group}` }))
 );
 
-const priorityOptions: SelectOption<IssuePriority>[] = [
-  { value: "urgent", label: "紧急", color: "var(--priority-urgent)" },
-  { value: "high", label: "高", color: "var(--priority-high)" },
-  { value: "medium", label: "中", color: "var(--priority-medium)" },
-  { value: "low", label: "低", color: "var(--priority-low)" },
-  { value: "none", label: "无", color: "var(--priority-none)" },
-];
+const priorityOptions = computed<SelectOption<IssuePriority>[]>(() => [
+  { value: "urgent", label: t("issue.priorityCritical"), color: "var(--priority-urgent)" },
+  { value: "high", label: t("issue.priorityHigh"), color: "var(--priority-high)" },
+  { value: "medium", label: t("issue.priorityMedium"), color: "var(--priority-medium)" },
+  { value: "low", label: t("issue.priorityLow"), color: "var(--priority-low)" },
+  { value: "none", label: t("peekOverview.priorityNone"), color: "var(--priority-none)" },
+]);
 
 function typeLabel(type: string): string {
-  return ({ requirement: "需求", task: "任务", defect: "缺陷" } as Record<string, string>)[type] ?? type;
+  const map: Record<string, string> = {
+    requirement: t("issue.typeRequirement"),
+    task: t("issue.typeTask"),
+    defect: t("issue.typeDefect"),
+  };
+  return map[type] ?? type;
 }
 
 function stateName(stateId: number): string {
-  return states.value.find((s) => s.id === stateId)?.name ?? "未知";
+  return states.value.find((s) => s.id === stateId)?.name ?? t("peekOverview.unknownState");
 }
 
 function stateColor(stateId: number): string {
@@ -122,7 +129,14 @@ function stateColor(stateId: number): string {
 }
 
 function priorityLabel(p: string): string {
-  return ({ urgent: "紧急", high: "高", medium: "中", low: "低", none: "无" } as Record<string, string>)[p] ?? p;
+  const map: Record<string, string> = {
+    urgent: t("issue.priorityCritical"),
+    high: t("issue.priorityHigh"),
+    medium: t("issue.priorityMedium"),
+    low: t("issue.priorityLow"),
+    none: t("peekOverview.priorityNone"),
+  };
+  return map[p] ?? p;
 }
 
 function severityText(s?: number | null): string {
@@ -145,7 +159,7 @@ async function loadIssue() {
     issue.value = iss;
     states.value = st;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("peekOverview.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -160,9 +174,9 @@ async function onTitleSubmit(newTitle: string) {
       version: issue.value.version,
     }),
     {
-      loading: "保存标题中...",
-      success: () => { issue.value = { ...issue.value!, name: newTitle }; return "标题已更新"; },
-      error: () => "保存失败，请重试",
+      loading: t("peekOverview.savingTitle"),
+      success: () => { issue.value = { ...issue.value!, name: newTitle }; return t("peekOverview.titleUpdated"); },
+      error: () => t("peekOverview.saveFailed"),
     }
   );
 }
@@ -173,9 +187,9 @@ async function onStateSubmit(stateId: unknown) {
   await promiseToast(
     issueApi.transition(wsId.value!, projectId.value, issueId.value, stateId),
     {
-      loading: "切换状态中...",
-      success: () => { issue.value = { ...issue.value!, state_id: stateId, version: issue.value!.version + 1 }; return `已移至「${targetState?.name ?? ""}」`; },
-      error: () => "状态切换失败",
+      loading: t("peekOverview.switchingState"),
+      success: () => { issue.value = { ...issue.value!, state_id: stateId, version: issue.value!.version + 1 }; return t("peekOverview.movedTo", { target: targetState?.name ?? "" }); },
+      error: () => t("peekOverview.stateSwitchFailed"),
     }
   );
 }
@@ -188,9 +202,9 @@ async function onPrioritySubmit(priority: unknown) {
       version: issue.value.version,
     }),
     {
-      loading: "更新优先级中...",
-      success: () => { issue.value = { ...issue.value!, priority: priority as IssuePriority }; return "优先级已更新"; },
-      error: () => "优先级更新失败",
+      loading: t("peekOverview.updatingPriority"),
+      success: () => { issue.value = { ...issue.value!, priority: priority as IssuePriority }; return t("peekOverview.priorityUpdated"); },
+      error: () => t("peekOverview.priorityUpdateFailed"),
     }
   );
 }
@@ -203,9 +217,9 @@ async function onDescriptionSubmit(html: string) {
       version: issue.value.version,
     }),
     {
-      loading: "保存描述中...",
-      success: () => { issue.value = { ...issue.value!, description_html: html }; return "描述已保存"; },
-      error: () => "描述保存失败",
+      loading: t("peekOverview.savingDescription"),
+      success: () => { issue.value = { ...issue.value!, description_html: html }; return t("peekOverview.descriptionSaved"); },
+      error: () => t("peekOverview.descriptionSaveFailed"),
     }
   );
   descEditing.value = false;
@@ -280,13 +294,13 @@ onUnmounted(() => {
         class="peek"
         :style="{ width: drawerWidth + 'px' }"
         role="dialog"
-        aria-label="需求/任务/缺陷预览"
+        :aria-label="t('peekOverview.ariaLabel')"
       >
         <!-- 宽度拖拽把手 -->
         <div
           class="peek__resize-handle"
           :class="{ 'peek__resize-handle--active': resizing }"
-          title="拖拽调整宽度"
+          :title="t('peekOverview.resizeTooltip')"
           @pointerdown="startResize"
         />
 
@@ -296,7 +310,7 @@ onUnmounted(() => {
             <button
               class="peek__nav-btn"
               :disabled="!hasPrev"
-              title="上一个需求/任务/缺陷 (Alt+↑)"
+              :title="t('peekOverview.prevTooltip')"
               @click="navigatePeek(-1)"
             >
               ↑
@@ -304,7 +318,7 @@ onUnmounted(() => {
             <button
               class="peek__nav-btn"
               :disabled="!hasNext"
-              title="下一个需求/任务/缺陷 (Alt+↓)"
+              :title="t('peekOverview.nextTooltip')"
               @click="navigatePeek(1)"
             >
               ↓
@@ -313,7 +327,7 @@ onUnmounted(() => {
               {{ peek.currentIndex + 1 }}/{{ peek.contextList.length }}
             </span>
           </div>
-          <button class="peek__close" title="关闭 (Escape)" @click="close">
+          <button class="peek__close" :title="t('peekOverview.closeTooltip')" @click="close">
             <DynamicIcon name="X" :size="16" />
           </button>
         </div>
@@ -321,13 +335,13 @@ onUnmounted(() => {
         <!-- 加载态 -->
         <div v-if="loading" class="peek__loading">
           <div class="peek__spinner" />
-          <p>加载中...</p>
+          <p>{{ t('common.loading') }}</p>
         </div>
 
         <!-- 错误态 -->
         <div v-else-if="error" class="peek__error">
           <p>{{ error }}</p>
-          <AppButton size="sm" variant="secondary" @click="loadIssue">重试</AppButton>
+          <AppButton size="sm" variant="secondary" @click="loadIssue">{{ t('common.retry') }}</AppButton>
         </div>
 
         <!-- 内容 -->
@@ -343,7 +357,7 @@ onUnmounted(() => {
               <InlineSelectEdit
                 :model-value="issue.state_id"
                 :options="stateOptions"
-                placeholder="选择状态"
+                :placeholder="t('peekOverview.statePlaceholder')"
                 @submit="onStateSubmit"
               >
                 <template #trigger>
@@ -361,7 +375,7 @@ onUnmounted(() => {
           <!-- 标题（行内编辑） -->
           <InlineEdit
             :model-value="issue.name"
-            placeholder="输入需求/任务/缺陷标题"
+            :placeholder="t('issue.titlePlaceholder')"
             :max-length="200"
             class="peek__title"
             @submit="onTitleSubmit"
@@ -371,11 +385,11 @@ onUnmounted(() => {
           <div class="peek__fields">
             <!-- 优先级（行内选择） -->
             <div class="peek__field">
-              <span class="peek__field-label">优先级</span>
+              <span class="peek__field-label">{{ t('issue.priority') }}</span>
               <InlineSelectEdit
                 :model-value="issue.priority"
                 :options="priorityOptions"
-                placeholder="选择优先级"
+                :placeholder="t('issue.priority')"
                 @submit="onPrioritySubmit"
               >
                 <template #trigger>
@@ -387,15 +401,15 @@ onUnmounted(() => {
             </div>
 
             <div v-if="issue.severity" class="peek__field">
-              <span class="peek__field-label">严重度</span>
+              <span class="peek__field-label">{{ t('peekOverview.severityLabel') }}</span>
               <span class="peek__field-value">{{ severityText(issue.severity) }}</span>
             </div>
             <div v-if="issue.point != null" class="peek__field">
-              <span class="peek__field-label">点数</span>
+              <span class="peek__field-label">{{ t('peekOverview.pointLabel') }}</span>
               <span class="peek__field-value">{{ issue.point }}pt</span>
             </div>
             <div v-if="issue.sprint_id" class="peek__field">
-              <span class="peek__field-label">迭代</span>
+              <span class="peek__field-label">{{ t('issue.sprint') }}</span>
               <span class="peek__field-value">
                 <router-link
                   :to="`/${wsId}/projects/${projectId}/sprints/${issue.sprint_id}`"
@@ -407,7 +421,7 @@ onUnmounted(() => {
               </span>
             </div>
             <div class="peek__field">
-              <span class="peek__field-label">指派人</span>
+              <span class="peek__field-label">{{ t('issue.assignee') }}</span>
               <span class="peek__field-value">
                 <span v-if="issue.assignees?.length">
                   <span v-for="uid in issue.assignees.slice(0, 4)" :key="uid" class="peek__avatar">
@@ -417,11 +431,11 @@ onUnmounted(() => {
                     +{{ issue.assignees.length - 4 }}
                   </span>
                 </span>
-                <span v-else class="text-muted">未指派</span>
+                <span v-else class="text-muted">{{ t('peekOverview.unassigned') }}</span>
               </span>
             </div>
             <div class="peek__field">
-              <span class="peek__field-label">更新时间</span>
+              <span class="peek__field-label">{{ t('common.updatedAt') }}</span>
               <span class="peek__field-value">{{ new Date(issue.updated_at).toLocaleDateString("zh-CN") }}</span>
             </div>
           </div>
@@ -439,14 +453,14 @@ onUnmounted(() => {
           <!-- 描述（可切换编辑态） -->
           <div class="peek__section">
             <div class="peek__section-header">
-              <h4 class="peek__section-title">描述</h4>
+              <h4 class="peek__section-title">{{ t('common.description') }}</h4>
               <button
                 v-if="!descEditing && issue.description_html"
                 class="peek__edit-btn"
-                title="编辑描述"
+                :title="t('peekOverview.editDescriptionTooltip')"
                 @click="descEditing = true"
               >
-                编辑
+                {{ t('common.edit') }}
               </button>
             </div>
             <template v-if="descEditing">
@@ -458,10 +472,10 @@ onUnmounted(() => {
               />
               <div class="peek__edit-actions">
                 <AppButton size="sm" variant="primary" @click="onDescriptionSubmit(issue.description_html ?? '')">
-                  保存
+                  {{ t('common.save') }}
                 </AppButton>
                 <AppButton size="sm" variant="secondary" @click="cancelDescriptionEdit">
-                  取消
+                  {{ t('common.cancel') }}
                 </AppButton>
               </div>
             </template>
@@ -470,22 +484,22 @@ onUnmounted(() => {
                 <RichTextEditor :content-html="issue.description_html" :editable="false" />
               </div>
               <p v-else class="text-muted">
-                暂无描述
-                <button class="peek__add-btn" @click="descEditing = true">+ 添加描述</button>
+                {{ t('peekOverview.noDescription') }}
+                <button class="peek__add-btn" @click="descEditing = true">{{ t('peekOverview.addDescription') }}</button>
               </p>
             </template>
           </div>
 
           <!-- 缺陷信息 -->
           <div v-if="issue.type_code === 'defect'" class="peek__section">
-            <h4 class="peek__section-title">缺陷信息</h4>
+            <h4 class="peek__section-title">{{ t('peekOverview.defectInfoTitle') }}</h4>
             <div class="peek__fields">
               <div v-if="issue.found_phase" class="peek__field">
-                <span class="peek__field-label">发现阶段</span>
+                <span class="peek__field-label">{{ t('peekOverview.foundPhaseLabel') }}</span>
                 <span class="peek__field-value">{{ issue.found_phase }}</span>
               </div>
               <div v-if="issue.root_cause_category" class="peek__field">
-                <span class="peek__field-label">根因分类</span>
+                <span class="peek__field-label">{{ t('peekOverview.rootCauseLabel') }}</span>
                 <span class="peek__field-value">{{ issue.root_cause_category }}</span>
               </div>
             </div>
@@ -493,7 +507,7 @@ onUnmounted(() => {
 
           <!-- 评论预览 -->
           <div v-if="wsId" class="peek__section">
-            <h4 class="peek__section-title">评论</h4>
+            <h4 class="peek__section-title">{{ t('pageComment.title') }}</h4>
             <CommentList
               :workspace-id="wsId"
               :project-id="projectId"
@@ -506,7 +520,7 @@ onUnmounted(() => {
           <!-- 打开详情 -->
           <footer class="peek__footer">
             <AppButton variant="primary" size="sm" block @click="openDetail">
-              打开详情 →
+              {{ t('peekOverview.openDetail') }}
             </AppButton>
           </footer>
         </template>

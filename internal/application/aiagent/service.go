@@ -466,6 +466,9 @@ type ActionPayload struct {
 	Content      string  `json:"content,omitempty"`
 	Hours        float64 `json:"hours,omitempty"`
 	IDs          []int64 `json:"ids,omitempty"`
+	// ID 为工作项/版本等目标 ID；Type 为工作项类型（requirement/task/defect）。
+	ID   int64  `json:"id,omitempty"`
+	Type string `json:"type,omitempty"`
 }
 
 // ExecuteAction 执行已批准的动作。

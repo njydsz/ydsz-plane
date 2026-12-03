@@ -6,6 +6,9 @@
 import type { EChartsCoreOption } from "echarts";
 import type { PrioritySplitData } from "@/api/services/dashboard";
 import ChartWidget from "./ChartWidget.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   data?: PrioritySplitData;
@@ -23,7 +26,7 @@ function buildOption(): EChartsCoreOption {
   const byPriority = props.data?.by_priority ?? {};
   const entries = Object.entries(byPriority);
   if (entries.length === 0) {
-    return { title: { text: "暂无数据", left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } } };
+    return { title: { text: t("common.noData"), left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } } };
   }
   return {
     tooltip: { trigger: "item", formatter: "{b}: {c} ({d}%)" },
@@ -57,7 +60,7 @@ function buildOption(): EChartsCoreOption {
     <ChartWidget :options="buildOption()" />
     <div v-if="data" class="pie-chart__total">
       <span class="pie-chart__total-num">{{ data.total }}</span>
-      <span class="pie-chart__total-label">总计</span>
+      <span class="pie-chart__total-label">{{ t("dashboard.widget.pieChart.total") }}</span>
     </div>
   </div>
 </template>

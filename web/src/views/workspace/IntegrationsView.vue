@@ -253,7 +253,7 @@ async function togglePause(it: Integration) {
 }
 
 async function disconnect(it: Integration) {
-  if (!await confirm({ title: "断开集成", message: t("integration.disconnectConfirm", { name: it.name }), confirmText: "断开", variant: "danger" })) return;
+  if (!await confirm({ title: t("integration.disconnectTitle"), message: t("integration.disconnectConfirm", { name: it.name }), confirmText: t("integration.disconnect"), variant: "danger" })) return;
   try {
     await integrationApi.disconnect(workspaceId.value, it.id);
     toast.success(t("integration.disconnectSuccess"));
@@ -264,7 +264,7 @@ async function disconnect(it: Integration) {
 }
 
 async function remove(it: Integration) {
-  if (!await confirm({ title: "删除集成", message: t("integration.deleteConfirm", { name: it.name }), confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("integration.deleteTitle"), message: t("integration.deleteConfirm", { name: it.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await integrationApi.remove(workspaceId.value, it.id);
     toast.success(t("integration.deleteSuccess"));

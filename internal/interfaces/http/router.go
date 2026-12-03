@@ -73,6 +73,7 @@ import (
 	"github.com/njydsz/ydsz-plane/internal/application/search"
 	"github.com/njydsz/ydsz-plane/internal/application/sprint"
 	"github.com/njydsz/ydsz-plane/internal/application/teamspace"
+	"github.com/njydsz/ydsz-plane/internal/application/testmgmt"
 	"github.com/njydsz/ydsz-plane/internal/application/version"
 	"github.com/njydsz/ydsz-plane/internal/application/webhook"
 	"github.com/njydsz/ydsz-plane/internal/application/workbench"
@@ -211,6 +212,8 @@ type Deps struct {
 	CustomerHandler *customer.Handler
 	// 自定义工作项类型域（项目级类型 + 自定义属性）
 	WorkItemTypeHandler *workitemtype.Handler
+	// 测试管理域（用例 / 轮次 / 执行结果）
+	TestMgmtHandler *testmgmt.Handler
 	// 集成域（Marketplace + GitHub/GitLab/Slack/Sentry 连接器）
 	IntegrationHandler *integration.Handler
 	// OAuth 应用与授权域（开发者应用 + OAuth2 端点）
@@ -1167,6 +1170,30 @@ func RegisterWorkItemTypesRoutes(r *gin.Engine, d *Deps) {
 	write := projects.Group("")
 	write.Use(middleware.RequirePermissionFromDB(d.RBACStore, auth.PermProjectUpdate))
 	d.WorkItemTypeHandler.RegisterWrite(write)
+}
+
+// RegisterTestMgmtRoutes 注册测试管理路由（项目级）。
+// 路由前缀：/api/v1/workspaces/:workspace_id/projects/:project_id/test-cases | /test-runs
+// 权限分层：读 workspace:read；写 project:update。
+func RegisterTestMgmtRoutes(r *gin.Engine, d *Deps) {
+	if d.TestMgmtHandler == nil {
+		return
+	}
+	v1 := r.Group("/api/v1/workspaces/:workspace_id")
+	v1.Use(
+		middleware.RequireAuth(d.principalParser()),
+		middleware.RequireWorkspaceParam(),
+	)
+	projects := v1.Group("/projects/:project_id")
+	projects.Use(middleware.RequireProjectParam())
+
+	read := projects.Group("")
+	read.Use(middleware.RequirePermissionFromDB(d.RBACStore, auth.PermWorkspaceRead))
+	d.TestMgmtHandler.RegisterRead(read)
+
+	write := projects.Group("")
+	write.Use(middleware.RequirePermissionFromDB(d.RBACStore, auth.PermProjectUpdate))
+	d.TestMgmtHandler.RegisterWrite(write)
 }
 
 // RegisterCalendarRoutes 注册日历事件路由（工作空间级 + 项目级）。

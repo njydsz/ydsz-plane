@@ -8,8 +8,8 @@
     <button
       class="bell-btn"
       :class="{ active: open }"
-      :title="`${unreadCount} 条未读通知`"
-      aria-label="通知"
+      :title="t('notificationBell.unreadTooltip', { count: unreadCount })"
+      :aria-label="t('notification.title')"
       aria-haspopup="true"
       :aria-expanded="open"
       @click="toggle"
@@ -23,14 +23,14 @@
       <div v-if="open" class="dropdown" role="menu" @click.stop>
         <!-- 头部：标题 + 全部已读 -->
         <div class="dropdown-header">
-          <span class="title">通知</span>
+          <span class="title">{{ t('notification.title') }}</span>
           <button
             v-if="unreadCount > 0"
             class="mark-read-btn"
             :disabled="markingAll"
             @click="handleMarkAllRead"
           >
-            {{ markingAll ? '处理中...' : '全部已读' }}
+            {{ markingAll ? t('notificationBell.processing') : t('notification.markAllRead') }}
           </button>
         </div>
 
@@ -55,14 +55,14 @@
           <!-- 加载中 -->
           <div v-if="loading" class="state-wrapper">
             <div class="spinner" />
-            <span class="state-text">加载中...</span>
+            <span class="state-text">{{ t('common.loading') }}</span>
           </div>
 
           <!-- 空态 -->
           <div v-else-if="displayItems.length === 0" class="state-wrapper empty">
           <DynamicIcon name="Bell" :size="48" class="empty-icon" />
-            <span class="state-text">暂无通知</span>
-            <span class="state-hint">新通知将在这里显示</span>
+            <span class="state-text">{{ t('notification.empty') }}</span>
+            <span class="state-hint">{{ t('notificationBell.emptyHint') }}</span>
           </div>
 
           <!-- 通知列表 -->
@@ -85,7 +85,7 @@
               <!-- 内容 -->
               <div class="notif-content">
                 <div class="notif-line1">
-                  <span class="notif-actor">{{ item.actor_name || '系统' }}</span>
+                  <span class="notif-actor">{{ item.actor_name || t('notificationBell.actorSystem') }}</span>
                   <span class="notif-action">{{ getEventLabel(item.event_type) }}</span>
                 </div>
                 <div class="notif-title" :title="item.title">{{ truncate(item.title, 60) }}</div>
@@ -95,10 +95,10 @@
 
               <!-- 操作区 -->
               <div class="notif-actions">
-                <span v-if="!item.is_read" class="unread-dot" title="未读" />
+                <span v-if="!item.is_read" class="unread-dot" :title="t('notificationBell.unreadLabel')" />
                 <button
                   class="notif-archive"
-                  title="归档"
+                  :title="t('notificationBell.archive')"
                   @click.stop="handleArchive(item.id)"
                 >
               <DynamicIcon name="Bookmark" :size="14" />
@@ -111,7 +111,7 @@
         <!-- 底部：查看全部 -->
         <div class="dropdown-footer">
           <router-link :to="`/${wsStore.currentId}/notifications`" class="view-all-link" @click="open = false">
-            查看全部通知
+            {{ t('notificationBell.viewAll') }}
             <DynamicIcon name="ChevronRight" :size="14" />
           </router-link>
         </div>
@@ -126,6 +126,9 @@ import { useRouter } from 'vue-router'
 import { useNotificationStore } from '@/stores/notification'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { formatRelativeTime } from '@/lib/formatTime'
+import { useTranslation } from '@/composables/useTranslation'
+
+const { t } = useTranslation()
 
 // ===== 通知类型图标名称映射 =====
 
@@ -145,21 +148,21 @@ const eventIconMap: Record<string, string> = {
   'invitation.sent': 'Mail',
 }
 
-/** 事件类型 → 中文动作描述 */
-const eventLabelMap: Record<string, string> = {
-'issue.created': '创建了需求/任务/缺陷',
-'issue.assigned': '将需求/任务/缺陷分配给你',
-'issue.status_changed': '变更了需求/任务/缺陷状态',
-'issue.deleted': '删除了需求/任务/缺陷',
-'comment.created': '评论了需求/任务/缺陷',
-  'sprint.started': '启动了迭代',
-  'sprint.completed': '完成了迭代',
-  'version.released': '发布了版本',
-  'member.added': '添加了成员',
-  'member.removed': '移除了成员',
-  'member.role_changed': '变更了成员角色',
-  'invitation.sent': '发送了邀请',
-}
+/** 事件类型 → 动作描述（i18n） */
+const eventLabelMap = computed<Record<string, string>>(() => ({
+  'issue.created': t('notificationBell.event.issueCreated'),
+  'issue.assigned': t('notificationBell.event.issueAssigned'),
+  'issue.status_changed': t('notificationBell.event.issueStatusChanged'),
+  'issue.deleted': t('notificationBell.event.issueDeleted'),
+  'comment.created': t('notificationBell.event.commentCreated'),
+  'sprint.started': t('notificationBell.event.sprintStarted'),
+  'sprint.completed': t('notificationBell.event.sprintCompleted'),
+  'version.released': t('notificationBell.event.versionReleased'),
+  'member.added': t('notificationBell.event.memberAdded'),
+  'member.removed': t('notificationBell.event.memberRemoved'),
+  'member.role_changed': t('notificationBell.event.memberRoleChanged'),
+  'invitation.sent': t('notificationBell.event.invitationSent'),
+}))
 
 // ===== 核心逻辑 =====
 
@@ -184,12 +187,12 @@ type NotifTab = "all" | "mention" | "subscription" | "system"
 const activeTab = ref<NotifTab>("all")
 
 /** Tab 定义 */
-const TABS: { key: NotifTab; label: string }[] = [
-  { key: "all", label: "全部" },
-  { key: "mention", label: "提及" },
-  { key: "subscription", label: "订阅" },
-  { key: "system", label: "系统" },
-]
+const TABS = computed<{ key: NotifTab; label: string }[]>(() => [
+  { key: "all", label: t('notificationBell.tabAll') },
+  { key: "mention", label: t('notificationBell.tabMention') },
+  { key: "subscription", label: t('notificationBell.tabSubscription') },
+  { key: "system", label: t('notificationBell.tabSystem') },
+])
 
 /** 事件类型 → Tab 分类 */
 function classifyEvent(eventType: string): NotifTab {
@@ -223,9 +226,9 @@ function getEventIcon(eventType: string): string {
 return eventIconMap[eventType] ?? 'Info'
 }
 
-/** 根据事件类型获取中文动作描述 */
+/** 根据事件类型获取动作描述 */
 function getEventLabel(eventType: string) {
-  return eventLabelMap[eventType] ?? '触发了通知'
+  return eventLabelMap.value[eventType] ?? t('notificationBell.eventFallback')
 }
 
 /** 截断文本 */

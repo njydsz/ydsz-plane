@@ -10,8 +10,10 @@ import { issueApi, type TrashItem } from "@/api/services/issue";
 import { toast } from "@/lib/toast";
 import { AppButton, AppEmptyState, AppErrorState, AppLoadingState, AppPageContainer } from "@/components";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const router = useRouter();
 const workspaceId = Number(route.params.workspaceId);
@@ -29,7 +31,7 @@ async function load() {
   try {
     items.value = await issueApi.listTrash(workspaceId, projectId);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载回收站失败";
+    error.value = e instanceof Error ? e.message : t("trash.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -40,32 +42,37 @@ async function restoreItem(id: number) {
   restoring.value.add(id);
   try {
     await issueApi.restoreIssue(workspaceId, projectId, id);
-    toast.success("需求/任务/缺陷已恢复");
+    toast.success(t("trash.restoreSuccess"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "恢复失败");
+    toast.error(e instanceof Error ? e.message : t("trash.restoreFailed"));
   } finally {
     restoring.value.delete(id);
   }
 }
 
 async function deletePermanently(id: number) {
-  if (!await confirm({ title: "彻底删除", message: "此操作不可撤销，确定要彻底删除该需求/任务/缺陷吗？", confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("trash.deleteTitle"), message: t("trash.deleteConfirm"), confirmText: t("common.delete"), variant: "danger" })) return;
   if (deleting.value.has(id)) return;
   deleting.value.add(id);
   try {
     await issueApi.permanentDelete(workspaceId, projectId, id);
-    toast.success("已彻底删除");
+    toast.success(t("trash.deleteSuccess"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除失败");
+    toast.error(e instanceof Error ? e.message : t("trash.deleteFailed"));
   } finally {
     deleting.value.delete(id);
   }
 }
 
 function typeLabel(type: string): string {
-  return ({ epic: "史诗", requirement: "需求", task: "任务", defect: "缺陷" } as Record<string, string>)[type] ?? type;
+  return ({
+    epic: t("trash.type.epic"),
+    requirement: t("trash.type.requirement"),
+    task: t("trash.type.task"),
+    defect: t("trash.type.defect"),
+  } as Record<string, string>)[type] ?? type;
 }
 
 onMounted(load);
@@ -77,27 +84,27 @@ onMounted(load);
     <div class="trash-view">
     <header class="trash-view__header">
       <div>
-        <h1>回收站</h1>
-        <p class="meta">被归档的需求/任务/缺陷会保留 30 天后自动清理，你可以在此恢复。</p>
+        <h1>{{ t('trash.title') }}</h1>
+        <p class="meta">{{ t('trash.meta') }}</p>
       </div>
-      <AppButton variant="ghost" @click="router.back()">← 返回</AppButton>
+      <AppButton variant="ghost" @click="router.back()">{{ t('trash.backBtn') }}</AppButton>
     </header>
 
     <AppLoadingState v-if="loading" />
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
     <AppEmptyState
       v-else-if="items.length === 0"
-      title="回收站为空"
-      description="暂无已删除的需求/任务/缺陷"
+      :title="t('trash.emptyTitle')"
+      :description="t('trash.emptyDesc')"
     />
 
     <div v-else class="trash-table">
       <div class="trash-table__header">
-        <span class="col-type">类型</span>
-        <span class="col-name">名称</span>
-        <span class="col-priority">优先级</span>
-        <span class="col-date">删除时间</span>
-        <span class="col-actions">操作</span>
+        <span class="col-type">{{ t('trash.colType') }}</span>
+        <span class="col-name">{{ t('trash.colName') }}</span>
+        <span class="col-priority">{{ t('trash.colPriority') }}</span>
+        <span class="col-date">{{ t('trash.colDate') }}</span>
+        <span class="col-actions">{{ t('trash.colActions') }}</span>
       </div>
       <div v-for="item in items" :key="item.id" class="trash-row">
         <span class="col-type">
@@ -114,7 +121,7 @@ onMounted(load);
             :disabled="restoring.has(item.id)"
             @click="restoreItem(item.id)"
           >
-            {{ restoring.has(item.id) ? "恢复中..." : "恢复" }}
+            {{ restoring.has(item.id) ? t('trash.restoring') : t('trash.restore') }}
           </AppButton>
           <AppButton
             size="sm"
@@ -123,7 +130,7 @@ onMounted(load);
             :disabled="deleting.has(item.id)"
             @click="deletePermanently(item.id)"
           >
-            {{ deleting.has(item.id) ? "删除中..." : "彻底删除" }}
+            {{ deleting.has(item.id) ? t('trash.deleting') : t('trash.deleteTitle') }}
           </AppButton>
         </span>
       </div>

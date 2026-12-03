@@ -19,8 +19,10 @@ import { AppEmptyState, AppErrorState, AppSkeleton, DynamicIcon } from "@/compon
 import { formatRelativeTime } from "@/lib/formatTime";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const auth = useAuthStore();
 
@@ -42,13 +44,13 @@ const importResult = ref<ImportMembersResult | null>(null);
 const showImportDialog = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 
-/** 角色枚举 + 中文 label（与 RolesPermissionsView 对齐） */
-const ROLES = [
-  { key: "owner", label: "所有者" },
-  { key: "admin", label: "管理员" },
-  { key: "member", label: "成员" },
-  { key: "guest", label: "访客" },
-] as const;
+/** 角色枚举 + 文案 label（与 RolesPermissionsView 对齐） */
+const ROLES = computed<Array<{ key: string; label: string }>>(() => [
+  { key: "owner", label: t("view.workspaceMembers.roleOwner") },
+  { key: "admin", label: t("view.workspaceMembers.roleAdmin") },
+  { key: "member", label: t("view.workspaceMembers.roleMember") },
+  { key: "guest", label: t("view.workspaceMembers.roleGuest") },
+]);
 
 /** 当前用户在该工作空间的成员条目 */
 const me = computed<Member | undefined>(() =>
@@ -70,7 +72,7 @@ async function load() {
   try {
     members.value = await workspaceApi.listMembers(workspaceId.value);
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("view.workspaceMembers.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -105,7 +107,7 @@ function clearPending(id: number) {
 }
 
 function roleLabel(role: string): string {
-  return ROLES.find((r) => r.key === role)?.label ?? role;
+  return ROLES.value.find((r) => r.key === role)?.label ?? role;
 }
 
 /** 头像首字符 — display_name 优先，回退 email，去空白后取首字符并大写 */
@@ -126,10 +128,10 @@ async function changeRole(m: Member, role: string) {
   addPending(m.id);
   try {
     await workspaceApi.updateMemberRole(workspaceId.value, m.id, role);
-    toast.success(`${m.display_name || m.email} 已设为「${roleLabel(role)}」`);
+    toast.success(t("view.workspaceMembers.roleChanged", { name: m.display_name || m.email, role: roleLabel(role) }));
   } catch (err: unknown) {
     m.role = previous; // 回滚
-    toast.error(err instanceof Error ? err.message : "更新失败");
+    toast.error(err instanceof Error ? err.message : t("view.workspaceMembers.updateFailed"));
   } finally {
     clearPending(m.id);
   }
@@ -137,14 +139,19 @@ async function changeRole(m: Member, role: string) {
 
 /** 移除成员 — 按规范走 confirm + removeMember + 重新拉取以同步服务端事实 */
 async function removeMember(m: Member) {
-  if (!await confirm({ title: "移除成员", message: `确定移除成员 ${m.display_name || m.email}？此操作无法撤销。`, confirmText: "移除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("view.workspaceMembers.removeTitle"),
+    message: t("view.workspaceMembers.removeMessage", { name: m.display_name || m.email }),
+    confirmText: t("view.workspaceMembers.removeConfirm"),
+    variant: "danger",
+  })) return;
   addPending(m.id);
   try {
     await workspaceApi.removeMember(workspaceId.value, m.id);
-    toast.success(`已移除 ${m.display_name || m.email}`);
+    toast.success(t("view.workspaceMembers.removed", { name: m.display_name || m.email }));
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "移除失败");
+    toast.error(err instanceof Error ? err.message : t("view.workspaceMembers.removeFailed"));
   } finally {
     clearPending(m.id);
   }
@@ -168,7 +175,7 @@ async function onFileSelected(e: Event) {
   const file = input.files?.[0];
   if (!file) return;
   if (!file.name.toLowerCase().endsWith(".csv")) {
-    toast.error("请选择 CSV 文件");
+    toast.error(t("view.workspaceMembers.csvRequired"));
     input.value = "";
     return;
   }
@@ -177,10 +184,10 @@ async function onFileSelected(e: Event) {
     const result = await workspaceApi.importMembers(workspaceId.value, file);
     importResult.value = result;
     showImportDialog.value = true;
-    toast.success(`导入完成：成功 ${result.success}，失败 ${result.failed}`);
+    toast.success(t("view.workspaceMembers.importDone", { success: result.success, failed: result.failed }));
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "导入失败");
+    toast.error(err instanceof Error ? err.message : t("view.workspaceMembers.importFailed"));
   } finally {
     importing.value = false;
     input.value = "";
@@ -202,16 +209,16 @@ if (typeof document !== "undefined") {
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight">成员管理</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("view.workspaceMembers.title") }}</h1>
       <p class="mt-1 text-sm text-[var(--text-secondary)]">
-        管理本工作空间的成员及其角色。权限矩阵可在
+        {{ t("view.workspaceMembers.introPrefix") }}
         <RouterLink
           :to="{ name: 'workspace-rbac', params: { workspaceId } }"
           class="text-[var(--brand-600)] hover:underline"
         >
-角色与权限
-</RouterLink>
-        页面查看。
+          {{ t("view.workspaceMembers.rbacLink") }}
+        </RouterLink>
+        {{ t("view.workspaceMembers.introSuffix") }}
       </p>
     </div>
 
@@ -231,10 +238,10 @@ if (typeof document !== "undefined") {
           :disabled="importing"
           @click="pickFile"
         >
-          {{ importing ? "导入中…" : "批量导入 CSV" }}
+          {{ importing ? t("view.workspaceMembers.importing") : t("view.workspaceMembers.importCsv") }}
         </button>
         <span class="text-xs text-[var(--text-tertiary)]">
-          CSV 需包含 email 列，可选 name 列（中文表头“邮箱/姓名”也支持）
+          {{ t("view.workspaceMembers.csvHint") }}
         </span>
       </div>
 
@@ -245,8 +252,8 @@ if (typeof document !== "undefined") {
       <AppErrorState v-else-if="error" :message="error" @retry="load" />
       <AppEmptyState
         v-else-if="members.length === 0"
-        title="暂无成员"
-        description="还没有任何人加入这个工作空间。"
+        :title="t('view.workspaceMembers.emptyTitle')"
+        :description="t('view.workspaceMembers.emptyDesc')"
       />
       <div
         v-else
@@ -255,11 +262,11 @@ if (typeof document !== "undefined") {
         <table class="w-full text-sm">
           <thead class="bg-[var(--surface-2)] text-xs uppercase tracking-wider text-[var(--text-tertiary)]">
             <tr>
-              <th class="px-4 py-2 text-left font-medium">成员</th>
-              <th class="px-4 py-2 text-left font-medium">邮箱</th>
-              <th class="px-4 py-2 text-left font-medium">角色</th>
-              <th class="px-4 py-2 text-left font-medium">加入时间</th>
-              <th v-if="canManageMembers" class="px-4 py-2 text-right font-medium">操作</th>
+              <th class="px-4 py-2 text-left font-medium">{{ t("view.workspaceMembers.colMember") }}</th>
+              <th class="px-4 py-2 text-left font-medium">{{ t("view.workspaceMembers.colEmail") }}</th>
+              <th class="px-4 py-2 text-left font-medium">{{ t("view.workspaceMembers.colRole") }}</th>
+              <th class="px-4 py-2 text-left font-medium">{{ t("view.workspaceMembers.colJoinedAt") }}</th>
+              <th v-if="canManageMembers" class="px-4 py-2 text-right font-medium">{{ t("common.actions") }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--border-subtle)]">
@@ -286,7 +293,7 @@ if (typeof document !== "undefined") {
                       <span
                         v-if="m.id === currentUserId"
                         class="ml-1 text-xs text-[var(--text-tertiary)]"
-                      >（你）</span>
+                      >{{ t("view.workspaceMembers.you") }}</span>
                     </div>
                   </div>
                 </div>
@@ -311,7 +318,7 @@ if (typeof document !== "undefined") {
                     data-role-menu
                     :aria-expanded="openRoleMenuFor === m.id"
                     aria-haspopup="menu"
-                    title="切换角色"
+                    :title="t('view.workspaceMembers.switchRoleTitle')"
                     @click.stop="toggleRoleMenu(m.id)"
                   >
                     <span aria-hidden="true"><DynamicIcon name="ChevronDown" :size="14" /></span>
@@ -359,7 +366,7 @@ if (typeof document !== "undefined") {
                   :disabled="pendingIds.has(m.id)"
                   @click="removeMember(m)"
                 >
-                  {{ pendingIds.has(m.id) ? "处理中…" : "移除" }}
+                  {{ pendingIds.has(m.id) ? t("view.workspaceMembers.pending") : t("view.workspaceMembers.removeAction") }}
                 </button>
                 <span v-else class="text-xs text-[var(--text-tertiary)]">—</span>
               </td>
@@ -377,21 +384,21 @@ if (typeof document !== "undefined") {
     >
       <div class="max-h-[80vh] w-full max-w-lg overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-xl">
         <h2 class="m-0 border-b border-[var(--border-subtle)] px-5 py-4 text-base font-semibold">
-          导入结果
+          {{ t("view.workspaceMembers.importResultTitle") }}
         </h2>
         <div class="max-h-[60vh] overflow-y-auto px-5 py-4">
           <div class="mb-3 flex gap-4 text-sm">
-            <span class="text-[var(--text-secondary)]">总计：{{ importResult.total }}</span>
-            <span class="text-[var(--success-500)]">成功：{{ importResult.success }}</span>
-            <span class="text-[var(--danger)]">失败：{{ importResult.failed }}</span>
+            <span class="text-[var(--text-secondary)]">{{ t("view.workspaceMembers.total", { n: importResult.total }) }}</span>
+            <span class="text-[var(--success-500)]">{{ t("view.workspaceMembers.success", { n: importResult.success }) }}</span>
+            <span class="text-[var(--danger)]">{{ t("view.workspaceMembers.failed", { n: importResult.failed }) }}</span>
           </div>
           <table class="w-full text-xs">
             <thead>
               <tr class="text-[var(--text-tertiary)]">
-                <th class="py-1 text-left font-medium">邮箱</th>
-                <th class="py-1 text-left font-medium">姓名</th>
-                <th class="py-1 text-left font-medium">状态</th>
-                <th class="py-1 text-left font-medium">说明</th>
+                <th class="py-1 text-left font-medium">{{ t("view.workspaceMembers.colEmail") }}</th>
+                <th class="py-1 text-left font-medium">{{ t("view.workspaceMembers.colName") }}</th>
+                <th class="py-1 text-left font-medium">{{ t("view.workspaceMembers.colStatus") }}</th>
+                <th class="py-1 text-left font-medium">{{ t("view.workspaceMembers.colReason") }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border-subtle)]">
@@ -400,7 +407,7 @@ if (typeof document !== "undefined") {
                 <td class="py-1.5 pr-2 text-[var(--text-secondary)]">{{ row.name || "—" }}</td>
                 <td class="py-1.5 pr-2">
                   <span :class="row.status === 'ok' ? 'text-[var(--success-500)]' : row.status === 'exists' ? 'text-[var(--text-tertiary)]' : 'text-[var(--danger)]'">
-                    {{ row.status === "ok" ? "成功" : row.status === "exists" ? "已是成员" : "失败" }}
+                    {{ row.status === "ok" ? t("view.workspaceMembers.statusOk") : row.status === "exists" ? t("view.workspaceMembers.statusExists") : t("view.workspaceMembers.statusFailed") }}
                   </span>
                 </td>
                 <td class="py-1.5 text-[var(--text-tertiary)]">{{ row.reason || "—" }}</td>
@@ -413,7 +420,7 @@ if (typeof document !== "undefined") {
             class="rounded-md bg-[var(--brand-500)] px-3 py-1.5 text-sm text-white"
             @click="showImportDialog = false"
           >
-            关闭
+            {{ t("common.close") }}
           </button>
         </div>
       </div>

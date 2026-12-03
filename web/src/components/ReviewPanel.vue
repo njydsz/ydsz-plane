@@ -9,6 +9,7 @@ import { computed, onMounted, ref, watch } from "vue";
 
 import { issueApi, type ReviewRecord } from "@/api/services/issue";
 import { workspaceApi, type Member } from "@/api/services/workspace";
+import { useTranslation } from "@/composables/useTranslation";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/lib/toast";
@@ -29,6 +30,7 @@ const props = defineProps<{
 /* Stores                                                             */
 /* ------------------------------------------------------------------ */
 
+const { t, te } = useTranslation();
 const wsStore = useWorkspaceStore();
 const auth = useAuthStore();
 const currentUserId = computed(() => auth.user?.id ?? 0);
@@ -107,11 +109,11 @@ function openSubmitForm() {
 
 async function submitReview() {
   if (!submitName.value.trim()) {
-    submitError.value = '请输入评审名称';
+    submitError.value = t('reviewPanel.nameRequired');
     return;
   }
   if (submitReviewers.value.length === 0) {
-    submitError.value = '请至少选择一位评审人';
+    submitError.value = t('reviewPanel.reviewerRequired');
     return;
   }
   submitting.value = true;
@@ -121,11 +123,11 @@ async function submitReview() {
       name: submitName.value,
       reviewers: submitReviewers.value,
     });
-    toast.success('评审已提交');
+    toast.success(t('reviewPanel.submitSuccess'));
     showSubmitForm.value = false;
     await loadReviews();
   } catch (e: unknown) {
-    submitError.value = e instanceof Error ? e.message : '提交失败';
+    submitError.value = e instanceof Error ? e.message : t('reviewPanel.submitFailed');
   } finally {
     submitting.value = false;
   }
@@ -134,26 +136,22 @@ async function submitReview() {
 async function decideReview(decision: 'approved' | 'rejected') {
   try {
     await issueApi.decideReview(props.workspaceId, props.projectId, props.issueId, decision);
-    toast.success(decision === 'approved' ? '已采纳' : '已驳回');
+    toast.success(decision === 'approved' ? t('reviewPanel.decidedApproved') : t('reviewPanel.decidedRejected'));
     await loadReviews();
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : '操作失败';
+    const msg = e instanceof Error ? e.message : t('reviewPanel.actionFailed');
     toast.error(msg);
   }
 }
 
 function getMemberName(id: number): string {
   const m = members.value.find(m => m.id === id);
-  return m?.display_name || m?.email || `用户${id}`;
+  return m?.display_name || m?.email || t('reviewPanel.userFallback', { id });
 }
 
 function statusLabel(status: string): string {
-  const map: Record<string, string> = {
-    active: '进行中',
-    completed: '已完成',
-    cancelled: '已取消',
-  };
-  return map[status] || status;
+  const key = `reviewPanel.status.${status}`;
+  return te(key) ? t(key) : status;
 }
 
 function statusClass(status: string): string {
@@ -187,7 +185,7 @@ watch(() => props.issueId, () => {
   <div v-if="isReviewable" class="rp-panel">
     <!-- 头部 -->
     <div class="rp-panel__header">
-      <h3 class="rp-panel__title">需求评审</h3>
+      <h3 class="rp-panel__title">{{ t('reviewPanel.title') }}</h3>
       <span
 v-if="currentStatus && currentStatus !== 'draft'" class="rp-badge" :class="{
         'rp-badge--in-review': currentStatus === 'in_review',
@@ -196,10 +194,10 @@ v-if="currentStatus && currentStatus !== 'draft'" class="rp-badge" :class="{
       }"
 >
         {{
-          currentStatus === 'in_review' ? '评审中' :
-          currentStatus === 'approved' ? '已采纳' :
-          currentStatus === 'rejected' ? '已驳回' :
-          currentStatus === 'draft' ? '草稿' : currentStatus
+          currentStatus === 'in_review' ? t('reviewPanel.badge.in_review') :
+          currentStatus === 'approved' ? t('reviewPanel.badge.approved') :
+          currentStatus === 'rejected' ? t('reviewPanel.badge.rejected') :
+          currentStatus === 'draft' ? t('reviewPanel.badge.draft') : currentStatus
         }}
       </span>
     </div>
@@ -211,14 +209,14 @@ v-if="currentStatus && currentStatus !== 'draft'" class="rp-badge" :class="{
         class="rp-btn rp-btn--primary"
         @click="openSubmitForm"
       >
-        提交评审
+        {{ t('reviewPanel.submitReview') }}
       </button>
       <template v-if="isReviewer">
         <button class="rp-btn rp-btn--success" @click="decideReview('approved')">
-          采纳
+          {{ t('reviewPanel.adopt') }}
         </button>
         <button class="rp-btn rp-btn--danger" @click="decideReview('rejected')">
-          驳回
+          {{ t('reviewPanel.reject') }}
         </button>
       </template>
     </div>
@@ -226,15 +224,15 @@ v-if="currentStatus && currentStatus !== 'draft'" class="rp-badge" :class="{
     <!-- 提交评审表单 -->
     <div v-if="showSubmitForm" class="rp-form">
       <div class="rp-form__field">
-        <label class="rp-form__label">评审名称 *</label>
+        <label class="rp-form__label">{{ t('reviewPanel.form.nameLabel') }}</label>
         <input
           v-model="submitName"
           class="rp-input"
-          placeholder="如：需求评审-第一轮"
+          :placeholder="t('reviewPanel.form.namePlaceholder')"
         />
       </div>
       <div class="rp-form__field">
-        <label class="rp-form__label">评审人 *</label>
+        <label class="rp-form__label">{{ t('reviewPanel.form.reviewerLabel') }}</label>
         <select v-model="submitReviewers" class="rp-select" multiple>
           <option v-for="m in members" :key="m.id" :value="m.id">
             {{ m.display_name || m.email }}
@@ -243,16 +241,16 @@ v-if="currentStatus && currentStatus !== 'draft'" class="rp-badge" :class="{
       </div>
       <p v-if="submitError" class="rp-form__error">{{ submitError }}</p>
       <div class="rp-form__actions">
-        <button class="rp-btn rp-btn--ghost" @click="showSubmitForm = false">取消</button>
+        <button class="rp-btn rp-btn--ghost" @click="showSubmitForm = false">{{ t('common.cancel') }}</button>
         <button class="rp-btn rp-btn--primary" :disabled="submitting" @click="submitReview">
-          {{ submitting ? '提交中...' : '确认提交' }}
+          {{ submitting ? t('reviewPanel.submitting') : t('reviewPanel.confirmSubmit') }}
         </button>
       </div>
     </div>
 
     <!-- 评审历史 -->
     <div v-if="reviews.length" class="rp-history">
-      <div class="rp-history__title">评审记录</div>
+      <div class="rp-history__title">{{ t('reviewPanel.historyTitle') }}</div>
       <div
         v-for="review in reviews"
         :key="review.id"
@@ -265,20 +263,20 @@ v-if="currentStatus && currentStatus !== 'draft'" class="rp-badge" :class="{
           </span>
         </div>
         <div class="rp-history__meta">
-          <span>评审人: {{ review.reviewers?.map(id => getMemberName(id)).join(', ') || '—' }}</span>
+          <span>{{ t('reviewPanel.reviewersLabel') }} {{ review.reviewers?.map(id => getMemberName(id)).join(', ') || '—' }}</span>
         </div>
         <div v-if="review.description" class="rp-history__desc">
           {{ review.description }}
         </div>
         <div class="rp-history__dates">
-          <span v-if="review.created_date">开始: {{ review.created_date }}</span>
-          <span v-if="review.completed_date">完成: {{ review.completed_date }}</span>
+          <span v-if="review.created_date">{{ t('reviewPanel.startLabel') }} {{ review.created_date }}</span>
+          <span v-if="review.completed_date">{{ t('reviewPanel.completeLabel') }} {{ review.completed_date }}</span>
         </div>
       </div>
     </div>
 
     <!-- 空状态 -->
-    <p v-else-if="!loading" class="rp-panel__empty">暂无评审记录</p>
+    <p v-else-if="!loading" class="rp-panel__empty">{{ t('reviewPanel.empty') }}</p>
   </div>
 </template>
 

@@ -10,6 +10,9 @@ import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 
 import { useAuthStore } from "@/stores/auth";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -24,10 +27,10 @@ onMounted(async () => {
       // 登录成功 → 跳转工作空间列表
       router.push("/");
     } else {
-      error.value = "SSO 登录验证失败，请重试";
+      error.value = t("view.ssoCallback.verifying");
     }
   } catch {
-    error.value = "SSO 登录验证失败，请重试";
+    error.value = t("view.ssoCallback.verifying");
   }
 });
 </script>
@@ -37,13 +40,13 @@ onMounted(async () => {
     <div class="sso-callback__card">
       <div v-if="!error" class="sso-callback__loading">
         <div class="spinner"></div>
-        <p>SSO 登录中…</p>
+        <p>{{ t("view.ssoCallback.signingIn") }}</p>
       </div>
       <div v-else class="sso-callback__error">
-        <p class="error-title">登录失败</p>
+        <p class="error-title">{{ t("view.ssoCallback.loginFailed") }}</p>
         <p class="error-msg">{{ error }}</p>
         <button class="retry-btn" @click="router.push('/login')">
-          返回登录页
+          {{ t("view.ssoCallback.backToLogin") }}
         </button>
       </div>
     </div>

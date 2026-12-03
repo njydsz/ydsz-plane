@@ -127,6 +127,11 @@ export interface WorkItemCustomFieldValueListResult {
   items: WorkItemCustomFieldValue[];
 }
 
+/** 批量查询自定义属性值响应：workItemId（字符串）→ 值列表 */
+export interface WorkItemCustomFieldValueBatchResult {
+  items: Record<string, WorkItemCustomFieldValue[]>;
+}
+
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
 /* ------------------------------------------------------------------ */
@@ -287,6 +292,20 @@ export const workItemTypeApi = {
       http.put(
         `/workspaces/${workspaceId}/projects/${projectId}/work-item-types/${typeId}/values`,
         data,
+      ),
+    ),
+
+  /** 批量获取多个工作项的自定义属性值（单次请求，避免 N+1） */
+  getValuesBatch: (
+    workspaceId: number | string,
+    projectId: number | string,
+    typeId: number | string,
+    workItemIds: Array<number | string>,
+  ) =>
+    wrap<WorkItemCustomFieldValueBatchResult>(
+      http.post(
+        `/workspaces/${workspaceId}/projects/${projectId}/work-item-types/${typeId}/values/batch`,
+        { work_item_ids: workItemIds.map(Number) },
       ),
     ),
 };

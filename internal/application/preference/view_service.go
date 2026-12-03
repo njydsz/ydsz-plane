@@ -73,18 +73,22 @@ func NewViewService(db *pgxpool.Pool) *ViewService {
 }
 
 // EnsureSchema 确保 saved_views 表存在。
+// 注意：列定义必须与本文件的 CRUD SQL（view_type/filters/columns/sort/user_id/status）保持一致，
+// 否则在未经 sql/ydsz-plane-init.sql 初始化的库上会出现「列不存在」的运行期错误。
 func (s *ViewService) EnsureSchema(ctx context.Context) error {
 	_, err := s.db.Exec(ctx, `
 		CREATE TABLE IF NOT EXISTS saved_views (
 			id BIGSERIAL PRIMARY KEY,
-			workspace_id BIGINT NOT NULL,
-			project_id BIGINT NOT NULL,
-			name VARCHAR(128) NOT NULL,
-			type VARCHAR(32) NOT NULL DEFAULT 'list',
-			scope VARCHAR(32) NOT NULL DEFAULT 'personal',
-			config JSONB NOT NULL DEFAULT '{}',
-			owner_id BIGINT NOT NULL,
+			workspace_id BIGINT NOT NULL DEFAULT 0,
+			project_id BIGINT,
+			name VARCHAR(255) NOT NULL,
+			view_type VARCHAR(20) NOT NULL DEFAULT 'list',
+			filters JSONB NOT NULL DEFAULT '{}',
+			columns JSONB NOT NULL DEFAULT '[]',
+			sort JSONB NOT NULL DEFAULT '{}',
 			is_shared BOOLEAN NOT NULL DEFAULT false,
+			user_id BIGINT NOT NULL,
+			status VARCHAR(20) NOT NULL DEFAULT 'active',
 			created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 			updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 		)`)

@@ -1,4 +1,4 @@
-2026/11/07 09:47:04 WARN marketplace seed failed err="INTERNAL_ERROR: 服务内部错误 (错误: null value in column \"screenshots\" of relation \"marketplace_apps\" violates not-null constraint (SQLSTATE 23502))"
-2026/11/07 09:47:04 INFO crdt redis broadcaster enabled node=DESKTOP-FIC0TQ3-8080
-2026/11/07 09:47:04 INFO session store (redis) enabled node=DESKTOP-FIC0TQ3
-2026/11/07 09:47:04 WARN llm not configured; ai-agent chat will return a configuration notice hint="set YDSZ_LLM_API_BASE / YDSZ_LLM_API_KEY / YDSZ_LLM_MODEL"
+2026/12/03 10:49:57 WARN marketplace seed failed err="INTERNAL_ERROR: 服务内部错误 (错误: null value in column \"screenshots\" of relation \"marketplace_apps\" violates not-null constraint (SQLSTATE 23502))"
+2026/12/03 10:49:57 INFO crdt redis broadcaster enabled node=DESKTOP-FIC0TQ3-8080
+2026/12/03 10:49:57 INFO session store (redis) enabled node=DESKTOP-FIC0TQ3
+2026/12/03 10:49:57 WARN llm not configured; ai-agent chat will return a configuration notice hint="set YDSZ_LLM_API_BASE / YDSZ_LLM_API_KEY / YDSZ_LLM_MODEL"

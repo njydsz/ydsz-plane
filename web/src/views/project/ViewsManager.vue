@@ -14,8 +14,10 @@ import { viewsApi, type SavedView, type ViewScope, type CreateViewInput, type Pr
 import { toast } from "@/lib/toast";
 import { AppButton, AppEmptyState, AppErrorState, AppLoadingState } from "@/components";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 
 export interface ViewConfig {
   filters?: unknown;
@@ -70,7 +72,7 @@ async function loadViews() {
   try {
     views.value = await viewsApi.list(props.workspaceId, props.projectId);
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : "加载视图列表失败";
+    const msg = e instanceof Error ? e.message : t("view.viewsManager.loadFailed");
     error.value = msg;
     toast.error(msg);
   } finally {
@@ -99,7 +101,7 @@ function openEditModal(view: SavedView) {
 /** 提交创建/编辑 */
 async function submitForm() {
   if (!formName.value.trim()) {
-    toast.error("视图名称不能为空");
+    toast.error(t("view.viewsManager.nameRequired"));
     return;
   }
   saving.value = true;
@@ -116,7 +118,7 @@ async function submitForm() {
           is_shared: formShared.value,
         },
       );
-      toast.success("视图已更新");
+      toast.success(t("view.viewsManager.updateSuccess"));
     } else {
       // 创建新视图
       const input: CreateViewInput = {
@@ -127,12 +129,12 @@ async function submitForm() {
         is_shared: formShared.value,
       };
       await viewsApi.create(props.workspaceId, props.projectId, input);
-      toast.success("视图已保存");
+      toast.success(t("view.viewsManager.saveSuccess"));
     }
     showCreateModal.value = false;
     loadViews();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "保存视图失败");
+    toast.error(e instanceof Error ? e.message : t("view.viewsManager.saveFailed"));
   } finally {
     saving.value = false;
   }
@@ -145,13 +147,13 @@ function applyView(view: SavedView) {
 
 /** 删除视图 */
 async function deleteView(view: SavedView) {
-  if (!await confirm({ title: "删除视图", message: `确定要删除视图「${view.name}」吗？此操作不可撤销。`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("view.viewsManager.deleteTitle"), message: t("view.viewsManager.deleteConfirm", { name: view.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await viewsApi.delete(props.workspaceId, props.projectId, view.id);
-    toast.success("视图已删除");
+    toast.success(t("view.viewsManager.deleteSuccess"));
     loadViews();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除视图失败");
+    toast.error(e instanceof Error ? e.message : t("view.viewsManager.deleteFailed"));
   }
 }
 
@@ -159,10 +161,10 @@ async function deleteView(view: SavedView) {
 async function setDefaultView(view: SavedView) {
   try {
     await viewsApi.setDefault(props.workspaceId, props.projectId, view.id);
-    toast.success(`已将「${view.name}」设为默认视图`);
+    toast.success(t("view.viewsManager.setDefaultSuccess", { name: view.name }));
     loadViews();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "设置默认视图失败");
+    toast.error(e instanceof Error ? e.message : t("view.viewsManager.setDefaultFailed"));
   }
 }
 
@@ -173,7 +175,11 @@ function saveCurrentView() {
 }
 
 const scopeLabel = (s: ViewScope) =>
-  ({ personal: "个人", team: "团队", default: "默认" } as Record<string, string>)[s] ?? s;
+  ({
+    personal: t("view.viewsManager.scope.personal"),
+    team: t("view.viewsManager.scope.team"),
+    default: t("view.viewsManager.scope.default"),
+  } as Record<string, string>)[s] ?? s;
 
 onMounted(loadViews);
 </script>
@@ -183,7 +189,7 @@ onMounted(loadViews);
     <!-- 工具栏 -->
     <div class="views-manager__toolbar">
       <AppButton size="sm" @click="saveCurrentView">
-         保存视图
+        {{ t('view.viewsManager.saveViewBtn') }}
       </AppButton>
     </div>
 
@@ -194,14 +200,14 @@ onMounted(loadViews);
 
     <AppEmptyState
       v-else-if="views.length === 0"
-      title="暂无保存的视图"
-      description="点击上方「保存视图」将当前配置保存为命名视图"
+      :title="t('view.viewsManager.emptyTitle')"
+      :description="t('view.viewsManager.emptyDesc')"
     />
 
     <template v-else>
       <!-- 默认视图 -->
       <div v-if="defaultViews.length > 0" class="views-group">
-        <div class="views-group__title">默认视图</div>
+        <div class="views-group__title">{{ t('view.viewsManager.defaultGroup') }}</div>
         <ul class="views-list">
           <li
             v-for="v in defaultViews"
@@ -211,9 +217,9 @@ onMounted(loadViews);
             @click="applyView(v)"
           >
             <span class="view-item__name">{{ v.name }}</span>
-            <span class="view-item__badge">默认</span>
+            <span class="view-item__badge">{{ t('view.viewsManager.scope.default') }}</span>
             <div v-if="isAdmin" class="view-item__actions">
-              <button class="action-btn" title="取消默认" @click.stop="deleteView(v)">×</button>
+              <button class="action-btn" :title="t('view.viewsManager.unsetDefaultTitle')" @click.stop="deleteView(v)">×</button>
             </div>
           </li>
         </ul>
@@ -221,7 +227,7 @@ onMounted(loadViews);
 
       <!-- 团队共享视图 -->
       <div v-if="teamViews.length > 0" class="views-group">
-        <div class="views-group__title">团队视图</div>
+        <div class="views-group__title">{{ t('view.viewsManager.teamGroup') }}</div>
         <ul class="views-list">
           <li
             v-for="v in teamViews"
@@ -235,10 +241,10 @@ onMounted(loadViews);
             <!-- hover 操作按钮（仅 owner 可见编辑/删除，管理员可见设默认） -->
             <div class="view-item__actions">
               <template v-if="v.owner_id === currentUserId">
-                <button class="action-btn" title="编辑" @click.stop="openEditModal(v)">✎</button>
-                <button class="action-btn" title="删除" @click.stop="deleteView(v)">×</button>
+                <button class="action-btn" :title="t('common.edit')" @click.stop="openEditModal(v)">✎</button>
+                <button class="action-btn" :title="t('common.delete')" @click.stop="deleteView(v)">×</button>
               </template>
-              <button v-if="isAdmin" class="action-btn" title="设为默认" @click.stop="setDefaultView(v)">★</button>
+              <button v-if="isAdmin" class="action-btn" :title="t('view.viewsManager.setDefaultTitle')" @click.stop="setDefaultView(v)">★</button>
             </div>
           </li>
         </ul>
@@ -246,7 +252,7 @@ onMounted(loadViews);
 
       <!-- 个人视图 -->
       <div class="views-group">
-        <div class="views-group__title">我的视图</div>
+        <div class="views-group__title">{{ t('view.viewsManager.personalGroup') }}</div>
         <ul class="views-list">
           <li
             v-for="v in personalViews"
@@ -256,14 +262,14 @@ onMounted(loadViews);
             @click="applyView(v)"
           >
             <span class="view-item__name">{{ v.name }}</span>
-            <span v-if="v.is_shared" class="view-item__badge">已共享</span>
+            <span v-if="v.is_shared" class="view-item__badge">{{ t('view.viewsManager.sharedBadge') }}</span>
             <div class="view-item__actions">
-              <button class="action-btn" title="编辑" @click.stop="openEditModal(v)">✎</button>
-              <button class="action-btn" title="删除" @click.stop="deleteView(v)">×</button>
+              <button class="action-btn" :title="t('common.edit')" @click.stop="openEditModal(v)">✎</button>
+              <button class="action-btn" :title="t('common.delete')" @click.stop="deleteView(v)">×</button>
             </div>
           </li>
           <li v-if="personalViews.length === 0" class="view-item view-item--empty">
-            <span class="view-item__name">暂无个人视图</span>
+            <span class="view-item__name">{{ t('view.viewsManager.emptyPersonal') }}</span>
           </li>
         </ul>
       </div>
@@ -272,36 +278,36 @@ onMounted(loadViews);
         <!-- 创建/编辑弹窗 -->
     <div v-if="showCreateModal" class="modal-overlay" @click.self="showCreateModal = false">
       <div class="modal-box view-modal">
-        <h3>{{ editingView ? '编辑视图' : '保存视图' }}</h3>
+        <h3>{{ editingView ? t('view.viewsManager.editTitle') : t('view.viewsManager.saveViewBtn') }}</h3>
         <div class="form-group">
-          <label class="form-label">视图名称</label>
+          <label class="form-label">{{ t('view.viewsManager.nameLabel') }}</label>
           <input
             v-model="formName"
             class="form-input"
             type="text"
-            placeholder="输入视图名称"
+            :placeholder="t('view.viewsManager.namePlaceholder')"
             maxlength="128"
             @keyup.enter="submitForm"
           />
         </div>
         <div class="form-group">
-          <label class="form-label">范围</label>
+          <label class="form-label">{{ t('view.viewsManager.formScopeLabel') }}</label>
           <select v-model="formScope" class="form-select">
-            <option value="personal">个人</option>
-            <option value="team">团队</option>
+            <option value="personal">{{ t('view.viewsManager.scope.personal') }}</option>
+            <option value="team">{{ t('view.viewsManager.scope.team') }}</option>
           </select>
         </div>
         <div class="form-group form-check">
           <label class="form-check-label">
             <input v-model="formShared" type="checkbox" />
-            分享给团队
+            {{ t('view.viewsManager.shareToTeam') }}
           </label>
         </div>
-        <p v-if="formScope === 'team' || formShared" class="form-hint">团队视图对项目内所有成员可见，其他成员可通过视图切换面板加载此视图配置。</p>
+        <p v-if="formScope === 'team' || formShared" class="form-hint">{{ t('view.viewsManager.teamHint') }}</p>
         <div class="modal-actions">
-          <AppButton variant="ghost" @click="showCreateModal = false">取消</AppButton>
+          <AppButton variant="ghost" @click="showCreateModal = false">{{ t('common.cancel') }}</AppButton>
           <AppButton :loading="saving" :disabled="saving || !formName.trim()" @click="submitForm">
-            {{ saving ? '保存中...' : (editingView ? '保存' : '创建') }}
+            {{ saving ? t('view.viewsManager.saving') : (editingView ? t('common.save') : t('common.create')) }}
           </AppButton>
         </div>
       </div>

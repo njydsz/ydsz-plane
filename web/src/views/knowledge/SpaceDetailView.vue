@@ -24,8 +24,10 @@ import KnowledgePageTreeNode from "./KnowledgePageTreeNode.vue";
 import KnowledgePageDetailView from "./KnowledgePageDetailView.vue";
 import { AppButton, AppEmptyState, AppErrorState, DynamicIcon } from "@/components";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
@@ -91,7 +93,7 @@ async function load() {
       selectedId.value = pageTree[0].id;
     }
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("knowledge.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -109,7 +111,7 @@ function toggleCollapse(id: number) {
 async function createPage(parentId?: number | null) {
   try {
     const page = await knowledgeApi.createPage(workspaceId.value, spaceId.value, {
-      title: "未命名文档",
+      title: t("knowledge.untitledDoc"),
       content_md: "",
       parent_id: parentId ?? null,
       status: "draft",
@@ -118,9 +120,9 @@ async function createPage(parentId?: number | null) {
     tree.value = await knowledgeApi.getPageTree(workspaceId.value, spaceId.value);
     if (parentId) collapsed.value.delete(parentId);
     selectedId.value = page.id;
-    toast.success("已创建文档");
+    toast.success(t("knowledge.created"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "创建文档失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.createFailed"));
   }
 }
 
@@ -135,21 +137,26 @@ async function renamePage(node: KnowledgePageNode, title: string) {
     const prev = findNode(tree.value, node.id);
     tree.value = replaceNode(tree.value, toNode(updated, prev));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "重命名失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.renameFailed"));
   }
 }
 
 async function deletePage(node: KnowledgePageNode) {
-  if (!await confirm({ title: "删除文档", message: `确定删除文档「${node.title}」？其子文档也会一并删除。`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("knowledge.deleteDocTitle"),
+    message: t("knowledge.deleteDocMessage", { title: node.title }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await knowledgeApi.deletePage(workspaceId.value, spaceId.value, node.id);
     tree.value = removeNodeById(tree.value, node.id);
     if (selectedId.value === node.id) {
       selectedId.value = tree.value.length > 0 ? tree.value[0].id : null;
     }
-    toast.success("已删除文档");
+    toast.success(t("knowledge.deleted"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除文档失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.deleteFailed"));
   }
 }
 
@@ -182,7 +189,7 @@ onMounted(load);
             :to="`/${workspaceId}/knowledge`"
             class="space-detail__back"
           >
-← 返回空间列表
+            {{ $t("knowledge.backToSpace") }}
 </router-link>
           <h1 v-if="space">{{ space.name }}</h1>
           <h1 v-else>...</h1>
@@ -190,7 +197,7 @@ onMounted(load);
           <p v-else class="hint">/{{ space?.slug ?? "" }}</p>
         </div>
         <div class="space-detail__header-right">
-          <AppButton @click="createPage(null)"><DynamicIcon name="Plus" :size="14" /> 新建根文档</AppButton>
+          <AppButton @click="createPage(null)"><DynamicIcon name="Plus" :size="14" /> {{ t("knowledge.newRootDoc") }}</AppButton>
         </div>
       </header>
 
@@ -198,15 +205,15 @@ onMounted(load);
         <!-- 左侧文档树 -->
         <aside class="space-detail__tree">
           <div class="tree-header">
-            <span class="tree-header__title">文档目录</span>
-            <button class="tree-header__add" title="新建根文档" @click="createPage(null)"><DynamicIcon name="Plus" :size="14" /></button>
+            <span class="tree-header__title">{{ $t("knowledge.docTree") }}</span>
+            <button class="tree-header__add" :title="t('knowledge.newRootDoc')" @click="createPage(null)"><DynamicIcon name="Plus" :size="14" /></button>
           </div>
 
           <div v-if="tree.length === 0 && !loading" class="tree-empty">
             <AppEmptyState
               icon="📄"
-              title="暂无文档"
-              description="点击顶部或右上＋按钮创建第一篇文档"
+              :title="$t('knowledge.docEmpty')"
+              :description="t('knowledge.docEmptyCreateHint')"
             />
           </div>
 
@@ -231,8 +238,8 @@ onMounted(load);
           <AppEmptyState
             v-if="!currentPage"
             icon="📄"
-            title="选择或创建文档"
-            description="从左侧目录选择文档，或点击「新建根文档」开始撰写"
+            :title="$t('knowledge.selectDoc')"
+            :description="$t('knowledge.selectDocDesc')"
           />
           <KnowledgePageDetailView
             v-else-if="currentPage"

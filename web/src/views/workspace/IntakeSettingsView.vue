@@ -14,8 +14,10 @@ import {
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
 
@@ -48,7 +50,7 @@ async function load() {
     channels.value = ch.results ?? [];
     issues.value = iss.results ?? [];
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("view.intakeSettings.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -62,21 +64,21 @@ async function loadIssues() {
     });
     issues.value = r.results ?? [];
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "加载工单失败");
+    toast.error(err instanceof Error ? err.message : t("view.intakeSettings.loadIssuesFailed"));
   }
 }
 
 async function createChannel() {
-  if (!channelForm.value.name.trim()) { toast.warning("请输入渠道名称"); return; }
+  if (!channelForm.value.name.trim()) { toast.warning(t("view.intakeSettings.channelNameRequired")); return; }
   saving.value = true;
   try {
     await intakeApi.createChannel(workspaceId.value, channelForm.value);
     channelForm.value = { name: "", description: "", slug: "", project_id: undefined };
     showChannelForm.value = false;
-    toast.success("渠道已创建");
+    toast.success(t("view.intakeSettings.channelCreated"));
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "创建失败");
+    toast.error(err instanceof Error ? err.message : t("view.intakeSettings.createFailed"));
   } finally {
     saving.value = false;
   }
@@ -87,26 +89,31 @@ async function toggleChannel(ch: IntakeChannel) {
     await intakeApi.updateChannel(workspaceId.value, ch.id, { is_active: !ch.is_active });
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "操作失败");
+    toast.error(err instanceof Error ? err.message : t("view.intakeSettings.actionFailed"));
   }
 }
 
 async function removeChannel(ch: IntakeChannel) {
-  if (!await confirm({ title: "删除渠道", message: `确定删除渠道「${ch.name}」？相关工单将保留。`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("view.intakeSettings.deleteChannelTitle"),
+    message: t("view.intakeSettings.deleteChannelMessage", { name: ch.name }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await intakeApi.removeChannel(workspaceId.value, ch.id);
-    toast.success("渠道已删除");
+    toast.success(t("view.intakeSettings.channelDeleted"));
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "删除失败");
+    toast.error(err instanceof Error ? err.message : t("view.intakeSettings.deleteFailed"));
   }
 }
 
 function copyLink(ch: IntakeChannel) {
   const base = `${location.origin}/intake/${workspaceId.value}/${ch.slug}`;
   void navigator.clipboard?.writeText(base).then(
-    () => toast.success("公开提报链接已复制"),
-    () => toast.error("复制失败，请手动复制"),
+    () => toast.success(t("view.intakeSettings.publicLinkCopied")),
+    () => toast.error(t("view.intakeSettings.copyFailed")),
   );
 }
 
@@ -121,11 +128,11 @@ async function flow(it: IntakeIssue, action: "accept" | "reject" | "archive") {
     if (action === "accept") await intakeApi.acceptIssue(workspaceId.value, it.id);
     else if (action === "reject") await intakeApi.rejectIssue(workspaceId.value, it.id);
     else await intakeApi.archiveIssue(workspaceId.value, it.id);
-    toast.success("操作成功");
+    toast.success(t("common.success"));
     showDetail.value = false;
     await loadIssues();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "操作失败");
+    toast.error(err instanceof Error ? err.message : t("view.intakeSettings.actionFailed"));
   }
 }
 
@@ -137,20 +144,29 @@ async function promote() {
       severity: promoteForm.value.type_code === "defect" ? promoteForm.value.severity : undefined,
       found_phase: promoteForm.value.type_code === "defect" ? promoteForm.value.found_phase : undefined,
     });
-    toast.success(`已转正：${updated.linked_entity_identifier ?? "工作项"}`);
+    toast.success(t("view.intakeSettings.promoted", {
+      name: updated.linked_entity_identifier ?? t("view.intakeSettings.workItem"),
+    }));
     showDetail.value = false;
     await loadIssues();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "转正失败");
+    toast.error(err instanceof Error ? err.message : t("view.intakeSettings.promoteFailed"));
   }
 }
 
-const STATUS_TEXT: Record<string, string> = {
-  open: "待处理", accepted: "已接受", rejected: "已拒绝", archived: "已归档",
-};
-const PRIORITY_TEXT: Record<string, string> = {
-  urgent: "紧急", high: "高", medium: "中", low: "低", none: "无",
-};
+const STATUS_TEXT = computed<Record<string, string>>(() => ({
+  open: t("view.intake.status.open"),
+  accepted: t("view.intake.status.accepted"),
+  rejected: t("view.intake.status.rejected"),
+  archived: t("view.intake.status.archived"),
+}));
+const PRIORITY_TEXT = computed<Record<string, string>>(() => ({
+  urgent: t("view.intake.priority.urgent"),
+  high: t("view.intake.priority.high"),
+  medium: t("view.intake.priority.medium"),
+  low: t("view.intake.priority.low"),
+  none: t("view.intake.priority.none"),
+}));
 
 onMounted(load);
 </script>
@@ -158,12 +174,12 @@ onMounted(load);
 <template>
   <div class="mx-auto max-w-6xl space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">收件箱</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("view.intakeSettings.title") }}</h1>
       <button
         class="rounded-md bg-[var(--brand-600)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand-700)]"
         @click="showChannelForm = !showChannelForm"
       >
-        {{ showChannelForm ? "取消" : "新建渠道" }}
+        {{ showChannelForm ? t("common.cancel") : t("view.intakeSettings.createChannel") }}
       </button>
     </div>
 
@@ -176,19 +192,19 @@ onMounted(load);
     <template v-else>
       <!-- 创建渠道表单 -->
       <section v-if="showChannelForm" class="space-y-3 rounded-md border border-[var(--border-subtle)] p-4">
-        <h2 class="text-sm font-semibold text-[var(--text-secondary)]">新建提报渠道</h2>
+        <h2 class="text-sm font-semibold text-[var(--text-secondary)]">{{ t("view.intakeSettings.newChannelTitle") }}</h2>
         <div class="grid gap-3 md:grid-cols-2">
           <div>
-            <label class="text-xs text-[var(--text-tertiary)]">名称（必填）</label>
-            <input v-model="channelForm.name" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" placeholder="如：产品需求收集箱" />
+            <label class="text-xs text-[var(--text-tertiary)]">{{ t("view.intakeSettings.nameRequiredLabel") }}</label>
+            <input v-model="channelForm.name" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" :placeholder="t('view.intakeSettings.namePlaceholder')" />
           </div>
           <div>
-            <label class="text-xs text-[var(--text-tertiary)]">链接标识（留空自动生成）</label>
+            <label class="text-xs text-[var(--text-tertiary)]">{{ t("view.intakeSettings.slugLabel") }}</label>
             <input v-model="channelForm.slug" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" placeholder="product-intake" />
           </div>
           <div class="md:col-span-2">
-            <label class="text-xs text-[var(--text-tertiary)]">描述</label>
-            <textarea v-model="channelForm.description" rows="2" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" placeholder="说明该渠道的用途与提交规范"></textarea>
+            <label class="text-xs text-[var(--text-tertiary)]">{{ t("common.description") }}</label>
+            <textarea v-model="channelForm.description" rows="2" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" :placeholder="t('view.intakeSettings.descriptionPlaceholder')"></textarea>
           </div>
         </div>
         <button
@@ -196,14 +212,14 @@ onMounted(load);
           class="rounded-md bg-[var(--brand-600)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand-700)] disabled:opacity-50"
           @click="createChannel"
         >
-          {{ saving ? "创建中…" : "创建" }}
+          {{ saving ? t("view.intakeSettings.creating") : t("common.create") }}
         </button>
       </section>
 
       <!-- 渠道列表 -->
       <section class="space-y-3 rounded-md border border-[var(--border-subtle)] p-4">
-        <h2 class="text-sm font-semibold text-[var(--text-secondary)]">提报渠道（{{ channels.length }}）</h2>
-        <AppEmptyState v-if="!channels.length" title="还没有提报渠道" desc="创建渠道后，把公开链接分享给提交者即可匿名提报" />
+        <h2 class="text-sm font-semibold text-[var(--text-secondary)]">{{ t("view.intakeSettings.channelsTitle", { count: channels.length }) }}</h2>
+        <AppEmptyState v-if="!channels.length" :title="t('view.intakeSettings.channelsEmptyTitle')" :desc="t('view.intakeSettings.channelsEmptyDesc')" />
         <div v-else class="space-y-2">
           <div
             v-for="ch in channels"
@@ -217,16 +233,16 @@ onMounted(load);
                 <span
                   class="rounded px-1.5 py-0.5 text-xs"
                   :class="ch.is_active ? 'bg-[var(--success-bg)] text-[var(--success)]' : 'bg-[var(--bg-secondary)] text-[var(--text-tertiary)]'"
-                >{{ ch.is_active ? "启用中" : "已停用" }}</span>
+                >{{ ch.is_active ? t("view.intakeSettings.channelActive") : t("view.intakeSettings.channelInactive") }}</span>
               </div>
               <p class="mt-0.5 truncate text-xs text-[var(--text-tertiary)]">
-                {{ ch.description || "无描述" }} · 工单 {{ ch.issue_count ?? 0 }}
+                {{ ch.description || t("view.intakeSettings.noDescription") }} · {{ t("view.intakeSettings.issueCount", { count: ch.issue_count ?? 0 }) }}
               </p>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <button class="text-xs text-[var(--text-secondary)] hover:text-[var(--brand-600)]" title="复制公开链接" @click="copyLink(ch)">复制链接</button>
-              <button class="text-xs text-[var(--text-secondary)] hover:text-[var(--brand-600)]" title="启停" @click="toggleChannel(ch)">{{ ch.is_active ? "停用" : "启用" }}</button>
-              <button class="text-xs text-[var(--danger)] hover:text-[var(--danger)]" @click="removeChannel(ch)">删除</button>
+              <button class="text-xs text-[var(--text-secondary)] hover:text-[var(--brand-600)]" :title="t('view.intakeSettings.copyPublicLinkTitle')" @click="copyLink(ch)">{{ t("view.intakeSettings.copyLink") }}</button>
+              <button class="text-xs text-[var(--text-secondary)] hover:text-[var(--brand-600)]" :title="t('view.intakeSettings.toggleActiveTitle')" @click="toggleChannel(ch)">{{ ch.is_active ? t("view.intakeSettings.disableAction") : t("view.intakeSettings.enableAction") }}</button>
+              <button class="text-xs text-[var(--danger)] hover:text-[var(--danger)]" @click="removeChannel(ch)">{{ t("common.delete") }}</button>
             </div>
           </div>
         </div>
@@ -235,17 +251,17 @@ onMounted(load);
       <!-- 工单列表 -->
       <section class="space-y-3 rounded-md border border-[var(--border-subtle)] p-4">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-[var(--text-secondary)]">提报工单（{{ issues.length }}）</h2>
+          <h2 class="text-sm font-semibold text-[var(--text-secondary)]">{{ t("view.intakeSettings.issuesTitle", { count: issues.length }) }}</h2>
           <select v-model="statusFilter" class="rounded-md border border-[var(--border-subtle)] px-2 py-1.5 text-sm" @change="loadIssues">
-            <option value="">全部状态</option>
-            <option value="open">待处理</option>
-            <option value="accepted">已接受</option>
-            <option value="rejected">已拒绝</option>
-            <option value="archived">已归档</option>
+            <option value="">{{ t("view.intakeSettings.allStatuses") }}</option>
+            <option value="open">{{ t("view.intake.status.open") }}</option>
+            <option value="accepted">{{ t("view.intake.status.accepted") }}</option>
+            <option value="rejected">{{ t("view.intake.status.rejected") }}</option>
+            <option value="archived">{{ t("view.intake.status.archived") }}</option>
           </select>
         </div>
 
-        <AppEmptyState v-if="!issues.length" title="暂无工单" desc="把公开提报链接分享出去，提交后会自动出现在这里" />
+        <AppEmptyState v-if="!issues.length" :title="t('view.intakeSettings.issuesEmptyTitle')" :desc="t('view.intakeSettings.issuesEmptyDesc')" />
         <div v-else class="space-y-2">
           <div
             v-for="it in issues"
@@ -267,7 +283,7 @@ onMounted(load);
                 >{{ STATUS_TEXT[it.status] }}</span>
               </div>
               <p class="mt-0.5 truncate text-xs text-[var(--text-tertiary)]">
-                {{ it.channel_name || "未知渠道" }} · {{ it.submitter_email }} · 优先级 {{ PRIORITY_TEXT[it.priority] ?? it.priority }}
+                {{ it.channel_name || t("view.intakeSettings.unknownChannel") }} · {{ it.submitter_email }} · {{ t("view.intakeSettings.priorityLabel", { priority: PRIORITY_TEXT[it.priority] ?? it.priority }) }}
               </p>
             </div>
             <span v-if="it.linked_entity_identifier" class="shrink-0 text-xs text-[var(--brand-600)]">{{ it.linked_entity_identifier }}</span>
@@ -288,56 +304,56 @@ onMounted(load);
         </div>
 
         <dl class="space-y-2 text-sm">
-          <div class="flex justify-between"><dt class="text-[var(--text-tertiary)]">渠道</dt><dd>{{ detail.channel_name || "—" }}</dd></div>
-          <div class="flex justify-between"><dt class="text-[var(--text-tertiary)]">提交人</dt><dd>{{ detail.submitter_name || "匿名" }}（{{ detail.submitter_email }}）</dd></div>
-          <div class="flex justify-between"><dt class="text-[var(--text-tertiary)]">优先级</dt><dd>{{ PRIORITY_TEXT[detail.priority] ?? detail.priority }}</dd></div>
-          <div class="flex justify-between"><dt class="text-[var(--text-tertiary)]">提交时间</dt><dd>{{ new Date(detail.created_at).toLocaleString() }}</dd></div>
-          <div v-if="detail.linked_entity_identifier" class="flex justify-between"><dt class="text-[var(--text-tertiary)]">转正后</dt><dd class="text-[var(--brand-600)]">{{ detail.linked_entity_identifier }}</dd></div>
+          <div class="flex justify-between"><dt class="text-[var(--text-tertiary)]">{{ t("view.intakeSettings.detailChannel") }}</dt><dd>{{ detail.channel_name || "—" }}</dd></div>
+          <div class="flex justify-between"><dt class="text-[var(--text-tertiary)]">{{ t("view.intakeSettings.detailSubmitter") }}</dt><dd>{{ detail.submitter_name || t("view.intakeSettings.anonymous") }}（{{ detail.submitter_email }}）</dd></div>
+          <div class="flex justify-between"><dt class="text-[var(--text-tertiary)]">{{ t("view.intakeSettings.detailPriority") }}</dt><dd>{{ PRIORITY_TEXT[detail.priority] ?? detail.priority }}</dd></div>
+          <div class="flex justify-between"><dt class="text-[var(--text-tertiary)]">{{ t("view.intakeSettings.detailSubmittedAt") }}</dt><dd>{{ new Date(detail.created_at).toLocaleString() }}</dd></div>
+          <div v-if="detail.linked_entity_identifier" class="flex justify-between"><dt class="text-[var(--text-tertiary)]">{{ t("view.intakeSettings.promotedTo") }}</dt><dd class="text-[var(--brand-600)]">{{ detail.linked_entity_identifier }}</dd></div>
         </dl>
 
         <div>
-          <h4 class="mb-1 text-xs font-semibold text-[var(--text-tertiary)]">描述</h4>
-          <pre class="whitespace-pre-wrap rounded-md bg-[var(--bg-secondary)] p-3 text-sm">{{ detail.description || "（无）" }}</pre>
+          <h4 class="mb-1 text-xs font-semibold text-[var(--text-tertiary)]">{{ t("common.description") }}</h4>
+          <pre class="whitespace-pre-wrap rounded-md bg-[var(--bg-secondary)] p-3 text-sm">{{ detail.description || t("view.intakeSettings.noContent") }}</pre>
         </div>
 
         <!-- 转正表单 -->
         <div v-if="showPromote" class="space-y-3 rounded-md border border-[var(--border-subtle)] p-3">
-          <h4 class="text-sm font-semibold">转正为正式工作项</h4>
+          <h4 class="text-sm font-semibold">{{ t("view.intakeSettings.promoteTitle") }}</h4>
           <select v-model="promoteForm.type_code" class="w-full rounded-md border border-[var(--border-subtle)] px-2 py-2 text-sm">
-            <option value="requirement">需求</option>
-            <option value="task">任务</option>
-            <option value="defect">缺陷</option>
+            <option value="requirement">{{ t("issue.typeRequirement") }}</option>
+            <option value="task">{{ t("issue.typeTask") }}</option>
+            <option value="defect">{{ t("issue.typeDefect") }}</option>
           </select>
           <template v-if="promoteForm.type_code === 'defect'">
             <select v-model.number="promoteForm.severity" class="w-full rounded-md border border-[var(--border-subtle)] px-2 py-2 text-sm">
-              <option :value="1">1-致命</option>
-              <option :value="2">2-严重</option>
-              <option :value="3">3-一般</option>
-              <option :value="4">4-提示</option>
-              <option :value="5">5-建议</option>
+              <option :value="1">{{ t("view.intakeSettings.severityLevel1") }}</option>
+              <option :value="2">{{ t("view.intakeSettings.severityLevel2") }}</option>
+              <option :value="3">{{ t("view.intakeSettings.severityLevel3") }}</option>
+              <option :value="4">{{ t("view.intakeSettings.severityLevel4") }}</option>
+              <option :value="5">{{ t("view.intakeSettings.severityLevel5") }}</option>
             </select>
-            <input v-model="promoteForm.found_phase" class="w-full rounded-md border border-[var(--border-subtle)] px-2 py-2 text-sm" placeholder="发现阶段，如：内测" />
+            <input v-model="promoteForm.found_phase" class="w-full rounded-md border border-[var(--border-subtle)] px-2 py-2 text-sm" :placeholder="t('view.intakeSettings.foundPhasePlaceholder')" />
           </template>
           <div class="flex gap-2">
-            <button class="flex-1 rounded-md bg-[var(--brand-600)] px-3 py-2 text-sm text-white hover:bg-[var(--brand-700)]" @click="promote">确认转正</button>
-            <button class="rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" @click="showPromote = false">取消</button>
+            <button class="flex-1 rounded-md bg-[var(--brand-600)] px-3 py-2 text-sm text-white hover:bg-[var(--brand-700)]" @click="promote">{{ t("view.intakeSettings.confirmPromote") }}</button>
+            <button class="rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" @click="showPromote = false">{{ t("common.cancel") }}</button>
           </div>
         </div>
 
         <div class="flex flex-wrap gap-2 pt-2">
           <template v-if="detail.status === 'open'">
-            <button class="rounded-md bg-[var(--success)] px-3 py-2 text-sm text-white" @click="flow(detail, 'accept')">接受</button>
-            <button class="rounded-md bg-[var(--danger)] px-3 py-2 text-sm text-white" @click="flow(detail, 'reject')">拒绝</button>
-            <button class="rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" @click="flow(detail, 'archive')">归档</button>
+            <button class="rounded-md bg-[var(--success)] px-3 py-2 text-sm text-white" @click="flow(detail, 'accept')">{{ t("view.intakeSettings.accept") }}</button>
+            <button class="rounded-md bg-[var(--danger)] px-3 py-2 text-sm text-white" @click="flow(detail, 'reject')">{{ t("view.intakeSettings.reject") }}</button>
+            <button class="rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" @click="flow(detail, 'archive')">{{ t("view.intakeSettings.archiveAction") }}</button>
           </template>
           <button
             v-if="detail.status === 'accepted' && !detail.linked_entity_id"
             class="rounded-md bg-[var(--brand-600)] px-3 py-2 text-sm text-white"
             @click="showPromote = !showPromote"
           >
-            {{ showPromote ? "取消转正" : "转正" }}
+            {{ showPromote ? t("view.intakeSettings.cancelPromote") : t("view.intakeSettings.promoteAction") }}
           </button>
-          <button v-if="detail.status === 'accepted' || detail.status === 'rejected'" class="rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" @click="flow(detail, 'archive')">归档</button>
+          <button v-if="detail.status === 'accepted' || detail.status === 'rejected'" class="rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" @click="flow(detail, 'archive')">{{ t("view.intakeSettings.archiveAction") }}</button>
         </div>
       </div>
     </div>

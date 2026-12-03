@@ -8,6 +8,9 @@ import { useRoute } from "vue-router";
 
 import { authApi } from "@/api/services/auth";
 import { ApiError } from "@/api/client";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 
@@ -23,17 +26,17 @@ const fieldErrors = ref<Record<string, string>>({});
 
 // 无 token 自动跳转
 if (!token.value) {
-  errorMsg.value = "无效的重置链接：缺少 token";
+  errorMsg.value = t("auth.resetPassword.invalidLinkMissingToken");
 }
 
 function validate(): boolean {
   fieldErrors.value = {};
 
   if (form.newPassword.length < 8) {
-    fieldErrors.value.newPassword = "密码至少 8 位";
+    fieldErrors.value.newPassword = t("auth.validation.passwordMinLength");
   }
   if (form.newPassword !== form.confirmPassword) {
-    fieldErrors.value.confirmPassword = "两次密码不一致";
+    fieldErrors.value.confirmPassword = t("auth.validation.passwordMismatch");
   }
 
   return Object.keys(fieldErrors.value).length === 0;
@@ -43,7 +46,7 @@ async function onSubmit() {
   errorMsg.value = "";
   fieldErrors.value = {};
   if (!token.value) {
-    errorMsg.value = "缺少 token，请从邮件链接打开此页面";
+    errorMsg.value = t("auth.resetPassword.missingToken");
     return;
   }
   if (!validate()) return;
@@ -59,7 +62,7 @@ async function onSubmit() {
         fieldErrors.value = e.fields;
       }
     } else {
-      errorMsg.value = "网络异常，请稍后再试";
+      errorMsg.value = t("auth.networkError");
     }
   } finally {
     loading.value = false;
@@ -72,33 +75,33 @@ async function onSubmit() {
     <div class="auth-card">
       <div class="brand">
         <span class="brand__mark">YD</span>
-        <h1 class="brand__name">重置密码</h1>
-        <p class="brand__slogan">请设置你的新密码</p>
+        <h1 class="brand__name">{{ t("auth.resetPassword.title") }}</h1>
+        <p class="brand__slogan">{{ t("auth.resetPassword.subtitle") }}</p>
       </div>
 
       <!-- token 缺失 -->
       <div v-if="!token" class="error-state">
         <p class="error-text">{{ errorMsg }}</p>
-        <router-link to="/forgot-password" class="back-link">重新发送重置链接</router-link>
+        <router-link to="/forgot-password" class="back-link">{{ t("auth.resetPassword.resend") }}</router-link>
       </div>
 
       <!-- 重置成功 -->
       <div v-else-if="success" class="success-state">
         <div class="success-icon">✓</div>
-        <p class="success-text">密码重置成功</p>
-        <router-link to="/login" class="btn-link">立即登录</router-link>
+        <p class="success-text">{{ t("auth.resetPassword.successText") }}</p>
+        <router-link to="/login" class="btn-link">{{ t("auth.register.login") }}</router-link>
       </div>
 
       <!-- 重置表单 -->
       <form v-else @submit.prevent="onSubmit">
         <label class="field">
-          <span class="field__label">新密码</span>
+          <span class="field__label">{{ t("auth.resetPassword.newPassword") }}</span>
           <input
             v-model="form.newPassword"
             type="password"
             required
             minlength="8"
-            placeholder="至少 8 位"
+            placeholder="{{ t('auth.resetPassword.newPasswordPlaceholder') }}"
             autocomplete="new-password"
             :class="{ error: fieldErrors.newPassword }"
           />
@@ -106,13 +109,13 @@ async function onSubmit() {
         </label>
 
         <label class="field">
-          <span class="field__label">确认新密码</span>
+          <span class="field__label">{{ t("auth.resetPassword.confirmPassword") }}</span>
           <input
             v-model="form.confirmPassword"
             type="password"
             required
             minlength="8"
-            placeholder="再次输入新密码"
+            placeholder="{{ t('auth.resetPassword.confirmPasswordPlaceholder') }}"
             autocomplete="new-password"
             :class="{ error: fieldErrors.confirmPassword }"
           />
@@ -122,7 +125,7 @@ async function onSubmit() {
         <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
 
         <button class="submit" type="submit" :disabled="loading">
-          {{ loading ? "重置中…" : "重置密码" }}
+          {{ loading ? t("auth.resetPassword.resetting") : t("auth.resetPassword.resetBtn") }}
         </button>
       </form>
     </div>

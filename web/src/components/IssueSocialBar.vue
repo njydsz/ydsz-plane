@@ -6,7 +6,10 @@ import { computed, ref } from "vue";
 
 import { issueApi } from "@/api/services/issue";
 import { useAuthStore } from "@/stores/auth";
+import { useTranslation } from "@/composables/useTranslation";
 import { promiseToast } from "@/lib/toast";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   workspaceId: number;
@@ -31,13 +34,13 @@ async function toggleWatch() {
     if (watching.value) {
       await promiseToast(
         issueApi.unwatch(props.workspaceId, props.projectId, props.issueId),
-        { loading: "取消关注...", success: () => "已取消关注", error: () => "操作失败" },
+        { loading: t("issue.socialBar.unwatchLoading"), success: () => t("issue.socialBar.unwatchSuccess"), error: () => t("issue.socialBar.actionFailed") },
       );
       watching.value = false;
     } else {
       await promiseToast(
         issueApi.watch(props.workspaceId, props.projectId, props.issueId),
-        { loading: "关注中...", success: () => "已关注，变更将通知你", error: () => "操作失败" },
+        { loading: t("issue.socialBar.watchLoading"), success: () => t("issue.socialBar.watchSuccess"), error: () => t("issue.socialBar.actionFailed") },
       );
       watching.value = true;
     }
@@ -48,7 +51,7 @@ async function toggleWatch() {
 </script>
 
 <template>
-  <div class="social-bar" aria-label="关注">
+  <div class="social-bar" :aria-label="t('issue.socialBar.ariaLabel')">
     <!-- 关注 -->
     <button
       class="watch-btn"
@@ -57,7 +60,7 @@ async function toggleWatch() {
       @click="toggleWatch"
     >
       <span class="watch-icon" aria-hidden="true">👁</span>
-      <span>{{ watching ? "已关注" : "关注" }}</span>
+      <span>{{ watching ? t("issue.socialBar.watching") : t("issue.socialBar.watch") }}</span>
     </button>
   </div>
 </template>

@@ -14,8 +14,10 @@ import { useRoute } from "vue-router";
 
 import { publicPagesApi, type PublicSharePage } from "@/api/services/pages";
 import { AppButton, AppEmptyState, AppErrorState, AppLoadingState } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 
 const route = useRoute();
+const { t } = useTranslation();
 
 const loading = ref(true);
 const error = ref("");
@@ -39,14 +41,14 @@ async function load(password?: string) {
     if (err?.response?.data?.require_password || err?.response?.status === 401) {
       requirePassword.value = true;
       error.value = err?.response?.data?.require_password
-        ? "该分享链接需要访问密码"
-        : "访问密码错误或链接已失效";
+        ? t("publicPage.requirePassword")
+        : t("publicPage.wrongPassword");
     } else if (err?.response?.status === 404) {
-      error.value = "分享链接不存在或已被删除";
+      error.value = t("publicPage.notFound");
     } else if (err?.response?.status === 403) {
-      error.value = "分享链接已过期或已被吊销";
+      error.value = t("publicPage.expired");
     } else {
-      error.value = e instanceof Error ? e.message : "加载失败";
+      error.value = e instanceof Error ? e.message : t("publicPage.loadFailed");
     }
   } finally {
     loading.value = false;
@@ -68,7 +70,7 @@ onMounted(() => load());
 
 <template>
   <div class="public-page">
-    <AppLoadingState v-if="loading" message="加载文档中..." />
+    <AppLoadingState v-if="loading" :message="t('publicPage.loadingDoc')" />
 
     <AppErrorState
       v-else-if="error && !requirePassword"
@@ -79,14 +81,14 @@ onMounted(() => load());
     <!-- 密码输入 -->
     <div v-else-if="requirePassword" class="public-page__auth">
       <div class="public-page__auth-card">
-        <h2>🔒 受密码保护的文档</h2>
-        <p class="text-muted">请输入访问密码查看此文档。</p>
+        <h2>{{ t('publicPage.authTitle') }}</h2>
+        <p class="text-muted">{{ t('publicPage.authDesc') }}</p>
         <div class="public-page__auth-form">
           <input
             v-model="passwordInput"
             type="password"
             class="form-input"
-            placeholder="访问密码"
+            :placeholder="t('publicPage.passwordPlaceholder')"
             @keydown.enter="submitPassword"
           />
           <AppButton
@@ -94,7 +96,7 @@ onMounted(() => load());
             :disabled="submittingPassword || !passwordInput.trim()"
             @click="submitPassword"
           >
-            {{ submittingPassword ? '验证中...' : '查看文档' }}
+            {{ submittingPassword ? t('publicPage.verifying') : t('publicPage.viewDoc') }}
           </AppButton>
         </div>
         <p v-if="error" class="public-page__auth-error">{{ error }}</p>
@@ -106,7 +108,7 @@ onMounted(() => load());
       <header class="public-page__header">
         <h1>{{ page.name }}</h1>
         <div class="public-page__meta">
-          <span>更新时间：{{ new Date(page.updated_at).toLocaleString() }}</span>
+          <span>{{ t('publicPage.updatedAt', { date: new Date(page.updated_at).toLocaleString() }) }}</span>
         </div>
       </header>
       <!-- eslint-disable vue/no-v-html -->
@@ -119,16 +121,16 @@ onMounted(() => load());
       <AppEmptyState
         v-else
         icon="📄"
-        title="文档暂无内容"
-        description="该文档尚未添加任何内容。"
+        :title="t('publicPage.emptyTitle')"
+        :description="t('publicPage.emptyDesc')"
       />
     </article>
 
     <AppEmptyState
       v-else
       icon="❓"
-      title="文档未找到"
-      description="该分享链接无效或已被删除。"
+      :title="t('publicPage.missingTitle')"
+      :description="t('publicPage.missingDesc')"
     />
   </div>
 </template>

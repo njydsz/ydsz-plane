@@ -3,11 +3,17 @@
  *
  * 覆盖：formatRelativeTime 各个时间桶的边界条件。
  */
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { setLocale } from "@/locales";
+
 import { formatRelativeTime } from "../formatTime";
 
 describe("formatRelativeTime", () => {
   const NOW = Date.now();
+
+  // 相对时间文案已 i18n 化（time.*），测试固定中文环境，并补充英文环境用例
+  beforeEach(() => setLocale("zh-CN"));
 
   it("刚刚（5 秒前）", () => {
     const t = new Date(NOW - 5 * 1000).toISOString();
@@ -52,5 +58,11 @@ describe("formatRelativeTime", () => {
   it("接受 Date 对象", () => {
     const d = new Date(NOW - 30 * 1000);
     expect(formatRelativeTime(d)).toBe("刚刚");
+  });
+
+  it("英文环境返回英文文案", () => {
+    setLocale("en-US");
+    expect(formatRelativeTime(new Date(NOW - 5 * 1000))).toBe("just now");
+    expect(formatRelativeTime(new Date(NOW - 30 * 60 * 1000))).toBe("30 minutes ago");
   });
 });

@@ -9,6 +9,9 @@ import { computed, onMounted, ref } from "vue";
 import type { EChartsCoreOption } from "echarts";
 import { dashboardApi, type ProjectCompareItem } from "@/api/services/dashboard";
 import ChartWidget from "./ChartWidget.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   wsId?: number;
@@ -30,7 +33,7 @@ async function load() {
   try {
     items.value = await dashboardApi.getProjectCompare(props.wsId);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("common.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -40,7 +43,7 @@ const chartOption = computed<EChartsCoreOption>(() => {
   const rows = items.value;
   if (rows.length === 0) {
     return {
-      title: { text: "暂无项目数据", left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } },
+      title: { text: t("dashboard.widget.projectCompare.empty"), left: "center", top: "center", textStyle: { color: "var(--text-tertiary)", fontSize: 13 } },
     };
   }
   const labels = rows.map((r) => r.project_name);
@@ -54,9 +57,9 @@ const chartOption = computed<EChartsCoreOption>(() => {
         if (!row) return "";
         const lines = params.map(
           (p: any) =>
-            `${p.marker}${p.seriesName}：<b>${typeof p.value === "number" ? (p.seriesName.includes("完成率") ? (p.value * 100).toFixed(1) + "%" : p.value) : p.value}</b>`,
+            `${p.marker}${p.seriesName}${t("dashboard.widget.projectCompare.tooltipColon")}<b>${typeof p.value === "number" ? (p.seriesName === t("dashboard.widget.projectCompare.seriesCompletionRate") ? (p.value * 100).toFixed(1) + "%" : p.value) : p.value}</b>`,
         );
-        return `${row.project_name}<br/>${lines.join("<br/>")}<br/>需求 <b>${row.done_issues}/${row.total_issues}</b> · 活跃迭代 <b>${row.active_sprint_count}</b>`;
+        return `${row.project_name}<br/>${lines.join("<br/>")}<br/>${t("dashboard.widget.projectCompare.tooltipIssues")} <b>${row.done_issues}/${row.total_issues}</b> · ${t("dashboard.widget.projectCompare.tooltipActiveSprints")} <b>${row.active_sprint_count}</b>`;
       },
     },
     legend: { bottom: 0, textStyle: { color: "var(--text-secondary)", fontSize: 11 } },
@@ -70,14 +73,14 @@ const chartOption = computed<EChartsCoreOption>(() => {
     yAxis: [
       {
         type: "value",
-        name: "完成率",
+        name: t("dashboard.widget.projectCompare.axisCompletionRate"),
         max: 1,
         axisLabel: { color: "var(--text-tertiary)", fontSize: 11, formatter: (v: number) => `${Math.round(v * 100)}%` },
         splitLine: { lineStyle: { color: "var(--border-subtle)" } },
       },
       {
         type: "value",
-        name: "缺陷数",
+        name: t("dashboard.widget.projectCompare.axisDefects"),
         minInterval: 1,
         splitLine: { show: false },
         axisLabel: { color: "var(--text-tertiary)", fontSize: 11 },
@@ -85,14 +88,14 @@ const chartOption = computed<EChartsCoreOption>(() => {
     ],
     series: [
       {
-        name: "需求完成率",
+        name: t("dashboard.widget.projectCompare.seriesCompletionRate"),
         type: "bar",
         barWidth: "30%",
         itemStyle: { color: "var(--success-500)", borderRadius: [3, 3, 0, 0] },
         data: rows.map((r) => r.completion_rate),
       },
       {
-        name: "缺陷数",
+        name: t("dashboard.widget.projectCompare.seriesDefects"),
         type: "bar",
         yAxisIndex: 1,
         barWidth: "30%",
@@ -108,7 +111,7 @@ onMounted(load);
 
 <template>
   <div class="project-compare">
-    <div v-if="loading" class="project-compare__hint">加载中...</div>
+    <div v-if="loading" class="project-compare__hint">{{ t("common.loading") }}</div>
     <div v-else-if="error" class="project-compare__hint project-compare__hint--error">{{ error }}</div>
     <ChartWidget v-else :option="chartOption" :height="200" />
   </div>

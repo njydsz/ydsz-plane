@@ -10,6 +10,9 @@ import { computed } from "vue";
 import type { KnowledgePageNode } from "@/api/services/knowledge";
 import InlineEdit from "@/components/InlineEdit.vue";
 import DynamicIcon from "@/components/DynamicIcon.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 /** 显式命名以支持模板内递归自引用（KnowledgePageTreeNode） */
 defineOptions({ name: "KnowledgePageTreeNode" });
@@ -52,19 +55,19 @@ const hasChildren = computed(() => props.node.children.length > 0);
       <InlineEdit
         class="tree-name"
         :model-value="node.title"
-        placeholder="未命名文档"
+        :placeholder="t('view.pages.unnamedDoc')"
         :max-length="512"
         @submit="(v) => emit('rename', node, v)"
       />
       <span class="tree-actions">
         <button
           class="tree-action"
-          title="新建子文档"
+          :title="t('view.pages.newSubdocTitle')"
           @click.stop="emit('create-child', node.id)"
         ><DynamicIcon name="Plus" :size="14" /></button>
         <button
           class="tree-action tree-action--danger"
-          title="删除文档"
+          :title="t('view.pages.deleteConfirmTitle')"
           @click.stop="emit('delete', node)"
         >×</button>
       </span>

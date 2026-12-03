@@ -65,7 +65,7 @@ async function load() {
       }),
     );
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载团队空间失败";
+    error.value = e instanceof Error ? e.message : t("teamspace.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -92,22 +92,22 @@ function openEdit(ts: Teamspace) {
 
 async function save() {
   if (!form.value.name.trim()) {
-    toast.error("请输入团队名称");
+    toast.error(t("teamspace.nameRequired"));
     return;
   }
   saving.value = true;
   try {
     if (editingId.value) {
       await teamspaceApi.update(wsId.value, editingId.value, form.value);
-      toast.success("团队空间已更新");
+      toast.success(t("teamspace.updated"));
     } else {
       await teamspaceApi.create(wsId.value, form.value);
-      toast.success("团队空间已创建");
+      toast.success(t("teamspace.created"));
     }
     showForm.value = false;
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "保存失败");
+    toast.error(e instanceof Error ? e.message : t("teamspace.saveFailed"));
   } finally {
     saving.value = false;
   }
@@ -116,31 +116,36 @@ async function save() {
 async function archive(ts: Teamspace) {
   try {
     await teamspaceApi.archive(wsId.value, ts.id);
-    toast.success("已归档");
+    toast.success(t("teamspace.archivedToast"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "归档失败");
+    toast.error(e instanceof Error ? e.message : t("teamspace.archiveFailed"));
   }
 }
 
 async function restore(ts: Teamspace) {
   try {
     await teamspaceApi.restore(wsId.value, ts.id);
-    toast.success("已恢复");
+    toast.success(t("teamspace.restored"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "恢复失败");
+    toast.error(e instanceof Error ? e.message : t("teamspace.restoreFailed"));
   }
 }
 
 async function remove(ts: Teamspace) {
-  if (!await confirm({ title: "删除团队空间", message: `确认删除团队空间「${ts.name}」？此操作不可撤销。`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("teamspace.deleteTitle"),
+    message: t("teamspace.deleteMessage", { name: ts.name }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await teamspaceApi.remove(wsId.value, ts.id);
-    toast.success("已删除");
+    toast.success(t("teamspace.deleted"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除失败");
+    toast.error(e instanceof Error ? e.message : t("teamspace.deleteFailed"));
   }
 }
 
@@ -159,13 +164,13 @@ const archivedList = computed(() => teamspaces.value.filter((t) => t.archived_at
     <!-- 头部 -->
     <div class="teamspaces__header">
       <div>
-        <h1 class="teamspaces__title">{{ t("teamspace.title", "团队空间") }}</h1>
+        <h1 class="teamspaces__title">{{ t("teamspace.title") }}</h1>
         <p class="teamspaces__subtitle">
-          {{ t("teamspace.subtitle", "将一组人与一组关联项目组织在一起，聚合查看团队进度") }}
+          {{ t("teamspace.subtitle") }}
         </p>
       </div>
       <button class="teamspaces__primary" @click="openCreate">
-        <DynamicIcon name="Plus" :size="14" /> {{ t("teamspace.create", "新建团队空间") }}
+        <DynamicIcon name="Plus" :size="14" /> {{ t("teamspace.create") }}
       </button>
     </div>
 
@@ -173,11 +178,11 @@ const archivedList = computed(() => teamspaces.value.filter((t) => t.archived_at
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
     <AppEmptyState
       v-else-if="!teamspaces.length"
-      title="暂无团队空间"
-      description="创建团队空间，把相关人员和项目组织到一起"
+      :title="t('teamspace.emptyTitle')"
+      :description="t('teamspace.emptyDesc')"
     >
       <button class="teamspaces__primary" @click="openCreate">
-        <DynamicIcon name="Plus" :size="14" /> {{ t("teamspace.create", "新建团队空间") }}
+        <DynamicIcon name="Plus" :size="14" /> {{ t("teamspace.create") }}
       </button>
     </AppEmptyState>
 
@@ -201,19 +206,19 @@ const archivedList = computed(() => teamspaces.value.filter((t) => t.archived_at
               <span class="teamspaces__stat-value">
                 {{ progressMap[ts.id]?.member_count ?? 0 }}
               </span>
-              <span class="teamspaces__stat-label">成员</span>
+              <span class="teamspaces__stat-label">{{ t("teamspace.membersLabel") }}</span>
             </div>
             <div class="teamspaces__stat">
               <span class="teamspaces__stat-value">
                 {{ progressMap[ts.id]?.project_count ?? 0 }}
               </span>
-              <span class="teamspaces__stat-label">项目</span>
+              <span class="teamspaces__stat-label">{{ t("teamspace.projectsLabel") }}</span>
             </div>
             <div class="teamspaces__stat">
               <span class="teamspaces__stat-value">
                 {{ Math.round(progressMap[ts.id]?.completion_rate ?? 0) }}%
               </span>
-              <span class="teamspaces__stat-label">完成率</span>
+              <span class="teamspaces__stat-label">{{ t("teamspace.completionRate") }}</span>
             </div>
             <div class="teamspaces__stat">
               <span
@@ -222,15 +227,15 @@ const archivedList = computed(() => teamspaces.value.filter((t) => t.archived_at
               >
                 {{ progressMap[ts.id]?.overdue_work_items ?? 0 }}
               </span>
-              <span class="teamspaces__stat-label">逾期</span>
+              <span class="teamspaces__stat-label">{{ t("teamspace.overdue") }}</span>
             </div>
           </div>
 
           <div class="teamspaces__card-actions" @click.stop>
-            <button class="teamspaces__link" @click="openEdit(ts)">编辑</button>
-            <button class="teamspaces__link" @click="archive(ts)">归档</button>
+            <button class="teamspaces__link" @click="openEdit(ts)">{{ t("teamspace.editAction") }}</button>
+            <button class="teamspaces__link" @click="archive(ts)">{{ t("teamspace.archiveAction") }}</button>
             <button class="teamspaces__link teamspaces__link--danger" @click="remove(ts)">
-              删除
+              {{ t("teamspace.deleteAction") }}
             </button>
           </div>
         </div>
@@ -238,7 +243,7 @@ const archivedList = computed(() => teamspaces.value.filter((t) => t.archived_at
 
       <!-- 已归档 -->
       <div v-if="archivedList.length" class="teamspaces__archived">
-        <h2 class="teamspaces__archived-title">已归档</h2>
+        <h2 class="teamspaces__archived-title">{{ t("teamspace.archivedSection") }}</h2>
         <div
           v-for="ts in archivedList"
           :key="ts.id"
@@ -246,10 +251,10 @@ const archivedList = computed(() => teamspaces.value.filter((t) => t.archived_at
         >
           <span class="teamspaces__dot" :style="{ background: ts.color || 'var(--text-tertiary)' }" />
           <span class="teamspaces__archived-name">{{ ts.name }}</span>
-          <AppBadge variant="default">已归档</AppBadge>
-          <button class="teamspaces__link" @click="restore(ts)">恢复</button>
+          <AppBadge variant="default">{{ t("teamspace.archivedBadge") }}</AppBadge>
+          <button class="teamspaces__link" @click="restore(ts)">{{ t("teamspace.restoreAction") }}</button>
           <button class="teamspaces__link teamspaces__link--danger" @click="remove(ts)">
-            删除
+            {{ t("teamspace.deleteAction") }}
           </button>
         </div>
       </div>
@@ -258,26 +263,26 @@ const archivedList = computed(() => teamspaces.value.filter((t) => t.archived_at
     <!-- 创建/编辑弹窗 -->
     <AppModal
       :visible="showForm"
-      :title="editingId ? '编辑团队空间' : '新建团队空间'"
+      :title="editingId ? t('teamspace.modalEditTitle') : t('teamspace.modalCreateTitle')"
       @close="showForm = false"
     >
       <div class="teamspaces__form">
-        <label class="teamspaces__label">名称</label>
+        <label class="teamspaces__label">{{ t("teamspace.fieldName") }}</label>
         <input
           v-model="form.name"
           class="teamspaces__input"
-          placeholder="例如：平台研发组"
+          :placeholder="t('teamspace.namePlaceholder')"
         />
 
-        <label class="teamspaces__label">描述</label>
+        <label class="teamspaces__label">{{ t("teamspace.fieldDescription") }}</label>
         <textarea
           v-model="form.description"
           class="teamspaces__textarea"
           rows="2"
-          placeholder="这个团队负责什么"
+          :placeholder="t('teamspace.descriptionPlaceholder')"
         />
 
-        <label class="teamspaces__label">标识色</label>
+        <label class="teamspaces__label">{{ t("teamspace.fieldColor") }}</label>
         <div class="teamspaces__colors">
           <button
             v-for="c in colorPresets"
@@ -291,9 +296,9 @@ const archivedList = computed(() => teamspaces.value.filter((t) => t.archived_at
       </div>
 
       <template #footer>
-        <button class="teamspaces__ghost" @click="showForm = false">取消</button>
+        <button class="teamspaces__ghost" @click="showForm = false">{{ t("teamspace.cancelAction") }}</button>
         <button class="teamspaces__primary" :disabled="saving" @click="save">
-          {{ saving ? "保存中..." : "保存" }}
+          {{ saving ? t("teamspace.saving") : t("teamspace.saveAction") }}
         </button>
       </template>
     </AppModal>

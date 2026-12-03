@@ -47,6 +47,7 @@ func (h *Handler) RegisterWrite(r *gin.RouterGroup) {
 	g.POST("/:type_id/properties", h.AddProperty)
 	g.DELETE("/:type_id/properties/:prop_id", h.RemoveProperty)
 	g.PUT("/:type_id/values", h.SetCustomFieldValue)
+	g.POST("/:type_id/values/batch", h.GetCustomFieldValuesBatch)
 }
 
 // Register 注册全部路由。
@@ -337,6 +338,39 @@ func (h *Handler) GetCustomFieldValues(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// GetCustomFieldValuesBatch godoc
+//
+//	@Summary	批量查询工作项自定义属性值
+//	@Tags		work-item-type
+//	@Accept		json
+//	@Produce	json
+//	@Param		body	body	object{work_item_ids=[]int64}	true	"工作项 ID 列表（最多 500）"
+//	@Success	200	{object}	map[string][]WorkItemCustomFieldValue
+//	@Router		/work-item-types/{type_id}/values/batch [post]
+func (h *Handler) GetCustomFieldValuesBatch(c *gin.Context) {
+	var body struct {
+		WorkItemIDs []int64 `json:"work_item_ids"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if len(body.WorkItemIDs) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "work_item_ids required"})
+		return
+	}
+	if len(body.WorkItemIDs) > 500 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "work_item_ids exceeds limit 500"})
+		return
+	}
+	m, err := h.d.Svc.GetCustomFieldValuesBatch(c.Request.Context(), body.WorkItemIDs)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": m})
 }
 
 // SetCustomFieldValue godoc

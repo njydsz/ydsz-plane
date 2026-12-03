@@ -14,7 +14,9 @@ import {
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
+const { t } = useTranslation();
 const confirm = useConfirm();
 const route = useRoute();
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
@@ -47,7 +49,7 @@ async function load() {
     const r = await webhookApi.list(workspaceId.value, { limit: 100 });
     webhooks.value = r.items ?? [];
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("webhook.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -61,7 +63,7 @@ function toggleEvent(ev: WebhookEvent) {
 
 async function create() {
   if (!form.value.name.trim() || !form.value.url.trim() || form.value.events.length === 0) {
-    toast.warning("请填写名称、URL 并至少选择一个事件");
+    toast.warning(t("webhook.formRequiredWarning"));
     return;
   }
   saving.value = true;
@@ -72,7 +74,7 @@ async function create() {
     showForm.value = false;
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "创建失败");
+    toast.error(err instanceof Error ? err.message : t("webhook.createFailed"));
   } finally {
     saving.value = false;
   }
@@ -84,39 +86,39 @@ async function toggle(w: Webhook) {
     else await webhookApi.pause(workspaceId.value, w.id);
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "操作失败");
+    toast.error(err instanceof Error ? err.message : t("webhook.actionFailed"));
   }
 }
 
 async function test(w: Webhook) {
   try {
     const r = await webhookApi.test(workspaceId.value, w.id);
-    if (r.success) toast.success("测试投递成功");
-    else toast.error(`测试失败${r.error ? `：${r.error}` : ""}`);
+    if (r.success) toast.success(t("webhook.testSuccess"));
+    else toast.error(r.error ? t("webhook.testFailedWith", { error: r.error }) : t("webhook.testFailed"));
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "测试失败");
+    toast.error(err instanceof Error ? err.message : t("webhook.testFailed"));
   }
 }
 
 async function remove(w: Webhook) {
-  if (!await confirm({ title: "删除 Webhook", message: `确定删除 Webhook「${w.name}」？`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("webhook.deleteTitle"), message: t("webhook.deleteMessage", { name: w.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await webhookApi.delete(workspaceId.value, w.id);
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "删除失败");
+    toast.error(err instanceof Error ? err.message : t("webhook.deleteFailed"));
   }
 }
 
 function eventLabel(ev: WebhookEvent): string {
   const map: Record<string, string> = {
-    "issue.created": "需求/任务/缺陷创建", "issue.updated": "需求/任务/缺陷更新",
-    "issue.status_changed": "状态流转", "issue.commented": "评论",
-    "issue.assigned": "指派", "sprint.started": "迭代启动",
-    "sprint.completed": "迭代完成", "version.released": "版本发布",
-    "project.created": "项目创建", "member.joined": "成员加入",
-    "member.removed": "成员移除", "comment.created": "评论创建",
-    "attachment.uploaded": "附件上传",
+    "issue.created": t("webhook.event.issueCreated"), "issue.updated": t("webhook.event.issueUpdated"),
+    "issue.status_changed": t("webhook.event.issueStatusChanged"), "issue.commented": t("webhook.event.issueCommented"),
+    "issue.assigned": t("webhook.event.issueAssigned"), "sprint.started": t("webhook.event.sprintStarted"),
+    "sprint.completed": t("webhook.event.sprintCompleted"), "version.released": t("webhook.event.versionReleased"),
+    "project.created": t("webhook.event.projectCreated"), "member.joined": t("webhook.event.memberJoined"),
+    "member.removed": t("webhook.event.memberRemoved"), "comment.created": t("webhook.event.commentCreated"),
+    "attachment.uploaded": t("webhook.event.attachmentUploaded"),
   };
   return map[ev] ?? ev;
 }
@@ -127,12 +129,12 @@ onMounted(load);
 <template>
   <div class="space-y-4">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">Webhook</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("webhook.title") }}</h1>
       <button
         class="rounded-md bg-[var(--brand-600)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand-700)]"
         @click="showForm = !showForm"
       >
-        {{ showForm ? "取消" : "新建 Webhook" }}
+        {{ showForm ? t("common.cancel") : t("webhook.createNew") }}
       </button>
     </div>
 
@@ -141,12 +143,12 @@ onMounted(load);
       v-if="secret"
       class="rounded-md border border-[var(--brand-400)] bg-[var(--surface-2)] px-4 py-3 text-sm"
     >
-      <div class="font-medium text-[var(--text-primary)]">Webhook 已创建</div>
+      <div class="font-medium text-[var(--text-primary)]">{{ t("webhook.createdTitle") }}</div>
       <div class="mt-1 text-[var(--text-secondary)]">
-        签名密钥（仅显示一次，请妥善保存）：
+        {{ t("webhook.secretHint") }}
         <code class="font-mono text-[var(--brand-600)]">{{ secret }}</code>
       </div>
-      <button class="mt-1 text-xs text-[var(--brand-600)]" @click="secret = null">关闭</button>
+      <button class="mt-1 text-xs text-[var(--brand-600)]" @click="secret = null">{{ t("common.close") }}</button>
     </div>
 
     <!-- 创建表单 -->
@@ -155,16 +157,16 @@ onMounted(load);
       class="space-y-3 rounded-md border border-[var(--border-subtle)] p-4"
     >
       <div>
-        <label class="text-xs text-[var(--text-tertiary)]">名称</label>
+        <label class="text-xs text-[var(--text-tertiary)]">{{ t("webhook.nameLabel") }}</label>
         <input
           v-model="form.name"
           type="text"
           class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm"
-          placeholder="如：CI 流水线通知"
+          :placeholder="t('webhook.namePlaceholder')"
         />
       </div>
       <div>
-        <label class="text-xs text-[var(--text-tertiary)]">URL</label>
+        <label class="text-xs text-[var(--text-tertiary)]">{{ t("webhook.urlLabel") }}</label>
         <input
           v-model="form.url"
           type="url"
@@ -173,7 +175,7 @@ onMounted(load);
         />
       </div>
       <div>
-        <label class="text-xs text-[var(--text-tertiary)]">订阅事件</label>
+        <label class="text-xs text-[var(--text-tertiary)]">{{ t("webhook.eventsLabel") }}</label>
         <div class="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
           <label
             v-for="ev in ALL_EVENTS"
@@ -194,7 +196,7 @@ onMounted(load);
         class="rounded-md bg-[var(--brand-600)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand-700)] disabled:opacity-50"
         @click="create"
       >
-        {{ saving ? "创建中…" : "创建" }}
+        {{ saving ? t("webhook.creating") : t("common.create") }}
       </button>
     </div>
 
@@ -206,8 +208,8 @@ onMounted(load);
 
     <AppEmptyState
       v-else-if="webhooks.length === 0"
-      title="暂无 Webhook"
-      description="创建 Webhook 以便在事件发生时向外部系统推送通知。"
+      :title="t('webhook.emptyTitle')"
+      :description="t('webhook.emptyDesc')"
     />
 
     <div v-else class="space-y-3">
@@ -225,15 +227,15 @@ onMounted(load);
                 ? 'bg-[var(--brand-50)] text-[var(--brand-600)]'
                 : 'bg-[var(--surface-2)] text-[var(--text-tertiary)]'"
             >
-              {{ w.status === "active" ? "运行中" : w.status === "paused" ? "已暂停" : "异常" }}
+              {{ w.status === "active" ? t("webhook.statusActive") : w.status === "paused" ? t("webhook.statusPaused") : t("webhook.statusError") }}
             </span>
           </div>
           <div class="flex gap-2">
-            <button class="text-xs text-[var(--brand-600)]" @click="test(w)">测试</button>
+            <button class="text-xs text-[var(--brand-600)]" @click="test(w)">{{ t("webhook.testAction") }}</button>
             <button class="text-xs text-[var(--brand-600)]" @click="toggle(w)">
-              {{ w.status === "paused" ? "启用" : "暂停" }}
+              {{ w.status === "paused" ? t("common.enable") : t("webhook.pauseAction") }}
             </button>
-            <button class="text-xs text-[var(--danger)]" @click="remove(w)">删除</button>
+            <button class="text-xs text-[var(--danger)]" @click="remove(w)">{{ t("common.delete") }}</button>
           </div>
         </div>
         <div class="mt-1 truncate font-mono text-xs text-[var(--text-tertiary)]">{{ w.url }}</div>

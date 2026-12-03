@@ -234,7 +234,7 @@ async function submitForm() {
 const deletingId = ref<number | null>(null);
 
 async function removeAgent(agent: AIAgent) {
-  if (!await confirm({ title: "删除 Agent", message: t("aiAgent.deleteConfirm", { name: agent.name }), confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("aiAgent.delete"), message: t("aiAgent.deleteConfirm", { name: agent.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   deletingId.value = agent.id;
   try {
     await aiAgentApi.deleteAgent(props.workspaceId, agent.id);

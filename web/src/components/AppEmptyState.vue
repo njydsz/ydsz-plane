@@ -15,6 +15,8 @@
 
 import { computed } from "vue"
 
+import { useTranslation } from "@/composables/useTranslation"
+
 /** 预设空状态场景枚举（自动匹配插画 + 标题 + 描述）。 */
 export type EmptyScenario =
   | "default"
@@ -78,98 +80,102 @@ const emit = defineEmits<{
   "secondary-click": []
 }>()
 
-/* ---- 场景模板 ---- */
-const scenarioMap: Record<Exclude<EmptyScenario, "default" | "error">, { title: string; description: string }> = {
+/* ---- 场景模板（文案走 i18n） ---- */
+const { t } = useTranslation()
+
+const scenarioMap = computed<
+  Record<Exclude<EmptyScenario, "default" | "error">, { title: string; description: string }>
+>(() => ({
   issues: {
-    title: "还没有需求/任务/缺陷",
-    description: "创建第一个需求、任务或缺陷，开始管理你的项目进度。",
+    title: t("emptyState.scenario.issues.title"),
+    description: t("emptyState.scenario.issues.description"),
   },
   projects: {
-    title: "还没有项目",
-    description: "创建一个项目来组织需求/任务/缺陷，与团队协作推进。",
+    title: t("emptyState.scenario.projects.title"),
+    description: t("emptyState.scenario.projects.description"),
   },
   sprints: {
-    title: "还没有迭代",
-    description: "规划你的第一个冲刺，设定目标和时间范围。",
+    title: t("emptyState.scenario.sprints.title"),
+    description: t("emptyState.scenario.sprints.description"),
   },
   modules: {
-    title: "还没有模块",
-    description: "将复杂项目拆分为更小的模块，便于分工与管理。",
+    title: t("emptyState.scenario.modules.title"),
+    description: t("emptyState.scenario.modules.description"),
   },
   search: {
-    title: "未找到匹配结果",
-    description: "尝试调整搜索关键字或筛选条件。",
+    title: t("emptyState.scenario.search.title"),
+    description: t("emptyState.scenario.search.description"),
   },
   notifications: {
-    title: "暂无通知",
-    description: "当有新的需求/任务/缺陷、评论或提及时，你会收到通知。",
+    title: t("emptyState.scenario.notifications.title"),
+    description: t("emptyState.scenario.notifications.description"),
   },
   labels: {
-    title: "还没有标签",
-    description: "创建标签来分类和标记需求/任务/缺陷，方便筛选。",
+    title: t("emptyState.scenario.labels.title"),
+    description: t("emptyState.scenario.labels.description"),
   },
   members: {
-    title: "还没有成员",
-    description: "邀请团队成员加入项目，共同协作。",
+    title: t("emptyState.scenario.members.title"),
+    description: t("emptyState.scenario.members.description"),
   },
   analytics: {
-    title: "暂无数据可分析",
-    description: "当项目有进度变更后，这里会显示效能趋势。",
+    title: t("emptyState.scenario.analytics.title"),
+    description: t("emptyState.scenario.analytics.description"),
   },
   views: {
-    title: "还没有自定义视图",
-    description: "保存当前的筛选和分组条件，创建专属视图。",
+    title: t("emptyState.scenario.views.title"),
+    description: t("emptyState.scenario.views.description"),
   },
   inbox: {
-    title: "收件箱是空的",
-    description: "所有外部提交的需求/任务/缺陷会显示在此。",
+    title: t("emptyState.scenario.inbox.title"),
+    description: t("emptyState.scenario.inbox.description"),
   },
   "api-token": {
-    title: "还没有 API 令牌",
-    description: "创建令牌以通过 API 访问工作空间数据。",
+    title: t("emptyState.scenario.apiToken.title"),
+    description: t("emptyState.scenario.apiToken.description"),
   },
   webhooks: {
-    title: "还没有 Webhook",
-    description: "配置 Webhook 将事件推送到外部系统。",
+    title: t("emptyState.scenario.webhooks.title"),
+    description: t("emptyState.scenario.webhooks.description"),
   },
   gantt: {
-    title: "甘特图暂无数据",
-    description: "为需求/任务/缺陷设置开始和结束时间后，这里将展示甘特视图。",
+    title: t("emptyState.scenario.gantt.title"),
+    description: t("emptyState.scenario.gantt.description"),
   },
   calendar: {
-    title: "日历暂无安排",
-    description: "设置需求/任务/缺陷的截止日期，日程将显示在日历上。",
+    title: t("emptyState.scenario.calendar.title"),
+    description: t("emptyState.scenario.calendar.description"),
   },
   pages: {
-    title: "还没有文档",
-    description: "创建项目文档、设计笔记或团队知识库。",
+    title: t("emptyState.scenario.pages.title"),
+    description: t("emptyState.scenario.pages.description"),
   },
   cycles: {
-    title: "还没有周期",
-    description: "设置固定长度的时间盒，迭代推进项目。",
+    title: t("emptyState.scenario.cycles.title"),
+    description: t("emptyState.scenario.cycles.description"),
   },
   automation: {
-    title: "还没有自动化规则",
-    description: "创建规则以在特定触发条件下自动执行操作。",
+    title: t("emptyState.scenario.automation.title"),
+    description: t("emptyState.scenario.automation.description"),
   },
   comments: {
-    title: "暂无评论",
-    description: "开始对话，评论将显示在此。",
+    title: t("emptyState.scenario.comments.title"),
+    description: t("emptyState.scenario.comments.description"),
   },
-}
+}))
 
 const resolvedTitle = computed(() => {
-  if (props.scenario === "error") return "出错了"
-  if (props.scenario !== "default" && scenarioMap[props.scenario]) {
-    return scenarioMap[props.scenario].title
+  if (props.scenario === "error") return t("emptyState.errorTitle")
+  if (props.scenario !== "default" && scenarioMap.value[props.scenario]) {
+    return scenarioMap.value[props.scenario].title
   }
-  return props.title || "暂无数据"
+  return props.title || t("common.noData")
 })
 
 const resolvedDescription = computed(() => {
-  if (props.scenario === "error") return "加载数据时遇到问题，请稍后重试或联系管理员。"
-  if (props.scenario !== "default" && scenarioMap[props.scenario]) {
-    return scenarioMap[props.scenario].description
+  if (props.scenario === "error") return t("emptyState.errorDesc")
+  if (props.scenario !== "default" && scenarioMap.value[props.scenario]) {
+    return scenarioMap.value[props.scenario].description
   }
   return props.description
 })

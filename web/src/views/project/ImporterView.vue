@@ -86,6 +86,8 @@ interface CredentialFieldDef {
   labelKey: string;
   type: "text" | "email" | "password" | "url";
   placeholder: string;
+  /** 需要国际化的占位文案 key（优先于静态 placeholder）。 */
+  placeholderKey?: string;
   required: boolean;
 }
 
@@ -98,11 +100,11 @@ const CREDENTIAL_FIELDS: Record<string, CredentialFieldDef[]> = {
   ],
   linear: [
     { key: "api_token", labelKey: "importer.fieldApiToken", type: "password", placeholder: "lin_api_...", required: true },
-    { key: "team_id", labelKey: "importer.fieldTeamId", type: "text", placeholder: "可选，留空导入全部团队", required: false },
+    { key: "team_id", labelKey: "importer.fieldTeamId", type: "text", placeholder: "", placeholderKey: "importer.fieldTeamIdOptional", required: false },
   ],
   asana: [
     { key: "api_token", labelKey: "importer.fieldApiToken", type: "password", placeholder: "1/1234567890:abcdef...", required: true },
-    { key: "team_id", labelKey: "importer.fieldTeamId", type: "text", placeholder: "可选，留空导入全部团队", required: false },
+    { key: "team_id", labelKey: "importer.fieldTeamId", type: "text", placeholder: "", placeholderKey: "importer.fieldTeamIdOptional", required: false },
   ],
 };
 
@@ -445,8 +447,8 @@ const resultErrors = computed<ImportError[]>(() => resultJob.value?.result?.erro
 function downloadSample() {
   const header = SAMPLE_CSV_COLUMNS.join(",");
   const sample = [
-    "EXT-1001,登录页支持手机号验证码登录,用户在登录页输入手机号并获取验证码完成登录,requirement,high,进行中,zhangsan@company.com,lisi@company.com,登录,认证,2025-06-30,,5",
-    "EXT-1002,修复支付回调重复扣款缺陷,支付回调幂等处理缺陷,task,urgent,待处理,wangwu@company.com,zhangsan@company.com,支付,缺陷,,EXT-1001,3",
+    t("importer.sampleRow1"),
+    t("importer.sampleRow2"),
   ].join("\n");
   const csv = `${header}\n${sample}\n`;
   // 加 BOM，保证 Excel 打开中文不乱码
@@ -743,7 +745,7 @@ onMounted(() => {
               v-model="credentials[f.key]"
               class="importer__input"
               :type="f.type"
-              :placeholder="f.placeholder"
+              :placeholder="f.placeholderKey ? t(f.placeholderKey) : f.placeholder"
               :autocomplete="f.key === 'api_token' ? 'off' : undefined"
               spellcheck="false"
             />

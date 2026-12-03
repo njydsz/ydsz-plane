@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -32,7 +33,7 @@ func ToolDefinitions() []ToolDefinition {
 		}
 	}
 
-	return []ToolDefinition{
+	defs := []ToolDefinition{
 		// --- 工作项 ---
 		{Name: "list_work_items", Description: "列出工作项（需求/任务/缺陷）", InputSchema: obj(map[string]any{
 			"project_id": numberProp("项目 ID"),
@@ -195,6 +196,53 @@ func ToolDefinitions() []ToolDefinition {
 		// --- 参考 ---
 		{Name: "pql_reference", Description: "PQL 查询语言参考（字段/操作符/示例）", InputSchema: obj(map[string]any{})},
 	}
+
+	return finalizeDefinitions(defs)
+}
+
+/**
+ * isReadOnlyTool 判定工具是否只读。
+ * 命名约定：list_/get_*、search、pql_reference、*_analytics 为只读；其余（create/update/delete/transition/assign/add_comment/start/complete/release 等）为写工具。
+ */
+func isReadOnlyTool(name string) bool {
+	if strings.HasPrefix(name, "list_") || strings.HasPrefix(name, "get_") {
+		return true
+	}
+	switch name {
+	case "search", "pql_reference":
+		return true
+	}
+	return strings.HasSuffix(name, "_analytics")
+}
+
+// finalizeDefinitions 统一补齐 readOnly 标记与 workspace_id 入参声明。
+func finalizeDefinitions(defs []ToolDefinition) []ToolDefinition {
+	for i := range defs {
+		defs[i].ReadOnly = isReadOnlyTool(defs[i].Name)
+		schema := defs[i].InputSchema
+		props, _ := schema["properties"].(map[string]any)
+		if props == nil {
+			props = map[string]any{}
+			schema["properties"] = props
+		}
+		if _, ok := props["workspace_id"]; !ok {
+			props["workspace_id"] = map[string]any{"type": "number", "description": "工作空间 ID（必需）"}
+		}
+		req, _ := schema["required"].([]string)
+		if !containsStr(req, "workspace_id") {
+			schema["required"] = append(req, "workspace_id")
+		}
+	}
+	return defs
+}
+
+func containsStr(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
 }
 
 // --- 分发 ---
@@ -209,12 +257,17 @@ func Dispatch(ctx context.Context, backendURL, token string, userID int64, tool 
 		return pqlReference(), nil
 	}
 
+	wsID := workspaceIDFromArgs(args)
+	if wsID <= 0 {
+		return nil, fmt.Errorf("workspace_id is required (must be > 0)")
+	}
+
 	path, method := routeOf(tool, args)
 	if path == "" {
 		return nil, fmt.Errorf("unknown tool: %s", tool)
 	}
 
-	url := fmt.Sprintf("%s/api/v1/workspaces/%d%s", backendURL, workspaceIDFromArgs(args), path)
+	url := fmt.Sprintf("%s/api/v1/workspaces/%d%s", backendURL, wsID, path)
 
 	var body io.Reader
 	if method == http.MethodPost || method == http.MethodPut || method == http.MethodPatch {

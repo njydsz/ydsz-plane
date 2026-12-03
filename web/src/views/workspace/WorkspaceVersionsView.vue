@@ -13,6 +13,9 @@ import { workspaceApi, type Project } from "@/api/services/workspace";
 import { dashboardApi, type ProjectCompareItem } from "@/api/services/dashboard";
 import { versionApi, type CreateVersionInput } from "@/api/services/version";
 import { AppButton, AppEmptyState, AppErrorState, AppModal, AppPageContainer, AppSkeleton } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 interface ProjectCard extends Project {
   compare?: ProjectCompareItem;
@@ -50,7 +53,7 @@ async function load() {
       compare: compareMap.get(p.id),
     }));
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("view.workspaceVersions.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -101,12 +104,12 @@ function closeCreateModal() {
 
 async function submitCreate() {
   if (!form.value.name.trim() || !form.value.semver.trim()) {
-    createError.value = "版本名称和语义版本号不能为空";
+    createError.value = t("view.workspaceVersions.nameSemverRequired");
     return;
   }
   const pid = targetProjectId.value;
   if (!pid) {
-    createError.value = "请选择目标项目";
+    createError.value = t("view.workspaceVersions.targetProjectRequired");
     return;
   }
   creating.value = true;
@@ -126,7 +129,7 @@ async function submitCreate() {
     // 创建成功后跳转到该项目版本列表
     router.push(`/${workspaceId.value}/projects/${pid}/versions`);
   } catch (e: unknown) {
-    createError.value = e instanceof Error ? e.message : "创建失败";
+    createError.value = e instanceof Error ? e.message : t("view.workspaceVersions.createFailed");
   } finally {
     creating.value = false;
   }
@@ -140,9 +143,9 @@ onMounted(load);
     <div class="space-y-6">
     <div class="flex items-center justify-between">
       <div>
-        <h1 class="text-2xl font-bold tracking-tight">版本</h1>
+        <h1 class="text-2xl font-bold tracking-tight">{{ t("view.workspaceVersions.title") }}</h1>
         <p class="mt-1 text-sm text-[var(--text-secondary)]">
-          本页面汇总工作空间下所有项目的版本信息。点击项目卡片进入详细视图。
+          {{ t("view.workspaceVersions.subtitle") }}
         </p>
       </div>
       <button
@@ -150,7 +153,7 @@ onMounted(load);
         :disabled="!projects.some(versionEnabled)"
         @click="openCreateModal"
       >
-        新建版本
+        {{ t("view.workspaceVersions.createBtn") }}
       </button>
     </div>
 
@@ -164,14 +167,14 @@ onMounted(load);
       <section v-if="projects.length === 0">
         <AppEmptyState
           scenario="projects"
-          title="工作空间下暂无项目"
-          description="请先创建一个项目，再来汇总版本信息。"
+          :title="t('view.workspaceVersions.emptyTitle')"
+          :description="t('view.workspaceVersions.emptyDesc')"
         />
       </section>
 
       <section v-else>
         <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">
-          项目（按创建顺序，共 {{ projects.length }} 个）
+          {{ t("view.workspaceVersions.projectsTitle", { count: projects.length }) }}
         </h2>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           <div
@@ -193,19 +196,19 @@ onMounted(load);
 
             <div class="mt-3 grid grid-cols-3 gap-2 text-xs">
               <div>
-                <div class="text-[var(--text-tertiary)]">需求/任务/缺陷</div>
+                <div class="text-[var(--text-tertiary)]">{{ t("view.workspaceVersions.statIssues") }}</div>
                 <div class="mt-0.5 text-sm font-medium text-[var(--text-primary)]">
                   {{ p.compare?.total_issues ?? "—" }}
                 </div>
               </div>
               <div>
-                <div class="text-[var(--text-tertiary)]">完成率</div>
+                <div class="text-[var(--text-tertiary)]">{{ t("teamspace.completionRate") }}</div>
                 <div class="mt-0.5 text-sm font-medium text-[var(--text-primary)]">
                   {{ p.compare ? `${percent(p.compare.completion_rate)}%` : "—" }}
                 </div>
               </div>
               <div>
-                <div class="text-[var(--text-tertiary)]">缺陷数</div>
+                <div class="text-[var(--text-tertiary)]">{{ t("view.workspaceVersions.statDefects") }}</div>
                 <div class="mt-0.5 text-sm font-medium text-[var(--text-primary)]">
                   {{ p.compare?.defect_count ?? "—" }}
                 </div>
@@ -214,7 +217,7 @@ onMounted(load);
 
             <div class="mt-4 border-t border-[var(--border-subtle)] pt-3">
               <div v-if="!versionEnabled(p)" class="text-xs text-[var(--text-tertiary)]">
-                该项目未启用版本模块
+                {{ t("view.workspaceVersions.moduleDisabled") }}
               </div>
               <router-link
                 v-else
@@ -222,7 +225,7 @@ onMounted(load);
                 @click.stop
                 class="inline-flex items-center gap-1 rounded-md bg-[var(--bg-accent-primary)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--bg-accent-primary-hover)] active:bg-[var(--bg-accent-primary-active)] disabled:opacity-50"
               >
-                版本 <span aria-hidden="true">→</span>
+                {{ t("view.workspaceVersions.versionLink") }} <span aria-hidden="true">→</span>
               </router-link>
             </div>
           </div>
@@ -231,15 +234,15 @@ onMounted(load);
     </template>
 
     <!-- 新建版本 Modal -->
-    <AppModal :visible="showCreate" title="新建版本" width="560px" @close="closeCreateModal">
+    <AppModal :visible="showCreate" :title="t('view.workspaceVersions.modalTitle')" width="560px" @close="closeCreateModal">
       <form @submit.prevent="submitCreate">
         <!-- 多项目时选择目标项目 -->
         <label v-if="enabledProjects.length > 1" class="create-form__field">
           <span class="create-form__label">
-            目标项目 <span class="create-form__required">*</span>
+            {{ t("view.workspaceVersions.targetProjectLabel") }} <span class="create-form__required">*</span>
           </span>
           <select v-model="targetProjectId" class="create-form__input">
-            <option :value="null" disabled>请选择项目</option>
+            <option :value="null" disabled>{{ t("view.workspaceVersions.selectProjectPlaceholder") }}</option>
             <option v-for="p in enabledProjects" :key="p.id" :value="p.id">
               {{ p.name }} ({{ p.identifier }})
             </option>
@@ -249,11 +252,11 @@ onMounted(load);
         <div class="create-form__row">
           <label class="create-form__field">
             <span class="create-form__label">
-              版本名称 <span class="create-form__required">*</span>
+              {{ t("view.workspaceVersions.nameLabel") }} <span class="create-form__required">*</span>
             </span>
             <input
               v-model="form.name"
-              placeholder="例如：v1.0 正式版"
+              :placeholder="t('view.workspaceVersions.namePlaceholder')"
               maxlength="120"
               class="create-form__input"
               autofocus
@@ -261,11 +264,11 @@ onMounted(load);
           </label>
           <label class="create-form__field">
             <span class="create-form__label">
-              语义版本号 <span class="create-form__required">*</span>
+              {{ t("view.workspaceVersions.semverLabel") }} <span class="create-form__required">*</span>
             </span>
             <input
               v-model="form.semver"
-              placeholder="例如：1.0.0"
+              :placeholder="t('view.workspaceVersions.semverPlaceholder')"
               maxlength="50"
               class="create-form__input create-form__input--mono"
             />
@@ -273,26 +276,26 @@ onMounted(load);
         </div>
 
         <label class="create-form__field">
-          <span class="create-form__label">目标日期</span>
+          <span class="create-form__label">{{ t("view.workspaceVersions.targetDateLabel") }}</span>
           <input v-model="form.target_date" type="date" class="create-form__input" />
         </label>
 
         <div class="create-form__row">
           <label class="create-form__field">
-            <span class="create-form__label">开始时间</span>
+            <span class="create-form__label">{{ t("view.workspaceVersions.startDateLabel") }}</span>
             <input v-model="form.start_date" type="date" class="create-form__input" />
           </label>
           <label class="create-form__field">
-            <span class="create-form__label">结束时间</span>
+            <span class="create-form__label">{{ t("view.workspaceVersions.endDateLabel") }}</span>
             <input v-model="form.end_date" type="date" class="create-form__input" />
           </label>
         </div>
 
         <label class="create-form__field">
-          <span class="create-form__label">描述（可选）</span>
+          <span class="create-form__label">{{ t("view.workspaceVersions.descriptionLabel") }}</span>
           <textarea
             v-model="form.description"
-            placeholder="版本目标与范围简述"
+            :placeholder="t('view.workspaceVersions.descriptionPlaceholder')"
             maxlength="2000"
             rows="2"
             class="create-form__input"
@@ -303,8 +306,8 @@ onMounted(load);
       </form>
 
       <template #footer>
-        <AppButton variant="secondary" size="sm" @click="closeCreateModal">取消</AppButton>
-        <AppButton variant="primary" size="sm" :loading="creating" @click="submitCreate">创建</AppButton>
+        <AppButton variant="secondary" size="sm" @click="closeCreateModal">{{ t("common.cancel") }}</AppButton>
+        <AppButton variant="primary" size="sm" :loading="creating" @click="submitCreate">{{ t("common.create") }}</AppButton>
       </template>
     </AppModal>
     </div>

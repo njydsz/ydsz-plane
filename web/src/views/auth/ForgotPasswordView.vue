@@ -7,6 +7,9 @@ import { ref } from "vue";
 
 import { authApi } from "@/api/services/auth";
 import { ApiError } from "@/api/client";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const email = ref("");
 const loading = ref(false);
@@ -16,7 +19,7 @@ const errorMsg = ref("");
 async function onSubmit() {
   errorMsg.value = "";
   if (!email.value.trim()) {
-    errorMsg.value = "请输入邮箱地址";
+    errorMsg.value = t("auth.forgotPassword.emailRequired");
     return;
   }
 
@@ -25,7 +28,7 @@ async function onSubmit() {
     await authApi.forgotPassword(email.value.trim());
     sent.value = true;
   } catch (e) {
-    errorMsg.value = e instanceof ApiError ? e.message : "网络异常，请稍后再试";
+    errorMsg.value = e instanceof ApiError ? e.message : t("auth.networkError");
   } finally {
     loading.value = false;
   }
@@ -37,24 +40,24 @@ async function onSubmit() {
     <div class="auth-card">
       <div class="brand">
         <span class="brand__mark">YD</span>
-        <h1 class="brand__name">找回密码</h1>
-        <p class="brand__slogan">输入注册邮箱，我们将发送重置链接</p>
+        <h1 class="brand__name">{{ t("auth.forgotPassword.title") }}</h1>
+        <p class="brand__slogan">{{ t("auth.forgotPassword.subtitle") }}</p>
       </div>
 
       <!-- 发送成功 -->
       <div v-if="sent" class="success-state">
         <div class="success-icon">✓</div>
         <p class="success-text">
-          如果该邮箱已注册，重置密码链接已发送至 <strong>{{ email }}</strong>
+          {{ t("auth.forgotPassword.sentMessagePrefix") }} <strong>{{ email }}</strong>
         </p>
-        <p class="success-hint">请检查收件箱（含垃圾邮件），链接 15 分钟内有效</p>
-        <router-link to="/login" class="back-link">返回登录</router-link>
+        <p class="success-hint">{{ t("auth.forgotPassword.sentHint") }}</p>
+        <router-link to="/login" class="back-link">{{ t("auth.forgotPassword.backToLogin") }}</router-link>
       </div>
 
       <!-- 表单 -->
       <form v-else @submit.prevent="onSubmit">
         <label class="field">
-          <span class="field__label">注册邮箱</span>
+          <span class="field__label">{{ t("auth.forgotPassword.registeredEmail") }}</span>
           <input
             v-model.trim="email"
             type="email"
@@ -67,12 +70,12 @@ async function onSubmit() {
         <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
 
         <button class="submit" type="submit" :disabled="loading">
-          {{ loading ? "发送中…" : "发送重置链接" }}
+          {{ loading ? t("auth.forgotPassword.sending") : t("auth.forgotPassword.sendBtn") }}
         </button>
       </form>
 
       <p v-if="!sent" class="footer-link">
-        想起密码了？<router-link to="/login">返回登录</router-link>
+        {{ t("auth.forgotPassword.remembered") }}<router-link to="/login">{{ t("auth.forgotPassword.backToLogin") }}</router-link>
       </p>
     </div>
   </div>

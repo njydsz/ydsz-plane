@@ -4,6 +4,9 @@
  * 通过 config.kind 区分数据模式。
  */
 import type { OverdueItem, BlockedItem } from "@/api/services/dashboard";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   data?: { total: number; items: (OverdueItem | BlockedItem)[] };
@@ -29,17 +32,17 @@ function priorityColor(priority: string): string {
 <template>
   <div class="list-table">
     <p class="list-table__summary">
-      共 <strong>{{ data?.total ?? 0 }}</strong> 条记录
+      {{ t("dashboard.widget.listTable.summaryPrefix") }} <strong>{{ data?.total ?? 0 }}</strong> {{ t("dashboard.widget.listTable.summarySuffix") }}
     </p>
     <div v-if="data?.items?.length" class="list-table__wrap">
       <table class="list-table__inner">
         <thead>
           <tr>
-            <th class="col-id">ID</th>
-            <th class="col-title">标题</th>
-            <th v-if="isOverdue()" class="col-days">逾期天数</th>
-            <th v-else class="col-count">阻塞数</th>
-            <th class="col-extra">负责人 / 阻塞项</th>
+            <th class="col-id">{{ t("dashboard.widget.listTable.colId") }}</th>
+            <th class="col-title">{{ t("dashboard.widget.listTable.colTitle") }}</th>
+            <th v-if="isOverdue()" class="col-days">{{ t("dashboard.widget.listTable.colOverdueDays") }}</th>
+            <th v-else class="col-count">{{ t("dashboard.widget.listTable.colBlockedCount") }}</th>
+            <th class="col-extra">{{ t("dashboard.widget.listTable.colExtra") }}</th>
           </tr>
         </thead>
         <tbody>
@@ -56,7 +59,7 @@ function priorityColor(priority: string): string {
             <td class="col-title">{{ item.title }}</td>
             <td v-if="isOverdue()" class="col-days">
               <span class="overdue-tag">
-                {{ (item as OverdueItem).overdue_days }}天
+                {{ t("dashboard.widget.listTable.daysUnit", { count: (item as OverdueItem).overdue_days }) }}
               </span>
             </td>
             <td v-else class="col-count">
@@ -69,7 +72,7 @@ function priorityColor(priority: string): string {
         </tbody>
       </table>
     </div>
-    <div v-else class="list-table__empty">暂无记录</div>
+    <div v-else class="list-table__empty">{{ t("dashboard.widget.listTable.empty") }}</div>
   </div>
 </template>
 

@@ -8,6 +8,9 @@
 import { computed } from "vue";
 
 import type { CollaborationSession } from "@/api/services/collaboration";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = withDefaults(defineProps<{
   sessions: CollaborationSession[];
@@ -44,7 +47,7 @@ function colorOf(userId: number): string {
     <span
       class="presence__dot"
       :class="joined ? 'presence__dot--on' : 'presence__dot--off'"
-      :title="joined ? '协作已连接' : '协作未连接'"
+      :title="joined ? t('presence.connected') : t('presence.disconnected')"
     />
 
     <!-- 头像组 -->
@@ -54,7 +57,7 @@ function colorOf(userId: number): string {
         :key="s.user_id"
         class="presence__avatar"
         :style="{ background: colorOf(s.user_id) }"
-        :title="`${s.display_name || s.user_name || ('用户 #' + s.user_id)}${s.user_id === currentUserId ? '（我）' : ''}`"
+        :title="`${s.display_name || s.user_name || t('presence.unknownUser', { id: s.user_id })}${s.user_id === currentUserId ? t('presence.meSuffix') : ''}`"
       >
         {{ initials(s.display_name || s.user_name || String(s.user_id)) }}
       </span>
@@ -63,7 +66,7 @@ function colorOf(userId: number): string {
       </span>
     </div>
 
-    <span v-else class="presence__empty">仅你一人</span>
+    <span v-else class="presence__empty">{{ t("presence.onlyYou") }}</span>
 
     <!-- 版本 -->
     <span v-if="showVersion" class="presence__version">v{{ version }}</span>

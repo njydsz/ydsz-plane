@@ -21,6 +21,8 @@ import (
 	"net/http"
 	"strings"
 
+	"context"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -62,18 +64,22 @@ type ToolDefinition struct {
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
 	InputSchema map[string]any `json:"inputSchema"`
+	// ReadOnly 标记只读工具；只读模式（readonly）下仅允许调用此类工具。
+	ReadOnly bool `json:"readOnly"`
 }
 
 // Handler MCP HTTP handler。
 type Handler struct {
 	// BackendURL 内部 API 基地址（用于转发 tools/call）
 	BackendURL string
-	// TokenValidator 校验 MCP 请求中的 token
-	TokenValidator func(token string) (userID int64, ok bool)
+	// TokenValidator 校验 MCP 请求中的 token，返回用户 ID 与 scope 列表
+	TokenValidator func(token string) (userID int64, scopes []string, ok bool)
+	// Recorder 可选审计回调：每次 tools/call 结束后记录（含成功/失败）。
+	Recorder func(ctx context.Context, userID int64, tool string, args map[string]any, readOnly bool, err error)
 }
 
 // NewHandler 构造 handler。
-func NewHandler(backendURL string, validator func(string) (int64, bool)) *Handler {
+func NewHandler(backendURL string, validator func(string) (int64, []string, bool)) *Handler {
 	return &Handler{BackendURL: backendURL, TokenValidator: validator}
 }
 
@@ -96,9 +102,46 @@ func (h *Handler) Discover(c *gin.Context) {
 	})
 }
 
-// ToolCatalog GET /mcp/tools — 工具目录。
+// ToolCatalog GET /mcp/tools — 工具目录（需鉴权；支持 readonly 过滤）。
 func (h *Handler) ToolCatalog(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"tools": ToolDefinitions()})
+	token := extractToken(c)
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "missing authorization token"})
+		return
+	}
+	_, scopes, ok := h.TokenValidator(token)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
+		return
+	}
+	defs := filterTools(ToolDefinitions(), c.GetHeader("X-MCP-Mode") == "readonly", scopes)
+	c.JSON(http.StatusOK, gin.H{"tools": defs})
+}
+
+// filterTools 按模式与 scope 过滤工具目录。
+//   - mode=readonly 或 token scope 包含 "mcp:readonly" → 仅返回只读工具；
+//   - token scope 包含 "mcp:*" 或无非只读 scope 限制 → 返回全部。
+func filterTools(defs []ToolDefinition, readonlyMode bool, scopes []string) []ToolDefinition {
+	readonly := readonlyMode || containsScope(scopes, "mcp:readonly")
+	if !readonly {
+		return defs
+	}
+	out := make([]ToolDefinition, 0, len(defs))
+	for _, d := range defs {
+		if d.ReadOnly {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func containsScope(scopes []string, target string) bool {
+	for _, s := range scopes {
+		if s == target || s == "mcp:*" {
+			return true
+		}
+	}
+	return false
 }
 
 // HandleRPC POST /mcp — JSON-RPC 主端点。
@@ -115,14 +158,17 @@ func (h *Handler) HandleRPC(c *gin.Context) {
 			c.JSON(http.StatusOK, jsonRPCErr(req.ID, -32001, "Missing authorization token"))
 			return
 		}
-		userID, ok := h.TokenValidator(token)
+		userID, scopes, ok := h.TokenValidator(token)
 		if !ok {
 			c.JSON(http.StatusOK, jsonRPCErr(req.ID, -32002, "Invalid token"))
 			return
 		}
 		c.Set("mcp_token", token)
 		c.Set("mcp_user_id", userID)
+		c.Set("mcp_scopes", scopes)
 	}
+
+	readonlyMode := c.GetHeader("X-MCP-Mode") == "readonly" || containsScope(c.GetStringSlice("mcp_scopes"), "mcp:readonly")
 
 	switch req.Method {
 	case "initialize":
@@ -139,7 +185,8 @@ func (h *Handler) HandleRPC(c *gin.Context) {
 		c.JSON(http.StatusOK, jsonRPCOK(req.ID, gin.H{}))
 
 	case "tools/list":
-		c.JSON(http.StatusOK, jsonRPCOK(req.ID, gin.H{"tools": ToolDefinitions()}))
+		defs := filterTools(ToolDefinitions(), readonlyMode, c.GetStringSlice("mcp_scopes"))
+		c.JSON(http.StatusOK, jsonRPCOK(req.ID, gin.H{"tools": defs}))
 
 	case "tools/call":
 		h.handleToolCall(c, &req)
@@ -168,7 +215,30 @@ func (h *Handler) handleToolCall(c *gin.Context, req *JSONRPCRequest) {
 	userID := c.GetInt64("mcp_user_id")
 	token := c.GetString("mcp_token")
 
+	defs := ToolDefinitions()
+	var def *ToolDefinition
+	for i := range defs {
+		if defs[i].Name == params.Name {
+			def = &defs[i]
+			break
+		}
+	}
+	if def == nil {
+		c.JSON(http.StatusOK, jsonRPCErr(req.ID, -32602, "Unknown tool: "+params.Name))
+		return
+	}
+
+	readonlyMode := c.GetHeader("X-MCP-Mode") == "readonly" || containsScope(c.GetStringSlice("mcp_scopes"), "mcp:readonly")
+	if readonlyMode && !def.ReadOnly {
+		c.JSON(http.StatusOK, jsonRPCErr(req.ID, -32003,
+			"Readonly mode: write tool '"+params.Name+"' is not allowed"))
+		return
+	}
+
 	result, err := Dispatch(c.Request.Context(), h.BackendURL, token, userID, params.Name, params.Arguments)
+	if h.Recorder != nil {
+		h.Recorder(c.Request.Context(), userID, params.Name, params.Arguments, def.ReadOnly, err)
+	}
 	if err != nil {
 		c.JSON(http.StatusOK, jsonRPCOK(req.ID, gin.H{
 			"content": []gin.H{{"type": "text", "text": "Error: " + err.Error()}},

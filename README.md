@@ -46,6 +46,7 @@
 - [架构文档](#架构文档)
 - [开发规范](#开发规范)
 - [对标竞品](#对标竞品)
+- [安全与合规](#安全与合规)
 - [路线图](#路线图)
 - [如何贡献](#如何贡献)
 - [许可证](#许可证)
@@ -393,6 +394,34 @@ make dev-web
 | 开源/信创 | ✕ | ✕ | △ | △ | ✕ | ● 核心差异 |
 
 > 图例：● 已支持 / △ 部分 / ○ 不支持 / ✕ 不适用
+
+---
+
+## 安全与合规
+
+面向等保检查员与安全团队，完整专章见 **[docs/security/README.md](./docs/security/README.md)**（含代码/端点索引、部署加固清单与等保 2.0 三级对照）。关键能力：
+
+- **认证**：JWT（access 15m / refresh 720h + 家族轮换吊销）、OIDC SSO（PKCE S256）、SAML ACS，密码 bcrypt(cost 12)。
+- **三层路由 + RBAC/ABAC**：`/_session`、`/_apikeys`、`/_public` 差异化凭证；DB 权限点默认拒绝，叠加 grant-rules 条件授权。
+- **行级安全**：PostgreSQL `FORCE ROW LEVEL SECURITY` + `tenant_id` 隔离，连接池注入租户上下文。
+- **审计与检测**：管理操作审计、权限变更审计、DLP 敏感数据扫描、DLQ 死信队列管理。
+- **信创适配**：国密 SM2/3/4 接口与构建骨架、达梦/人大金仓方言层、SSO 密钥 AES-256-GCM 加密存储。
+
+> 离线交付可使用 `scripts/airgap/` 的备份打包与恢复校验脚本；具体加固项与已知差距以专章为准。
+
+---
+
+## 竞品借鉴落地（S21，2026-12）
+
+依据 **[docs/optimization/S21-竞品借鉴与参考意义_2026-12-01.md](./docs/optimization/S21-竞品借鉴与参考意义_2026-12-01.md)** 的优先级推进，已完成：
+
+- **i18n 收口**：新增 `locales/partials/*.ts` 增量文案区（自动合并），全部视图/组件三语（zh/en/ja）剥离完成；相对时间等工具函数 i18n 化。
+- **自定义字段消费闭环**：后端批量取值端点 + 列表/电子表格动态列/行内编辑 + 详情页属性面板（含 EAV 序列化）。
+- **看板批量操作**：多选、批量流转/优先级/指派/删除，拖拽与批量均乐观更新 + 失败回滚。
+- **MCP Server 产品化**：只读模式（header/token scope）、工具目录鉴权、`workspace_id` 强校验、调用审计、使用文档（[docs/mcp/README.md](./docs/mcp/README.md)）。
+- **AI Agent 治理**：动作必须「先批准后执行」（堵住绕过路径）、执行器白名单、审批/执行审计、Run 可观测性路由、BYOK/本地模型接入文档（[docs/ai/README.md](./docs/ai/README.md)）。
+- **测试管理 MVP**：用例库 / 测试轮次 / 执行结果 / 一键生成缺陷（后端域 + 迁移 + 前端两视图）。
+- **修复**：API Token 前缀不一致（`reks_`/`ydz_`）导致鉴权失败、`preference.EnsureSchema` 建表列与 CRUD 不一致、随机 genID 同毫秒碰撞（新增 `pkg/idgen`）、三个陈旧测试包编译失败；integration/webhook 单测覆盖显著提升。
 
 ---
 

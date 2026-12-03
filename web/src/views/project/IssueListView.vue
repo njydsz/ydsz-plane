@@ -6,8 +6,10 @@
 import { computed, nextTick, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 
-import { type IssueType, type IssuePriority, type ListIssuesParams, type State, issueApi } from "@/api/services/issue";
+import { type Issue, type IssueType, type IssuePriority, type ListIssuesParams, type State, issueApi } from "@/api/services/issue";
 import { workspaceApi, type Member } from "@/api/services/workspace";
+import { workItemTypeApi, type FieldType } from "@/api/services/workitemtype";
+import { fetchProjectFieldSchema, parseOptions, type ProjectFieldSchema } from "@/lib/customFields";
 import { labelApi } from "@/api/services/label";
 import { preferenceApi } from "@/api/services/preference";
 import type { SavedView } from "@/api/services/preference";
@@ -314,12 +316,126 @@ function buildSortParam(): string {
   return sortField.value;
 }
 
+// ========== 自定义字段（EAV）动态列 ==========
+/** 动态列定义：按属性 code 去重，同一 code 可映射到不同类型的 property_id。 */
+interface CustomColumnDef {
+  key: string;
+  code: string;
+  name: string;
+  fieldType: FieldType;
+  /** type_id -> property_id */
+  propByTypeId: Map<number, number>;
+}
+
+/** 模块级模式缓存：同一会话同一项目只拉取一次属性定义。 */
+let cfSchemaCache: { key: string; schema: ProjectFieldSchema } | null = null;
+const cfSchema = ref<ProjectFieldSchema | null>(null);
+/** workItemId(string) -> propertyId -> 原始 TEXT 值 */
+const cfValues = ref<Record<string, Record<number, string>>>({});
+
+/** 项目下所有类型的属性，按 code 去重后作为动态列（追加在固定列之后）。 */
+const customColumns = computed<CustomColumnDef[]>(() => {
+  const schema = cfSchema.value;
+  if (!schema) return [];
+  const byCode = new Map<string, CustomColumnDef>();
+  for (const type of schema.types) {
+    for (const p of schema.propertiesByType.get(type.id) ?? []) {
+      let col = byCode.get(p.code);
+      if (!col) {
+        col = { key: `cf_${p.code}`, code: p.code, name: p.name, fieldType: p.field_type, propByTypeId: new Map() };
+        byCode.set(p.code, col);
+      }
+      col.propByTypeId.set(type.id, p.id);
+    }
+  }
+  return [...byCode.values()];
+});
+
+/** 取某工作项在某动态列下的原始值。 */
+function customRawValue(issue: Issue, def: CustomColumnDef): string {
+  const type = cfSchema.value?.codeToType.get(issue.type_code);
+  const propId = type ? def.propByTypeId.get(type.id) : undefined;
+  if (propId == null) return "";
+  return cfValues.value[String(issue.id)]?.[propId] ?? "";
+}
+
+/** 格式化自定义字段值（空值显示 —）。 */
+function formatCustomValue(fieldType: FieldType, raw: string | null | undefined): string {
+  if (raw === null || raw === undefined || raw === "") return "—";
+  switch (fieldType) {
+    case "checkbox":
+      return raw === "true" ? t("common.yes") : t("common.no");
+    case "multiselect": {
+      const opts = parseOptions(raw);
+      return opts.length > 0 ? opts.join(", ") : "—";
+    }
+    default:
+      // text / number / date / select / url 原样展示
+      return String(raw);
+  }
+}
+
+function customDisplayValue(issue: Issue, def: CustomColumnDef): string {
+  return formatCustomValue(def.fieldType, customRawValue(issue, def));
+}
+
+/** 加载当前页全部工作项的自定义字段值（失败静默降级，不影响主列表）。 */
+async function loadCustomFields() {
+  try {
+    const ws = Number(route.params.workspaceId);
+    const pid = projectId.value;
+    if (!ws || !pid) return;
+
+    const cacheKey = `${ws}:${pid}`;
+    if (!cfSchemaCache || cfSchemaCache.key !== cacheKey) {
+      cfSchemaCache = { key: cacheKey, schema: await fetchProjectFieldSchema(ws, pid) };
+    }
+    cfSchema.value = cfSchemaCache.schema;
+
+    const list = issueStore.issues;
+    if (!list.length) {
+      cfValues.value = {};
+      return;
+    }
+
+    // 按类型分组后批量取值（单次请求/类型，避免 N+1）
+    const idsByType = new Map<number, number[]>();
+    for (const iss of list) {
+      const type = cfSchema.value.codeToType.get(iss.type_code);
+      if (!type) continue;
+      const ids = idsByType.get(type.id) ?? [];
+      ids.push(iss.id);
+      idsByType.set(type.id, ids);
+    }
+
+    const batches = await Promise.all(
+      [...idsByType.entries()].map(([typeId, ids]) =>
+        workItemTypeApi.getValuesBatch(ws, pid, typeId, ids).then((r) => r.items),
+      ),
+    );
+
+    const merged: Record<string, Record<number, string>> = {};
+    for (const items of batches) {
+      for (const [id, vals] of Object.entries(items)) {
+        const m: Record<number, string> = {};
+        for (const v of vals) m[v.property_id] = v.value ?? "";
+        merged[id] = m;
+      }
+    }
+    cfValues.value = merged;
+  } catch (e: unknown) {
+    console.error("加载自定义字段失败", e);
+    cfValues.value = {};
+  }
+}
+
 // ---- 方法 ----
 async function load() {
   loading.value = true;
   error.value = "";
   try {
     const wsIdVal = Number(route.params.workspaceId);
+    wsId.value = wsIdVal;
 
     // FilterState → ListParams 转换（统一在 API 边界）
     const filterParams = filterToListParams(currentFilter.value);
@@ -355,6 +471,8 @@ async function load() {
       fetchIssuesWithFields(),
       loadColumnConfig(),
     ]);
+    // 主列表就绪后再取自定义字段（失败不影响主列表）
+    await loadCustomFields();
   } catch (e: unknown) {
     error.value = e instanceof Error ? e.message : "加载失败";
   } finally {
@@ -536,25 +654,36 @@ async function inlineUpdate(iss: any, patch: Record<string, unknown>) {
     if (idx >= 0) issueStore.issues[idx] = updated;
   } catch (e: unknown) {
     if (idx >= 0) issueStore.issues[idx] = prev;
-    const msg = e instanceof Error ? e.message : "更新失败";
+    const msg = e instanceof Error ? e.message : t("view.list.updateFailed");
     toast.error(msg);
   }
 }
 
+/** 行内切换指派人：计算新的指派集合，复用 inlineUpdate（乐观更新 + 失败回滚 + toast） */
+function toggleAssignee(iss: Issue, memberId: number) {
+  const next = iss.assignees.includes(memberId)
+    ? iss.assignees.filter((id) => id !== memberId)
+    : [...iss.assignees, memberId];
+  void inlineUpdate(iss, { assignees: next });
+}
+
 /**
- * 处理需求/任务/缺陷状态变更，调用专用状态流转接口，适配后端状态机规则
+ * 处理需求/任务/缺陷状态变更，调用专用状态流转接口，适配后端状态机规则。
+ * 乐观更新：先改本地状态，成功后用服务端结果覆盖；失败回滚旧值并提示。
  */
 async function handleStateChange(issueId: number, toStateId: number) {
+  const idx = issueStore.issues.findIndex((i) => i.id === issueId);
+  if (idx < 0) return;
+  const prev = issueStore.issues[idx];
+  // 乐观更新本地状态
+  issueStore.issues[idx] = { ...prev, state_id: toStateId };
   try {
     const updated = await issueApi.transition(wsId.value, projectId.value, issueId, toStateId);
-    // 更新列表中的需求/任务/缺陷状态
-    const idx = issueStore.issues.findIndex((i) => i.id === issueId);
-    if (idx >= 0) issueStore.issues[idx] = updated;
+    issueStore.issues[idx] = updated;
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : "状态流转失败";
-    toast.error(msg);
-    // 流转失败时刷新列表，恢复正确状态
-    await issueStore.fetchIssues(wsId.value, projectId.value);
+    // 回滚到旧状态并提示
+    issueStore.issues[idx] = prev;
+    toast.error(e instanceof Error ? e.message : t("view.list.updateFailed"));
   }
 }
 
@@ -582,6 +711,8 @@ function closeContextMenu() {
 
 onMounted(() => {
   prefs.setLastView(projectId.value, "list");
+  // 先解析工作空间 ID，保证成员/标签加载与批量/行内操作使用正确的工作空间
+  wsId.value = Number(route.params.workspaceId);
   load();
   loadMembers();
   loadLabels();
@@ -823,6 +954,15 @@ class="batch-select" @change="(e: Event) => {
             >
               {{ col.label }}<span class="sort-indicator">{{ sortIndicator(col.key) }}</span>
             </th>
+            <th
+              v-for="def in customColumns"
+              :key="def.key"
+              class="th-custom"
+              style="width: 120px; min-width: 120px;"
+              :title="def.name"
+            >
+              {{ def.name }}
+            </th>
           </tr>
         </thead>
       </table>
@@ -916,20 +1056,40 @@ class="batch-select" @change="(e: Event) => {
               {{ iss.point != null ? iss.point + "pt" : "-" }}
             </td>
             <td v-if="visibleColumns.some(c => c.key === 'assignees')" class="td-assignees">
-              <span v-if="iss.assignees?.length > 0">
-                <span v-for="uid in iss.assignees.slice(0, 3)" :key="uid" class="avatar-placeholder">
-                  U{{ uid }}
-                </span>
-                <span v-if="iss.assignees.length > 3" class="avatar-more">+{{ iss.assignees.length - 3 }}</span>
-              </span>
-              <span v-else class="text-muted">-</span>
+              <!-- 行内指派编辑：勾选成员即乐观保存，失败自动回滚 -->
+              <details class="assignee-editor">
+                <summary class="assignee-summary">
+                  <span v-if="iss.assignees?.length > 0" class="assignee-avatars">
+                    <span v-for="uid in iss.assignees.slice(0, 3)" :key="uid" class="avatar-placeholder">
+                      U{{ uid }}
+                    </span>
+                    <span v-if="iss.assignees.length > 3" class="avatar-more">+{{ iss.assignees.length - 3 }}</span>
+                  </span>
+                  <span v-else class="text-muted">{{ t('view.list.unsetAssignee') }}</span>
+                  <span class="assignee-caret">▾</span>
+                </summary>
+                <div class="assignee-menu">
+                  <p v-if="members.length === 0" class="assignee-menu__empty">{{ t('common.noData') }}</p>
+                  <label v-for="m in members" :key="m.id" class="assignee-option">
+                    <input
+                      type="checkbox"
+                      :checked="iss.assignees.includes(m.id)"
+                      @change="toggleAssignee(iss, m.id)"
+                    />
+                    <span>{{ m.display_name || m.email }}</span>
+                  </label>
+                </div>
+              </details>
             </td>
             <td v-if="visibleColumns.some(c => c.key === 'updated_at')" class="td-date">
               {{ new Date(iss.updated_at).toLocaleDateString("zh-CN") }}
             </td>
+            <td v-for="def in customColumns" :key="def.key" class="td-custom">
+              {{ customDisplayValue(iss, def) }}
+            </td>
           </tr>
             <tr v-if="visibleIssues.length === 0">
-              <td :colspan="visibleColumns.length + 1" class="empty-cell">
+              <td :colspan="visibleColumns.length + customColumns.length + 1" class="empty-cell">
                 {{ t('common.noData') }}
               </td>
             </tr>
@@ -1021,6 +1181,24 @@ class="batch-select" @change="(e: Event) => {
             <span v-else class="column-config-item__width column-config-item__width--auto">auto</span>
           </li>
         </ul>
+        <!-- 自定义字段分组（自动追加，不可单独配置） -->
+        <div v-if="customColumns.length" class="column-config-group">
+          <span class="column-config-group__title">{{ t('customField.groupTitle') }}</span>
+          <span class="column-config-group__hint">{{ t('customField.readonlyHint') }}</span>
+          <ul class="column-config-list column-config-list--sub">
+            <li
+              v-for="def in customColumns"
+              :key="def.key"
+              class="column-config-item column-config-item--readonly"
+            >
+              <label class="column-config-item__check">
+                <input type="checkbox" checked disabled />
+                <span>{{ def.name }}</span>
+              </label>
+              <span class="column-config-item__width column-config-item__width--auto">auto</span>
+            </li>
+          </ul>
+        </div>
         <div class="column-config-modal__actions">
           <AppButton variant="ghost" @click="showColumnConfigModal = false">{{ t('common.cancel') }}</AppButton>
           <AppButton :loading="savingColumnConfig" :disabled="savingColumnConfig" @click="applyColumnConfig">
@@ -1195,6 +1373,37 @@ class="batch-select" @change="(e: Event) => {
 .td-date { font-size: 11px; color: var(--text-tertiary); }
 .td-assignees { display: flex; align-items: center; }
 .text-muted { color: var(--text-tertiary); }
+
+/* 行内指派编辑（details/summary，点击外部自动收起） */
+.assignee-editor { position: relative; display: inline-block; max-width: 100%; }
+.assignee-summary {
+  display: inline-flex; align-items: center; gap: 4px;
+  cursor: pointer; list-style: none; user-select: none;
+}
+.assignee-summary::-webkit-details-marker { display: none; }
+.assignee-caret { font-size: 9px; color: var(--text-tertiary); }
+.assignee-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 60;
+  min-width: 180px; max-height: 240px; overflow-y: auto;
+  padding: 6px;
+  background: var(--surface-1); border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-popover);
+}
+.assignee-option {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 6px; font-size: 12px; cursor: pointer; border-radius: 3px;
+}
+.assignee-option:hover { background: var(--surface-2); }
+.assignee-menu__empty { margin: 4px 6px; font-size: 12px; color: var(--text-tertiary); }
+
+/* 自定义字段动态列 */
+.th-custom { color: var(--brand-600); border-left: 1px solid var(--border-default); }
+.td-custom { font-size: 12px; color: var(--text-secondary); border-left: 1px solid var(--border-subtle); }
+.column-config-group { margin-top: 12px; }
+.column-config-group__title { display: block; font-size: 12px; font-weight: 600; color: var(--brand-600); }
+.column-config-group__hint { display: block; font-size: 11px; color: var(--text-tertiary); margin: 2px 0 8px; }
+.column-config-list--sub { flex: none; max-height: 180px; }
+.column-config-item--readonly { opacity: 0.75; cursor: default; }
 
 .row:hover { background: var(--surface-2); }
 .row--selected { background: var(--brand-50); }

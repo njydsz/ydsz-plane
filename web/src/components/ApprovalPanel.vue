@@ -22,6 +22,7 @@ import {
   type WorkflowTransition,
 } from "@/api/services/workflow";
 import { workspaceApi } from "@/api/services/workspace";
+import { useTranslation } from "@/composables/useTranslation";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/lib/toast";
 import AppBadge from "./AppBadge.vue";
@@ -39,6 +40,7 @@ const props = withDefaults(defineProps<{
   transitions: () => [],
 });
 
+const { t } = useTranslation();
 const auth = useAuthStore();
 const currentUserId = computed(() => auth.user?.id ?? 0);
 
@@ -88,7 +90,7 @@ async function loadApprovals() {
     const items = (res as { items?: WorkflowApproval[] }).items ?? [];
     approvals.value = items.filter((a) => a.work_item_id === props.issueId);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载审批记录失败";
+    error.value = e instanceof Error ? e.message : t("approvalPanel.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -101,7 +103,7 @@ watch(() => props.issueId, loadApprovals);
 
 async function submitApproval() {
   if (!selectedTransitionId.value || !approverId.value) {
-    toast.error("请选择流转与审批人");
+    toast.error(t("approvalPanel.selectTransitionAndApprover"));
     return;
   }
   submitting.value = true;
@@ -113,14 +115,14 @@ async function submitApproval() {
       approver_id: approverId.value,
       comment: submitComment.value,
     });
-    toast.success("审批申请已提交");
+    toast.success(t("approvalPanel.submitSuccess"));
     showSubmitForm.value = false;
     selectedTransitionId.value = null;
     approverId.value = 0;
     submitComment.value = "";
     await loadApprovals();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "提交审批失败");
+    toast.error(e instanceof Error ? e.message : t("approvalPanel.submitFailed"));
   } finally {
     submitting.value = false;
   }
@@ -134,11 +136,11 @@ async function resolve(id: number, approve: boolean) {
       id,
       resolveComment.value,
     );
-    toast.success(approve ? "已批准" : "已驳回");
+    toast.success(approve ? t("approvalPanel.approved") : t("approvalPanel.rejected"));
     resolveComment.value = "";
     await loadApprovals();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "处理审批失败");
+    toast.error(e instanceof Error ? e.message : t("approvalPanel.resolveFailed"));
   } finally {
     resolvingId.value = null;
   }
@@ -153,11 +155,13 @@ function formatTime(s: string | null): string {
   return d.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
-const statusMeta: Record<string, { label: string; variant: "success" | "warning" | "danger" | "default" }> = {
-  pending: { label: "待审批", variant: "warning" },
-  approved: { label: "已批准", variant: "success" },
-  rejected: { label: "已驳回", variant: "danger" },
-};
+const statusMeta = computed<
+  Record<string, { label: string; variant: "success" | "warning" | "danger" | "default" }>
+>(() => ({
+  pending: { label: t("approvalPanel.status.pending"), variant: "warning" },
+  approved: { label: t("approvalPanel.status.approved"), variant: "success" },
+  rejected: { label: t("approvalPanel.status.rejected"), variant: "danger" },
+}));
 
 /* ---- 成员列表（审批人选择） ---- */
 
@@ -181,40 +185,40 @@ watch(() => props.workspaceId, loadMembers);
   <div class="approval-panel">
     <!-- 头部 -->
     <div class="approval-panel__header">
-      <h3 class="approval-panel__title">审批</h3>
+      <h3 class="approval-panel__title">{{ t('approvalPanel.title') }}</h3>
       <button
         v-if="approvalTransitions.length"
         class="approval-panel__action"
         @click="showSubmitForm = !showSubmitForm"
       >
-        {{ showSubmitForm ? "取消" : "发起审批" }}
+        {{ showSubmitForm ? t('common.cancel') : t('approvalPanel.initiate') }}
       </button>
     </div>
 
     <!-- 发起审批表单 -->
     <div v-if="showSubmitForm" class="approval-panel__form">
-      <label class="approval-panel__label">目标流转</label>
+      <label class="approval-panel__label">{{ t('approvalPanel.targetTransition') }}</label>
       <select v-model="selectedTransitionId" class="approval-panel__select">
-        <option :value="null" disabled>选择需要审批的流转</option>
-        <option v-for="t in approvalTransitions" :key="t.id" :value="t.id">
-          {{ t.name || `状态 ${t.from_state_id} → ${t.to_state_id}` }}
+        <option :value="null" disabled>{{ t('approvalPanel.selectTransition') }}</option>
+        <option v-for="tr in approvalTransitions" :key="tr.id" :value="tr.id">
+          {{ tr.name || t('approvalPanel.transitionFallback', { from: tr.from_state_id, to: tr.to_state_id }) }}
         </option>
       </select>
 
-      <label class="approval-panel__label">审批人</label>
+      <label class="approval-panel__label">{{ t('workflow.transition.approver') }}</label>
       <select v-model="approverId" class="approval-panel__select">
-        <option :value="0" disabled>选择审批人</option>
+        <option :value="0" disabled>{{ t('approvalPanel.selectApprover') }}</option>
         <option v-for="m in members" :key="m.id" :value="m.id">
           {{ m.name || m.email }}
         </option>
       </select>
 
-      <label class="approval-panel__label">审批意见（可选）</label>
+      <label class="approval-panel__label">{{ t('approvalPanel.commentOptional') }}</label>
       <textarea
         v-model="submitComment"
         class="approval-panel__textarea"
         rows="2"
-        placeholder="说明本次流转的原因"
+        :placeholder="t('approvalPanel.commentPlaceholder')"
       />
 
       <div class="approval-panel__form-actions">
@@ -223,7 +227,7 @@ watch(() => props.workspaceId, loadMembers);
           :disabled="submitting || !selectedTransitionId || !approverId"
           @click="submitApproval"
         >
-          {{ submitting ? "提交中..." : "提交审批" }}
+          {{ submitting ? t('approvalPanel.submitting') : t('approvalPanel.submit') }}
         </button>
       </div>
     </div>
@@ -234,7 +238,7 @@ watch(() => props.workspaceId, loadMembers);
 
     <!-- 待我处理 -->
     <div v-else-if="pendingForMe.length" class="approval-panel__section">
-      <div class="approval-panel__section-title">待我处理</div>
+      <div class="approval-panel__section-title">{{ t('approvalPanel.pendingForMe') }}</div>
       <div
         v-for="a in pendingForMe"
         :key="a.id"
@@ -242,20 +246,20 @@ watch(() => props.workspaceId, loadMembers);
       >
         <div class="approval-panel__item-head">
           <AppBadge :variant="statusMeta[a.status].variant">
-            {{ statusMeta[a.status].label }}
+            {{ statusMeta[a.status]?.label }}
           </AppBadge>
           <span class="approval-panel__time">{{ formatTime(a.created_at) }}</span>
         </div>
         <div class="approval-panel__item-body">
           <p class="approval-panel__meta">
-            流转 #{{ a.transition_id }} · 工作项 #{{ a.work_item_id }}
+            {{ t('approvalPanel.metaLine', { transitionId: a.transition_id, workItemId: a.work_item_id }) }}
           </p>
           <p v-if="a.comment" class="approval-panel__comment">{{ a.comment }}</p>
           <textarea
             v-model="resolveComment"
             class="approval-panel__textarea"
             rows="1"
-            placeholder="审批意见"
+            :placeholder="t('approvalPanel.resolvePlaceholder')"
           />
           <div class="approval-panel__item-actions">
             <button
@@ -263,14 +267,14 @@ watch(() => props.workspaceId, loadMembers);
               :disabled="resolvingId === a.id"
               @click="resolve(a.id, true)"
             >
-              批准
+              {{ t('approvalPanel.approve') }}
             </button>
             <button
               class="approval-panel__btn approval-panel__btn--reject"
               :disabled="resolvingId === a.id"
               @click="resolve(a.id, false)"
             >
-              驳回
+              {{ t('approvalPanel.reject') }}
             </button>
           </div>
         </div>
@@ -280,17 +284,17 @@ watch(() => props.workspaceId, loadMembers);
     <!-- 空态 -->
     <AppEmptyState
       v-else-if="!approvals.length"
-      title="暂无审批记录"
-      description="当工作项发生需要审批的状态流转时，记录会显示在这里"
+      :title="t('approvalPanel.emptyTitle')"
+      :description="t('approvalPanel.emptyDesc')"
     />
 
     <!-- 历史记录 -->
     <div v-else class="approval-panel__section">
-      <div class="approval-panel__section-title">审批历史</div>
+      <div class="approval-panel__section-title">{{ t('approvalPanel.historyTitle') }}</div>
       <div v-for="a in historyApprovals" :key="a.id" class="approval-panel__item">
         <div class="approval-panel__item-head">
           <AppBadge :variant="statusMeta[a.status].variant">
-            {{ statusMeta[a.status].label }}
+            {{ statusMeta[a.status]?.label }}
           </AppBadge>
           <span class="approval-panel__time">{{ formatTime(a.created_at) }}</span>
         </div>

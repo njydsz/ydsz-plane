@@ -10,7 +10,10 @@
  *  - < 365d        → "N 个月前"
  *  - >= 365d       → "N 年前"
  *  - 超过 30 天也可回退为 YYYY/MM/DD。
+ *
+ * 相对时间文案走 i18n（复用基础包 `time.*`），切换语言时自动跟随。
  */
+import { i18n } from "@/locales";
 
 const SECOND = 1000
 const MINUTE = 60 * SECOND
@@ -25,15 +28,15 @@ export function formatRelativeTime(input: string | Date | number): string {
   const date = typeof input === 'string' ? new Date(input) : new Date(input)
   const now = Date.now()
   const diff = now - date.getTime()
+  const t = i18n.global.t
 
-  if (diff < 0) return '刚刚'
-  if (diff < MINUTE) return '刚刚'
-  if (diff < HOUR) return `${Math.floor(diff / MINUTE)} 分钟前`
-  if (diff < DAY) return `${Math.floor(diff / HOUR)} 小时前`
-  if (diff < WEEK) return `${Math.floor(diff / DAY)} 天前`
-  if (diff < MONTH) return `${Math.floor(diff / WEEK)} 周前`
-  if (diff < YEAR) return `${Math.floor(diff / MONTH)} 个月前`
-  return `${Math.floor(diff / YEAR)} 年前`
+  if (diff < MINUTE) return t('time.justNow')
+  if (diff < HOUR) return t('time.minutesAgo', { n: Math.floor(diff / MINUTE) })
+  if (diff < DAY) return t('time.hoursAgo', { n: Math.floor(diff / HOUR) })
+  if (diff < WEEK) return t('time.daysAgo', { n: Math.floor(diff / DAY) })
+  if (diff < MONTH) return t('time.weeksAgo', { n: Math.floor(diff / WEEK) })
+  if (diff < YEAR) return t('time.monthsAgo', { n: Math.floor(diff / MONTH) })
+  return t('time.yearsAgo', { n: Math.floor(diff / YEAR) })
 }
 
 /**

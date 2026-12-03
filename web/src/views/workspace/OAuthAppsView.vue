@@ -226,7 +226,7 @@ const secretModal = ref<SecretModalState>({
 const rotatingId = ref<number | null>(null);
 
 async function rotateSecret(app: OAuthApp) {
-  if (!await confirm({ title: "轮换密钥", message: t("oauthApp.confirmRotate", { name: app.name }), confirmText: "轮换", variant: "danger" })) return;
+  if (!await confirm({ title: t("oauthApp.rotateSecret"), message: t("oauthApp.confirmRotate", { name: app.name }), confirmText: t("oauthApp.rotateAction"), variant: "danger" })) return;
   rotatingId.value = app.id;
   try {
     const secret = await oauthAppApi.rotateSecret(workspaceId.value, app.id);
@@ -252,7 +252,7 @@ async function rotateSecret(app: OAuthApp) {
 /* ------------------------------------------------------------------ */
 
 async function removeApp(app: OAuthApp) {
-  if (!await confirm({ title: "删除应用", message: t("oauthApp.confirmDelete", { name: app.name }), confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({ title: t("oauthApp.delete"), message: t("oauthApp.confirmDelete", { name: app.name }), confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await oauthAppApi.remove(workspaceId.value, app.id);
     apps.value = apps.value.filter((a) => a.id !== app.id);

@@ -155,10 +155,12 @@ func TestSavedView_JSON_Roundtrip(t *testing.T) {
 		ProjectID:   100,
 		Name:        "我的看板视图",
 		Type:        ViewKanban,
-		Scope:       ScopePersonal,
-		Config:      json.RawMessage(`{"columns":["name","status"]}`),
-		OwnerID:     7,
+		Filters:     json.RawMessage(`{"priority":"high"}`),
+		Columns:     json.RawMessage(`["name","status"]`),
+		Sort:        json.RawMessage(`{"field":"created_at","dir":"desc"}`),
 		IsShared:    false,
+		UserID:      7,
+		Status:      "active",
 		CreatedAt:   "2025-03-01T08:00:00Z",
 		UpdatedAt:   "2025-03-01T08:00:00Z",
 	}
@@ -179,11 +181,17 @@ func TestSavedView_JSON_Roundtrip(t *testing.T) {
 	if decoded.Type != original.Type {
 		t.Errorf("Type: got %q, want %q", decoded.Type, original.Type)
 	}
-	if decoded.Scope != original.Scope {
-		t.Errorf("Scope: got %q, want %q", decoded.Scope, original.Scope)
+	if string(decoded.Filters) != string(original.Filters) {
+		t.Errorf("Filters: got %s, want %s", decoded.Filters, original.Filters)
 	}
-	if decoded.OwnerID != original.OwnerID {
-		t.Errorf("OwnerID: got %d, want %d", decoded.OwnerID, original.OwnerID)
+	if string(decoded.Columns) != string(original.Columns) {
+		t.Errorf("Columns: got %s, want %s", decoded.Columns, original.Columns)
+	}
+	if string(decoded.Sort) != string(original.Sort) {
+		t.Errorf("Sort: got %s, want %s", decoded.Sort, original.Sort)
+	}
+	if decoded.UserID != original.UserID {
+		t.Errorf("UserID: got %d, want %d", decoded.UserID, original.UserID)
 	}
 	if decoded.IsShared != original.IsShared {
 		t.Errorf("IsShared: got %v, want %v", decoded.IsShared, original.IsShared)

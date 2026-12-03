@@ -17,8 +17,10 @@ import {
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
 
@@ -58,7 +60,7 @@ async function load() {
   try {
     providers.value = await ssoApi.list(workspaceId.value);
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("view.ssoSettings.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -107,15 +109,15 @@ function openEdit(p: SSOProviderListItem) {
 async function submit() {
   const f = form.value;
   if (!f.name.trim()) {
-    toast.error("请填写 Provider 名称");
+    toast.error(t("view.ssoSettings.nameRequired"));
     return;
   }
   if (!f.issuer_url.trim()) {
-    toast.error("请填写 Issuer URL");
+    toast.error(t("view.ssoSettings.issuerRequired"));
     return;
   }
   if (!f.client_id.trim()) {
-    toast.error("请填写 Client ID");
+    toast.error(t("view.ssoSettings.clientIdRequired"));
     return;
   }
 
@@ -123,28 +125,33 @@ async function submit() {
   try {
     if (isEditing.value) {
       await ssoApi.update(workspaceId.value, editingId.value!, f);
-      toast.success("SSO Provider 已更新");
+      toast.success(t("view.ssoSettings.updated"));
     } else {
       await ssoApi.create(workspaceId.value, f);
-      toast.success("SSO Provider 已创建");
+      toast.success(t("view.ssoSettings.created"));
     }
     showModal.value = false;
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "保存失败");
+    toast.error(err instanceof Error ? err.message : t("view.ssoSettings.saveFailed"));
   } finally {
     saving.value = false;
   }
 }
 
 async function remove(p: SSOProviderListItem) {
-  if (!await confirm({ title: "删除 SSO Provider", message: `确定删除 SSO Provider「${p.name}」？`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("view.ssoSettings.deleteTitle"),
+    message: t("view.ssoSettings.deleteMessage", { name: p.name }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await ssoApi.remove(workspaceId.value, p.id);
     providers.value = providers.value.filter((x) => x.id !== p.id);
-    toast.success("已删除");
+    toast.success(t("view.ssoSettings.deleted"));
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "删除失败");
+    toast.error(err instanceof Error ? err.message : t("view.ssoSettings.deleteFailed"));
   }
 }
 
@@ -159,16 +166,16 @@ onMounted(load);
   <div class="space-y-6">
     <header class="flex items-center justify-between">
       <div>
-        <h1 class="text-2xl font-bold tracking-tight">单点登录（SSO）</h1>
+        <h1 class="text-2xl font-bold tracking-tight">{{ t("view.ssoSettings.title") }}</h1>
         <p class="mt-1 text-sm text-[var(--text-secondary)]">
-          配置 OIDC / SAML 身份提供商，实现工作空间统一登录
+          {{ t("view.ssoSettings.subtitle") }}
         </p>
       </div>
       <button
         class="rounded-md bg-[var(--brand-500)] px-3 py-1.5 text-sm text-white hover:opacity-90"
         @click="openCreate"
       >
-        + 新增 Provider
+        {{ t("view.ssoSettings.addBtn") }}
       </button>
     </header>
 
@@ -176,21 +183,21 @@ onMounted(load);
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
     <AppEmptyState
       v-else-if="providers.length === 0"
-      title="暂无 SSO Provider"
-      description="点击右上角「新增 Provider」配置单点登录"
+      :title="t('view.ssoSettings.emptyTitle')"
+      :description="t('view.ssoSettings.emptyDesc')"
     />
 
     <div v-else class="overflow-hidden rounded-lg border border-[var(--border-subtle)]">
       <table class="w-full text-sm">
         <thead class="bg-[var(--surface-2)] text-xs uppercase tracking-wider text-[var(--text-tertiary)]">
           <tr>
-            <th class="px-4 py-2.5 text-left font-medium">名称</th>
-            <th class="px-4 py-2.5 text-left font-medium">协议</th>
-            <th class="px-4 py-2.5 text-left font-medium">Issuer</th>
-            <th class="px-4 py-2.5 text-left font-medium">Client ID</th>
-            <th class="px-4 py-2.5 text-left font-medium">默认角色</th>
-            <th class="px-4 py-2.5 text-left font-medium">状态</th>
-            <th class="px-4 py-2.5 text-right font-medium">操作</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("common.name") }}</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("view.ssoSettings.colProtocol") }}</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("view.ssoSettings.colIssuer") }}</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("view.ssoSettings.colClientId") }}</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("view.ssoSettings.colDefaultRole") }}</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("common.status") }}</th>
+            <th class="px-4 py-2.5 text-right font-medium">{{ t("common.actions") }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-[var(--border-subtle)]">
@@ -211,13 +218,13 @@ onMounted(load);
                 class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium"
                 :class="p.enabled ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'"
               >
-                {{ p.enabled ? "已启用" : "已停用" }}
+                {{ p.enabled ? t("view.ssoSettings.enabled") : t("view.ssoSettings.disabled") }}
               </span>
             </td>
             <td class="px-4 py-3 text-right">
               <div class="flex justify-end gap-3">
-                <button class="text-xs text-[var(--brand-600)] hover:underline" @click="openEdit(p)">编辑</button>
-                <button class="text-xs text-[var(--danger)] hover:underline" @click="remove(p)">删除</button>
+                <button class="text-xs text-[var(--brand-600)] hover:underline" @click="openEdit(p)">{{ t("view.ssoSettings.editAction") }}</button>
+                <button class="text-xs text-[var(--danger)] hover:underline" @click="remove(p)">{{ t("view.ssoSettings.deleteAction") }}</button>
               </div>
             </td>
           </tr>
@@ -233,62 +240,62 @@ onMounted(load);
     >
       <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-xl">
         <h2 class="m-0 border-b border-[var(--border-subtle)] px-5 py-4 text-base font-semibold">
-          {{ isEditing ? "编辑 SSO Provider" : "新增 SSO Provider" }}
+          {{ isEditing ? t("view.ssoSettings.modalEditTitle") : t("view.ssoSettings.modalCreateTitle") }}
         </h2>
         <div class="space-y-3 px-5 py-4">
           <label class="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
-            <span>名称 *</span>
-            <input v-model="form.name" type="text" placeholder="如：企业微信 OIDC" class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]" />
+            <span>{{ t("view.ssoSettings.fieldNameRequired") }}</span>
+            <input v-model="form.name" type="text" :placeholder="t('view.ssoSettings.namePlaceholder')" class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]" />
           </label>
           <label class="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
-            <span>协议</span>
+            <span>{{ t("view.ssoSettings.fieldProtocol") }}</span>
             <select v-model="form.protocol" class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]">
               <option value="oidc">OIDC</option>
               <option value="saml">SAML</option>
             </select>
           </label>
           <label class="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
-            <span>Issuer URL *</span>
+            <span>{{ t("view.ssoSettings.fieldIssuer") }}</span>
             <input v-model="form.issuer_url" type="text" placeholder="https://sso.example.com" class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]" />
           </label>
           <label class="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
-            <span>Client ID *</span>
+            <span>{{ t("view.ssoSettings.fieldClientId") }}</span>
             <input v-model="form.client_id" type="text" class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]" />
           </label>
           <label class="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
             <span>
-              Client Secret
-              <span v-if="isEditing" class="text-xs text-[var(--text-tertiary)]">（留空表示不修改）</span>
+              {{ t("view.ssoSettings.fieldClientSecret") }}
+              <span v-if="isEditing" class="text-xs text-[var(--text-tertiary)]">{{ t("view.ssoSettings.clientSecretHint") }}</span>
             </span>
             <input v-model="form.client_secret" type="password" class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]" />
           </label>
           <label class="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
-            <span>Auth URL</span>
-            <input v-model="form.auth_url" type="text" placeholder="可选（OIDC 可留空自动发现）" class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]" />
+            <span>{{ t("view.ssoSettings.fieldAuthUrl") }}</span>
+            <input v-model="form.auth_url" type="text" :placeholder="t('view.ssoSettings.authUrlPlaceholder')" class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]" />
           </label>
           <label class="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
-            <span>Scopes</span>
+            <span>{{ t("view.ssoSettings.fieldScopes") }}</span>
             <input v-model="form.scopes" type="text" class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]" />
           </label>
           <label class="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
-            <span>默认角色</span>
+            <span>{{ t("view.ssoSettings.fieldDefaultRole") }}</span>
             <input v-model="form.default_role" type="text" placeholder="member" class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]" />
           </label>
           <label class="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
             <input v-model="form.auto_create_user" type="checkbox" class="h-3.5 w-3.5" />
-            <span>自动创建用户（首次登录时自动注册）</span>
+            <span>{{ t("view.ssoSettings.autoCreateUser") }}</span>
           </label>
         </div>
         <div class="flex justify-end gap-2 border-t border-[var(--border-subtle)] px-5 py-3">
           <button class="rounded-md border border-[var(--border-subtle)] px-3 py-1.5 text-sm hover:bg-[var(--surface-2)]" @click="showModal = false">
-            取消
+            {{ t("common.cancel") }}
           </button>
           <button
             class="rounded-md bg-[var(--brand-500)] px-3 py-1.5 text-sm text-white disabled:opacity-50"
             :disabled="saving"
             @click="submit"
           >
-            {{ saving ? "保存中…" : "保存" }}
+            {{ saving ? t("view.ssoSettings.saving") : t("common.save") }}
           </button>
         </div>
       </div>

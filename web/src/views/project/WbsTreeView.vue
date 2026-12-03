@@ -25,8 +25,10 @@ import { AppEmptyState, AppErrorState, AppLoadingState } from "@/components";
 import WbsTreeNode from "./WbsTreeNode.vue";
 import IssueCreateModal from "./IssueCreateModal.vue";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const peek = usePeekStore();
 
@@ -65,7 +67,7 @@ async function load() {
     });
     issues.value = res.results || [];
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载需求/任务/缺陷失败";
+    error.value = e instanceof Error ? e.message : t("view.wbs.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -130,19 +132,19 @@ const typeGroups = computed<TypeGroup[]>(() => {
 
   const typeOrder: IssueType[] = ["epic", "requirement", "task", "defect"];
   const typeMeta: Record<IssueType, { label: string; icon: string }> = {
-    epic: { label: "史诗需求", icon: "🎯" },
-    requirement: { label: "需求", icon: "📋" },
-    task: { label: "任务", icon: "✅" },
-    defect: { label: "缺陷", icon: "🐛" },
+    epic: { label: t("view.wbs.group.epic"), icon: "🎯" },
+    requirement: { label: t("view.wbs.group.requirement"), icon: "📋" },
+    task: { label: t("view.wbs.group.task"), icon: "✅" },
+    defect: { label: t("view.wbs.group.defect"), icon: "🐛" },
   };
 
   return typeOrder
-    .filter((t) => filtered.some((iss) => iss.type_code === t))
-    .map((t) => ({
-      type: t,
-      label: typeMeta[t].label,
-      icon: typeMeta[t].icon,
-      roots: buildTree(filtered.filter((iss) => iss.type_code === t)),
+    .filter((type) => filtered.some((iss) => iss.type_code === type))
+    .map((type) => ({
+      type,
+      label: typeMeta[type].label,
+      icon: typeMeta[type].icon,
+      roots: buildTree(filtered.filter((iss) => iss.type_code === type)),
     }));
 });
 
@@ -191,18 +193,18 @@ async function onRename(issue: Issue, name: string) {
       version: issue.version,
     });
     issue.name = name;
-    toast.success("重命名成功");
+    toast.success(t("view.wbs.renameSuccess"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "重命名失败");
+    toast.error(e instanceof Error ? e.message : t("view.wbs.renameFailed"));
   }
 }
 
 async function onDelete(issue: Issue) {
   const hasChildren = issues.value.some((c) => c.parent_id === issue.id);
   const msg = hasChildren
-    ? `确认删除 "${issue.identifier}" 及其所有子需求/任务/缺陷？`
-    : `确认删除 "${issue.identifier}"？`;
-  if (!await confirm({ title: "删除工作项", message: msg, confirmText: "删除", variant: "danger" })) return;
+    ? t('view.wbs.deleteConfirmChildren', { id: issue.identifier })
+    : t('view.wbs.deleteConfirm', { id: issue.identifier });
+  if (!await confirm({ title: t("view.wbs.deleteTitle"), message: msg, confirmText: t("common.delete"), variant: "danger" })) return;
   try {
     await issueApi.batch(wsId.value, projectId.value, {
       issue_ids: [issue.id],
@@ -210,9 +212,9 @@ async function onDelete(issue: Issue) {
     });
     // 本地移除
     issues.value = issues.value.filter((i) => i.id !== issue.id);
-    toast.success("删除成功");
+    toast.success(t("view.wbs.deleteSuccess"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除失败");
+    toast.error(e instanceof Error ? e.message : t("view.wbs.deleteFailed"));
   }
 }
 
@@ -233,8 +235,8 @@ const rootCount = computed(() => issues.value.filter((i) => !i.parent_id).length
     <!-- 工具栏 -->
     <div class="wbs-toolbar">
       <div class="wbs-toolbar__left">
-        <h2 class="wbs-title">WBS 树形视图</h2>
-        <span class="wbs-meta">{{ totalCount }} 个需求/任务/缺陷 · {{ rootCount }} 个根节点</span>
+        <h2 class="wbs-title">{{ t('view.wbs.title') }}</h2>
+        <span class="wbs-meta">{{ t('view.wbs.meta', { issues: totalCount, roots: rootCount }) }}</span>
       </div>
       <div class="wbs-toolbar__right">
         <!-- 搜索 -->
@@ -242,7 +244,7 @@ const rootCount = computed(() => issues.value.filter((i) => !i.parent_id).length
           v-model="searchQuery"
           class="wbs-search"
           type="text"
-          placeholder="🔍 搜索名称或编号..."
+          :placeholder="t('view.wbs.searchPlaceholder')"
         />
         <!-- 类型过滤 -->
         <div class="wbs-filter-group">
@@ -251,47 +253,47 @@ const rootCount = computed(() => issues.value.filter((i) => !i.parent_id).length
             :class="{ 'wbs-filter-btn--active': !groupIdFilter }"
             @click="groupIdFilter = null"
           >
-全部
-</button>
+            {{ t('common.all') }}
+          </button>
           <button
             class="wbs-filter-btn"
             :class="{ 'wbs-filter-btn--active': groupIdFilter === 'epic' }"
             @click="groupIdFilter = 'epic'"
           >
-🎯 史诗
-</button>
+            {{ t('view.wbs.filterEpic') }}
+          </button>
           <button
             class="wbs-filter-btn"
             :class="{ 'wbs-filter-btn--active': groupIdFilter === 'requirement' }"
             @click="groupIdFilter = 'requirement'"
           >
-📋 需求
-</button>
+            {{ t('view.wbs.filterRequirement') }}
+          </button>
           <button
             class="wbs-filter-btn"
             :class="{ 'wbs-filter-btn--active': groupIdFilter === 'task' }"
             @click="groupIdFilter = 'task'"
           >
-✅ 任务
-</button>
+            {{ t('view.wbs.filterTask') }}
+          </button>
           <button
             class="wbs-filter-btn"
             :class="{ 'wbs-filter-btn--active': groupIdFilter === 'defect' }"
             @click="groupIdFilter = 'defect'"
           >
-🐛 缺陷
-</button>
+            {{ t('view.wbs.filterDefect') }}
+          </button>
         </div>
         <!-- 展开/折叠 -->
-        <button class="wbs-btn" title="全部展开" @click="expandAll">⊞</button>
-        <button class="wbs-btn" title="全部折叠" @click="collapseAll">⊟</button>
+        <button class="wbs-btn" :title="t('view.wbs.expandAll')" @click="expandAll">⊞</button>
+        <button class="wbs-btn" :title="t('view.wbs.collapseAll')" @click="collapseAll">⊟</button>
       </div>
     </div>
 
     <!-- 内容 -->
     <div class="wbs-content">
       <!-- 加载态 -->
-      <AppLoadingState v-if="loading" message="正在加载需求/任务/缺陷..." />
+      <AppLoadingState v-if="loading" :message="t('view.wbs.loadingIssues')" />
 
       <!-- 错误态 -->
       <AppErrorState v-else-if="error" :message="error" @retry="load" />
@@ -300,8 +302,8 @@ const rootCount = computed(() => issues.value.filter((i) => !i.parent_id).length
       <AppEmptyState
         v-else-if="typeGroups.length === 0"
         icon="🌳"
-        title="暂无需求/任务/缺陷"
-        description="在列表中创建需求/任务/缺陷，即可在此查看 WBS 树形视图。"
+        :title="t('view.wbs.emptyTitle')"
+        :description="t('view.wbs.emptyDesc')"
       />
 
       <!-- 类型分组 -->
@@ -313,7 +315,7 @@ const rootCount = computed(() => issues.value.filter((i) => !i.parent_id).length
         >
           <header class="wbs-group-header">
             <span>{{ group.icon }} {{ group.label }}</span>
-            <span class="wbs-group-count">{{ group.roots.length }} 个根</span>
+            <span class="wbs-group-count">{{ t('view.wbs.rootCount', { count: group.roots.length }) }}</span>
           </header>
 
           <ul v-if="group.roots.length" class="wbs-tree">
@@ -331,7 +333,7 @@ const rootCount = computed(() => issues.value.filter((i) => !i.parent_id).length
             />
           </ul>
 
-          <p v-else class="wbs-group-empty">该分类下暂无需求/任务/缺陷</p>
+          <p v-else class="wbs-group-empty">{{ t('view.wbs.groupEmpty') }}</p>
         </section>
       </div>
     </div>

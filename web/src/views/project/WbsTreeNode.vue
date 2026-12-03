@@ -14,6 +14,7 @@ import { computed } from "vue";
 import { type Issue, type IssuePriority } from "@/api/services/issue";
 import InlineEdit from "@/components/InlineEdit.vue";
 import DynamicIcon from "@/components/DynamicIcon.vue";
+import { useTranslation } from "@/composables/useTranslation";
 
 /** 显式命名以支持模板内递归自引用 */
 defineOptions({ name: "WbsTreeNode" });
@@ -25,6 +26,8 @@ const props = defineProps<{
   /** 当前选中的需求/任务/缺陷 ID */
   selectedId: number | null;
 }>();
+
+const { t } = useTranslation();
 
 const emit = defineEmits<{
   (e: "select", id: number): void;
@@ -48,14 +51,14 @@ const typeIcon = computed(() => {
   }
 });
 
-/** 类型中文标签 */
+/** 类型标签 */
 const typeLabel = computed(() => {
   switch (props.node.issue.type_code) {
-    case "epic": return "史诗";
-    case "requirement": return "需求";
-    case "task": return "任务";
-    case "defect": return "缺陷";
-    default: return "需求/任务/缺陷";
+    case "epic": return t("view.wbs.node.type.epic");
+    case "requirement": return t("view.wbs.node.type.requirement");
+    case "task": return t("view.wbs.node.type.task");
+    case "defect": return t("view.wbs.node.type.defect");
+    default: return t("view.wbs.node.type.default");
   }
 });
 
@@ -74,11 +77,11 @@ const priorityColor = computed(() => {
 /** 优先级标签 */
 const priorityLabel = computed(() => {
   const map: Record<IssuePriority, string> = {
-    urgent: "紧急",
-    high: "高",
-    medium: "中",
-    low: "低",
-    none: "无",
+    urgent: t("view.wbs.node.priority.urgent"),
+    high: t("view.wbs.node.priority.high"),
+    medium: t("view.wbs.node.priority.medium"),
+    low: t("view.wbs.node.priority.low"),
+    none: t("view.wbs.node.priority.none"),
   };
   return map[props.node.issue.priority] || "-";
 });
@@ -126,7 +129,7 @@ export interface WbsNode {
         v-if="hasChildren"
         class="wbs-caret"
         :class="{ 'wbs-caret--open': isExpanded }"
-        :title="isExpanded ? '折叠' : '展开'"
+        :title="isExpanded ? t('view.wbs.node.collapse') : t('view.wbs.node.expand')"
         @click.stop="emit('toggle', node.issue.id)"
       >▶</span>
       <span v-else class="wbs-caret wbs-caret--placeholder" />
@@ -141,7 +144,7 @@ export interface WbsNode {
       <InlineEdit
         class="wbs-name"
         :model-value="node.issue.name"
-        placeholder="未命名需求/任务/缺陷"
+        :placeholder="t('view.wbs.node.namePlaceholder')"
         :max-length="200"
         @submit="(v) => emit('rename', node.issue, v)"
       />
@@ -150,14 +153,14 @@ export interface WbsNode {
       <span
         class="wbs-priority-dot"
         :style="{ backgroundColor: priorityColor }"
-        :title="`优先级: ${priorityLabel}`"
+        :title="t('view.wbs.node.priorityTitle', { level: priorityLabel })"
       />
 
       <!-- 进度 -->
       <span v-if="progressText" class="wbs-progress">{{ progressText }}</span>
 
       <!-- 子项数量徽章 -->
-      <span v-if="childCount > 0" class="wbs-badge" :title="`${childCount} 个子需求/任务/缺陷`">
+      <span v-if="childCount > 0" class="wbs-badge" :title="t('view.wbs.node.childCountTitle', { count: childCount })">
         {{ childCount }}
       </span>
 
@@ -166,12 +169,12 @@ export interface WbsNode {
         <button
           v-if="node.issue.depth < 3"
           class="wbs-action"
-          title="添加子需求/任务/缺陷"
+          :title="t('view.wbs.node.addChild')"
           @click.stop="emit('create-child', node.issue.id)"
         ><DynamicIcon name="Plus" :size="14" /></button>
         <button
           class="wbs-action wbs-action--danger"
-          title="删除需求/任务/缺陷"
+          :title="t('view.wbs.node.deleteIssue')"
           @click.stop="emit('delete', node.issue)"
         >×</button>
       </span>

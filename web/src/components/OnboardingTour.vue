@@ -17,6 +17,7 @@
 import { computed, ref } from "vue";
 import AppButton from "./AppButton.vue";
 import DynamicIcon from "./DynamicIcon.vue";
+import { useTranslation } from "@/composables/useTranslation";
 
 const props = defineProps<{
   workspaceId: string;
@@ -36,48 +37,52 @@ interface Step {
   action?: string;
 }
 
-const steps: Step[] = [
+const { t } = useTranslation();
+
+const steps = computed<Step[]>(() => [
   {
-    title: `欢迎来到「${props.workspaceName || "新工作空间"}」`,
-    subtitle: "让我们花一分钟快速了解核心功能，助您高效启动项目管理。",
+    title: t("onboardingTour.welcomeTitle", {
+      name: props.workspaceName || t("onboardingTour.defaultWorkspaceName"),
+    }),
+    subtitle: t("onboardingTour.welcomeSubtitle"),
     icon: "🎉",
-    action: "开始使用",
+    action: t("onboardingTour.startAction"),
   },
   {
-    title: "第一步：创建您的第一个项目",
-    subtitle: "项目是需求/任务/缺陷的容器。建议按产品或团队维度创建，如「移动端 App」「后端服务」。",
+    title: t("onboardingTour.step1Title"),
+    subtitle: t("onboardingTour.step1Subtitle"),
     icon: "📁",
-    action: "创建项目",
+    action: t("onboardingTour.createProjectAction"),
   },
   {
-title: "第二步：创建第一个需求/任务/缺陷",
-subtitle: "在看板或列表页点击「+ 创建需求/任务/缺陷」。您可以选择需求、任务或缺陷类型来启动工作流。",
+    title: t("onboardingTour.step2Title"),
+    subtitle: t("onboardingTour.step2Subtitle"),
     icon: "📋",
-    action: "了解看板",
+    action: t("onboardingTour.learnBoardAction"),
   },
   {
-    title: "第三步：邀请团队成员（可选）",
-    subtitle: "通过工作空间设置 → 成员管理邀请团队协作。支持链接邀请和邮件邀请。",
+    title: t("onboardingTour.step3Title"),
+    subtitle: t("onboardingTour.step3Subtitle"),
     icon: "👥",
-    action: "前往邀请",
+    action: t("onboardingTour.inviteAction"),
   },
   {
-    title: "准备就绪！",
-    subtitle: "您已掌握基础操作。如需更深入了解，可查阅帮助文档或随时打开引导再次回顾。",
+    title: t("onboardingTour.readyTitle"),
+    subtitle: t("onboardingTour.readySubtitle"),
     icon: "✅",
-    action: "完成",
+    action: t("onboardingTour.finishAction"),
   },
-];
+]);
 
 /* ---- 状态 ---- */
 const currentStep = ref(0);
 const skipped = ref(false);
 
-const step = computed(() => steps[currentStep.value]);
-const stepCount = computed(() => steps.length);
-const isLastStep = computed(() => currentStep.value === steps.length - 1);
+const step = computed(() => steps.value[currentStep.value]);
+const stepCount = computed(() => steps.value.length);
+const isLastStep = computed(() => currentStep.value === steps.value.length - 1);
 const isFirstStep = computed(() => currentStep.value === 0);
-const progressPct = computed(() => ((currentStep.value + 1) / steps.length) * 100);
+const progressPct = computed(() => ((currentStep.value + 1) / steps.value.length) * 100);
 
 /* ---- 操作 ---- */
 function nextStep() {
@@ -129,7 +134,7 @@ defineExpose({ hasCompleted });
     <div class="onboarding-tour__backdrop" @click="skip" />
     <div class="onboarding-tour__card">
       <!-- 关闭按钮 -->
-        <button class="onboarding-tour__close" title="跳过引导" @click="skip"><DynamicIcon name="X" :size="16" /></button>
+        <button class="onboarding-tour__close" :title="t('onboardingTour.skipTitle')" @click="skip"><DynamicIcon name="X" :size="16" /></button>
 
       <!-- 进度指示 -->
       <div class="onboarding-tour__progress">
@@ -153,12 +158,12 @@ defineExpose({ hasCompleted });
           variant="secondary"
           @click="prevStep"
         >
-          上一步
+          {{ t("onboardingTour.prevAction") }}
         </AppButton>
         <AppButton
           @click="nextStep"
         >
-          {{ step.action || "下一步" }}
+          {{ step.action || t("onboardingTour.nextAction") }}
         </AppButton>
         <AppButton
           v-if="!isLastStep"
@@ -166,7 +171,7 @@ defineExpose({ hasCompleted });
           size="sm"
           @click="skip"
         >
-          跳过引导
+          {{ t("onboardingTour.skipTitle") }}
         </AppButton>
       </div>
     </div>

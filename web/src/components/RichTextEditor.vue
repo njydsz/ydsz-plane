@@ -29,6 +29,7 @@ import Mention from "@tiptap/extension-mention"
 import { aiApi } from "@/api/services/ai"
 import { useYjsCollab } from "@/composables/useYjsCollab"
 import { useAiStream } from "@/composables/useAiStream"
+import { useTranslation } from "@/composables/useTranslation"
 import { toast, dismiss } from "@/lib/toast"
 
 const props = withDefaults(
@@ -57,7 +58,7 @@ const props = withDefaults(
   {
     contentHtml: "",
     contentJson: "",
-    placeholder: "输入内容...",
+    placeholder: "",
     editable: true,
     mentionSuggestions: () => [],
     minHeight: "120px",
@@ -78,6 +79,8 @@ const emit = defineEmits<{
   cursor: [anchorRatio: number, headRatio: number]
 }>()
 
+const { t } = useTranslation()
+
 /* ---- 配置 mention 扩展的 suggestion ---- */
 const mentionItems = computed(() => {
   const { mentionSuggestions } = props
@@ -91,17 +94,19 @@ const mentionItems = computed(() => {
 
 /* ---- 根据 variant 选择扩展 ---- */
 const editorExtensions = computed(() => {
+  // 未显式传入 placeholder 时回退到 i18n 默认文案
+  const ph = props.placeholder || t("richEditor.placeholder")
   let exts: any[]
   switch (props.variant) {
     case "comment":
-      exts = commentExtensions(props.placeholder)
+      exts = commentExtensions(ph)
       break
     case "compact":
-      exts = compactExtensions(props.placeholder)
+      exts = compactExtensions(ph)
       break
     case "full":
     default:
-      exts = completeExtensions(props.placeholder)
+      exts = completeExtensions(ph)
   }
   // 注入 mention（如提供）
   if (props.mentionSuggestions.length > 0) {
@@ -207,13 +212,13 @@ function toggleCodeBlock() {
   editor.value?.chain().focus().toggleCodeBlock().run()
 }
 function addLink() {
-  const url = prompt("输入链接 URL:")
+  const url = prompt(t("richEditor.prompt.link"))
   if (url) {
     editor.value?.chain().focus().setLink({ href: url }).run()
   }
 }
 function insertImage() {
-  const url = prompt("输入图片 URL:")
+  const url = prompt(t("richEditor.prompt.image"))
   if (url) {
     editor.value?.chain().focus().setImage({ src: url }).run()
   }
@@ -273,18 +278,18 @@ function insertEmbed(type: "video" | "iframe", url: string) {
 }
 
 function onVideoClick() {
-  const url = window.prompt("输入视频 URL (YouTube/Bilibili):")
+  const url = window.prompt(t("richEditor.prompt.video"))
   if (url) insertEmbed("video", url)
 }
 
 function onEmbedClick() {
-  const url = window.prompt("输入嵌入 URL:")
+  const url = window.prompt(t("richEditor.prompt.embed"))
   if (url) insertEmbed("iframe", url)
 }
 
 function onPageLinkClick() {
-  const id = window.prompt("输入页面 ID:")
-  const title = window.prompt("输入页面标题:") || "页面"
+  const id = window.prompt(t("richEditor.prompt.pageId"))
+  const title = window.prompt(t("richEditor.prompt.pageTitle")) || t("richEditor.pageDefaultTitle")
   if (id) {
     editor.value?.chain().focus().insertContent({
       type: "pageLink",
@@ -294,8 +299,8 @@ function onPageLinkClick() {
 }
 
 function onWorkItemEmbedClick() {
-  const id = window.prompt("输入工作项 ID:")
-  const title = window.prompt("输入工作项标题:") || "工作项"
+  const id = window.prompt(t("richEditor.prompt.workItemId"))
+  const title = window.prompt(t("richEditor.prompt.workItemTitle")) || t("richEditor.workItemDefaultTitle")
   if (id) {
     editor.value?.chain().focus().insertContent({
       type: "workItemEmbed",
@@ -337,12 +342,12 @@ const isActiveTabs = computed(() => editor.value?.isActive("tabs") ?? false)
 /* ---- Emoji Picker ---- */
 const emojiPickerOpen = ref(false)
 
-const emojiCategories: { name: string; emojis: string[] }[] = [
-  { name: "常用", emojis: ["😀", "😂", "😊", "🥰", "😎", "🤔", "👍", "👎", "❤️", "🔥", "✅", "❌", "⭐", "💡", "📝", "🚀"] },
-  { name: "需求/任务/缺陷", emojis: ["🐛", "✨", "🔧", "📋", "🎯", "📌", "🔴", "🟡", "🟢", "🔵", "⚫", "⚪", "🟣", "🟠", "📁", "📂"] },
-  { name: "符号", emojis: ["⭐", "💫", "💥", "💯", "❗", "❓", "⚠️", "⛔", "✅", "❌", "🔄", "➡️", "⬆️", "➕", "➖", "📎"] },
-  { name: "面孔", emojis: ["😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "😉", "😊", "😇", "🥰", "😍", "🤩", "😘"] },
-]
+const emojiCategories = computed<{ name: string; emojis: string[] }[]>(() => [
+  { name: t("richEditor.emojiCategory.common"), emojis: ["😀", "😂", "😊", "🥰", "😎", "🤔", "👍", "👎", "❤️", "🔥", "✅", "❌", "⭐", "💡", "📝", "🚀"] },
+  { name: t("richEditor.emojiCategory.work"), emojis: ["🐛", "✨", "🔧", "📋", "🎯", "📌", "🔴", "🟡", "🟢", "🔵", "⚫", "⚪", "🟣", "🟠", "📁", "📂"] },
+  { name: t("richEditor.emojiCategory.symbols"), emojis: ["⭐", "💫", "💥", "💯", "❗", "❓", "⚠️", "⛔", "✅", "❌", "🔄", "➡️", "⬆️", "➕", "➖", "📎"] },
+  { name: t("richEditor.emojiCategory.faces"), emojis: ["😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "😉", "😊", "😇", "🥰", "😍", "🤩", "😘"] },
+])
 
 function toggleEmojiPicker() {
   emojiPickerOpen.value = !emojiPickerOpen.value
@@ -519,7 +524,7 @@ const aiStream = useAiStream()
 
 async function onAIAssist() {
   if (!editor.value || !workspaceReady.value) {
-    toast.warning("AI 功能暂不可用")
+    toast.warning(t("richEditor.ai.unavailable"))
     closeSlashMenu()
     return
   }
@@ -550,30 +555,30 @@ async function onAIAssist() {
       },
       onDone: () => {
         aiStreamStreaming.value = false
-        toast.success("续写完成")
+        toast.success(t("richEditor.ai.continueDone"))
       },
       onError: () => {
         aiStreamStreaming.value = false
-        toast.error("AI 续写失败，请稍后再试")
+        toast.error(t("richEditor.ai.continueFailed"))
       },
     })
   } catch {
     aiStreamStreaming.value = false
-    toast.error("AI 续写失败，请稍后再试")
+    toast.error(t("richEditor.ai.continueFailed"))
   }
 }
 
 /** AI 改写处理 — 弹出风格选择 */
 function onAIRewrite() {
   if (!editor.value || !workspaceReady.value) {
-    toast.warning("AI 功能暂不可用")
+    toast.warning(t("richEditor.ai.unavailable"))
     closeSlashMenu()
     return
   }
   // 把当前选中/全文暂存到全局，打开风格选择器
   const selText = getSelectedText() || getPlainText()
   if (!selText.trim()) {
-    toast.warning("请先输入或选择要改写的文本")
+    toast.warning(t("richEditor.ai.rewriteNoText"))
     closeSlashMenu()
     return
   }
@@ -605,12 +610,12 @@ async function executeRewrite(style: string) {
       onDone: () => { aiStreamStreaming.value = false },
       onError: () => {
         aiStreamStreaming.value = false
-        toast.error("AI 改写失败")
+        toast.error(t("richEditor.ai.rewriteFailed"))
       },
     })
   } catch {
     aiStreamStreaming.value = false
-    toast.error("AI 改写失败")
+    toast.error(t("richEditor.ai.rewriteFailed"))
   }
   pendingRewriteText.value = null
 }
@@ -619,7 +624,7 @@ async function executeRewrite(style: string) {
 function applyRewriteResult() {
   if (rewriteResultText.value) {
     replaceSelection(rewriteResultText.value)
-    toast.success("改写已应用")
+    toast.success(t("richEditor.ai.rewriteApplied"))
   }
   showRewriteResult.value = false
   rewriteResultText.value = null
@@ -629,34 +634,34 @@ function applyRewriteResult() {
 /** AI 语法纠错处理 */
 async function onAIFixGrammar() {
   if (!editor.value || !workspaceReady.value) {
-    toast.warning("AI 功能暂不可用")
+    toast.warning(t("richEditor.ai.unavailable"))
     closeSlashMenu()
     return
   }
   const text = getSelectedText() || getPlainText()
   if (!text.trim()) {
-    toast.warning("请先输入要纠错的文本")
+    toast.warning(t("richEditor.ai.grammarNoText"))
     closeSlashMenu()
     return
   }
 
-  const loadingToast = toast.loading("AI 正在检查...")
+  const loadingToast = toast.loading(t("richEditor.ai.checking"))
   try {
     const result = await aiApi.fixGrammar(wsIdForAI.value!, projIdForAI.value!, {
       text, language: detectLanguage(text),
     })
     dismiss(loadingToast)
     if (result.issues.length === 0) {
-      toast.success("未发现语法问题")
+      toast.success(t("richEditor.ai.noIssues"))
     } else {
       showGrammarResult.value = true
       grammarIssues.value = result.issues
       grammarFixedText.value = result.fixed_text
-      toast.info(`发现 ${result.issues.length} 处问题`)
+      toast.info(t("richEditor.ai.foundIssues", { count: result.issues.length }))
     }
   } catch {
     dismiss(loadingToast)
-    toast.error("AI 纠错失败")
+    toast.error(t("richEditor.ai.grammarFailed"))
   }
   closeSlashMenu()
 }
@@ -665,7 +670,7 @@ async function onAIFixGrammar() {
 function applyGrammarFix() {
   if (grammarFixedText.value) {
     replaceSelection(grammarFixedText.value)
-    toast.success("已修正")
+    toast.success(t("richEditor.ai.fixed"))
   }
   showGrammarResult.value = false
   grammarIssues.value = []
@@ -774,7 +779,7 @@ defineExpose({ editor, crdt })
             v-if="action === 'bold'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveBold }"
-            title="粗体 (Ctrl+B)"
+            :title="t('richEditor.toolbar.bold')"
             @click="toggleBold"
           >
             <strong>B</strong>
@@ -783,7 +788,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'italic'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveItalic }"
-            title="斜体 (Ctrl+I)"
+            :title="t('richEditor.toolbar.italic')"
             @click="toggleItalic"
           >
             <em>I</em>
@@ -792,7 +797,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'underline'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveUnderline }"
-            title="下划线 (Ctrl+U)"
+            :title="t('richEditor.toolbar.underline')"
             @click="toggleUnderline"
           >
             <u>U</u>
@@ -801,7 +806,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'strike'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveStrike }"
-            title="删除线"
+            :title="t('richEditor.toolbar.strike')"
             @click="toggleStrike"
           >
             <s>S</s>
@@ -810,7 +815,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'code'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveCode }"
-            title="行内代码"
+            :title="t('richEditor.toolbar.code')"
             @click="toggleCode"
           >
             {"{ }"}
@@ -821,7 +826,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'heading2'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveHeading2 }"
-            title="标题 2"
+            :title="t('richEditor.toolbar.heading2')"
             @click="setHeading(2)"
           >
             H2
@@ -830,7 +835,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'heading3'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveHeading3 }"
-            title="标题 3"
+            :title="t('richEditor.toolbar.heading3')"
             @click="setHeading(3)"
           >
             H3
@@ -841,7 +846,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'bulletList'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveBulletList }"
-            title="无序列表"
+            :title="t('richEditor.toolbar.bulletList')"
             @click="toggleBulletList"
           >
             •≡
@@ -850,7 +855,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'orderedList'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveOrderedList }"
-            title="有序列表"
+            :title="t('richEditor.toolbar.orderedList')"
             @click="toggleOrderedList"
           >
             1≡
@@ -859,7 +864,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'taskList'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveTaskList }"
-            title="任务列表 (Ctrl+Shift+9)"
+            :title="t('richEditor.toolbar.taskList')"
             @click="toggleTaskList"
           >
             ☑
@@ -868,7 +873,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'blockquote'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveBlockquote }"
-            title="引用"
+            :title="t('richEditor.toolbar.blockquote')"
             @click="toggleBlockquote"
           >
             ❝
@@ -877,7 +882,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'codeBlock'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveCodeBlock }"
-            title="代码块"
+            :title="t('richEditor.toolbar.codeBlock')"
             @click="toggleCodeBlock"
           >
             &lt;/&gt;
@@ -888,7 +893,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'emoji'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': emojiPickerOpen }"
-            title="插入 Emoji"
+            :title="t('richEditor.toolbar.emoji')"
             @click="toggleEmojiPicker"
           >
             😊
@@ -898,7 +903,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'alignLeft'"
             class="rich-editor__btn"
-            title="左对齐"
+            :title="t('richEditor.toolbar.alignLeft')"
             @click="alignLeft"
           >
             ≡‹
@@ -906,7 +911,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'alignCenter'"
             class="rich-editor__btn"
-            title="居中"
+            :title="t('richEditor.toolbar.alignCenter')"
             @click="alignCenter"
           >
             ≡≡
@@ -914,7 +919,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'alignRight'"
             class="rich-editor__btn"
-            title="右对齐"
+            :title="t('richEditor.toolbar.alignRight')"
             @click="alignRight"
           >
             ›≡
@@ -925,7 +930,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'calloutInfo'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveCallout }"
-            title="信息提示框 💡"
+            :title="t('richEditor.toolbar.calloutInfo')"
             @click="toggleCallout('info')"
           >
             💡
@@ -933,7 +938,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'calloutWarning'"
             class="rich-editor__btn"
-            title="警告提示框 ⚠️"
+            :title="t('richEditor.toolbar.calloutWarning')"
             @click="toggleCallout('warning')"
           >
             ⚠
@@ -941,7 +946,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'calloutError'"
             class="rich-editor__btn"
-            title="错误提示框 🚫"
+            :title="t('richEditor.toolbar.calloutError')"
             @click="toggleCallout('error')"
           >
             🚫
@@ -949,7 +954,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'calloutSuccess'"
             class="rich-editor__btn"
-            title="成功提示框 ✅"
+            :title="t('richEditor.toolbar.calloutSuccess')"
             @click="toggleCallout('success')"
           >
             ✅
@@ -960,7 +965,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'link'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveLink }"
-            title="链接"
+            :title="t('richEditor.toolbar.link')"
             @click="addLink"
           >
             🔗
@@ -968,7 +973,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'image'"
             class="rich-editor__btn"
-            title="图片"
+            :title="t('richEditor.toolbar.image')"
             @click="insertImage"
           >
             🖼
@@ -979,7 +984,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'table'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveTable }"
-            title="插入表格"
+            :title="t('richEditor.toolbar.table')"
             @click="insertTable"
           >
             ⊞
@@ -989,7 +994,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'aiAssist'"
             class="rich-editor__btn"
-            title="AI 续写（基于上下文生成）"
+            :title="t('richEditor.toolbar.aiAssist')"
             @click="triggerAIAssist"
           >
             ✦
@@ -997,7 +1002,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'aiRewrite'"
             class="rich-editor__btn"
-            title="AI 改写（选中内容换种表达）"
+            :title="t('richEditor.toolbar.aiRewrite')"
             @click="onAIRewriteClick"
           >
             ⟳
@@ -1005,7 +1010,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'aiGrammar'"
             class="rich-editor__btn"
-            title="AI 语法校对"
+            :title="t('richEditor.toolbar.aiGrammar')"
             @click="triggerAIGrammar"
           >
             ✓
@@ -1016,7 +1021,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'columns2'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveColumns }"
-            title="双列布局"
+            :title="t('richEditor.toolbar.columns2')"
             @click="setColumns(2)"
           >
             ▐▌
@@ -1025,7 +1030,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'columns3'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveColumns }"
-            title="三列布局"
+            :title="t('richEditor.toolbar.columns3')"
             @click="setColumns(3)"
           >
             ▌▐▌
@@ -1034,7 +1039,7 @@ defineExpose({ editor, crdt })
             v-else-if="action === 'tabs'"
             class="rich-editor__btn"
             :class="{ 'rich-editor__btn--active': isActiveTabs }"
-            title="标签页块"
+            :title="t('richEditor.toolbar.tabs')"
             @click="setTabs"
           >
             ⊞
@@ -1044,7 +1049,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'video'"
             class="rich-editor__btn"
-            title="嵌入视频"
+            :title="t('richEditor.toolbar.video')"
             @click="onVideoClick"
           >
             ▶
@@ -1052,7 +1057,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'embed'"
             class="rich-editor__btn"
-            title="嵌入网页"
+            :title="t('richEditor.toolbar.embed')"
             @click="onEmbedClick"
           >
             🔲
@@ -1060,7 +1065,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'pageLink'"
             class="rich-editor__btn"
-            title="引用页面"
+            :title="t('richEditor.toolbar.pageLink')"
             @click="onPageLinkClick"
           >
             📄
@@ -1068,7 +1073,7 @@ defineExpose({ editor, crdt })
           <button
             v-else-if="action === 'workItemEmbed'"
             class="rich-editor__btn"
-            title="引用工作项"
+            :title="t('richEditor.toolbar.workItemEmbed')"
             @click="onWorkItemEmbedClick"
           >
             📋
@@ -1082,22 +1087,22 @@ defineExpose({ editor, crdt })
       <template v-if="editable && isActiveTable">
         <span class="rich-editor__divider"></span>
         <span class="rich-editor__btn-group">
-          <button class="rich-editor__btn" title="在前面插入列" @click="addColumnBefore">+←</button>
-          <button class="rich-editor__btn" title="在后面插入列" @click="addColumnAfter">+→</button>
-          <button class="rich-editor__btn" title="删除列" @click="deleteColumn">−⊞</button>
-          <button class="rich-editor__btn" title="在前面插入行" @click="addRowBefore">+↑</button>
-          <button class="rich-editor__btn" title="在后面插入行" @click="addRowAfter">+↓</button>
-          <button class="rich-editor__btn" title="删除行" @click="deleteRow">−≡</button>
-          <button class="rich-editor__btn" title="表头行" @click="toggleHeaderRow">H≡</button>
-          <button class="rich-editor__btn" title="表头列" @click="toggleHeaderColumn">V≡</button>
-          <button class="rich-editor__btn rich-editor__btn--danger" title="删除表格" @click="deleteTable">🗑⊞</button>
+          <button class="rich-editor__btn" :title="t('richEditor.table.addColumnBefore')" @click="addColumnBefore">+←</button>
+          <button class="rich-editor__btn" :title="t('richEditor.table.addColumnAfter')" @click="addColumnAfter">+→</button>
+          <button class="rich-editor__btn" :title="t('richEditor.table.deleteColumn')" @click="deleteColumn">−⊞</button>
+          <button class="rich-editor__btn" :title="t('richEditor.table.addRowBefore')" @click="addRowBefore">+↑</button>
+          <button class="rich-editor__btn" :title="t('richEditor.table.addRowAfter')" @click="addRowAfter">+↓</button>
+          <button class="rich-editor__btn" :title="t('richEditor.table.deleteRow')" @click="deleteRow">−≡</button>
+          <button class="rich-editor__btn" :title="t('richEditor.table.headerRow')" @click="toggleHeaderRow">H≡</button>
+          <button class="rich-editor__btn" :title="t('richEditor.table.headerColumn')" @click="toggleHeaderColumn">V≡</button>
+          <button class="rich-editor__btn rich-editor__btn--danger" :title="t('richEditor.table.deleteTable')" @click="deleteTable">🗑⊞</button>
         </span>
       </template>
     </div>
 
     <!-- Slash 命令浮层 -->
     <div v-if="slashMenuOpen" class="rich-editor__slash-menu" @keydown="handleSlashKeydown">
-      <div class="rich-editor__slash-header">快捷命令</div>
+      <div class="rich-editor__slash-header">{{ t('richEditor.slash.header') }}</div>
       <div
         v-for="(item, idx) in filteredSlashItems"
         :key="item.id"
@@ -1114,7 +1119,7 @@ defineExpose({ editor, crdt })
         <span class="rich-editor__slash-cat">{{ item.category }}</span>
       </div>
       <div v-if="filteredSlashItems.length === 0" class="rich-editor__slash-empty">
-        没有匹配的命令
+        {{ t('richEditor.slash.empty') }}
       </div>
     </div>
 
@@ -1164,46 +1169,46 @@ defineExpose({ editor, crdt })
     <div v-if="rewriteStylePickerOpen" class="rich-editor__ai-modal">
       <div class="rich-editor__ai-modal-backdrop" @click="rewriteStylePickerOpen = false" />
       <div class="rich-editor__ai-modal-card">
-        <h4>选择改写风格</h4>
+        <h4>{{ t('richEditor.modal.rewriteStyleTitle') }}</h4>
         <div class="rich-editor__ai-style-grid">
           <button class="rich-editor__ai-style-btn" @click="executeRewrite('formal')">
-            <strong>正式</strong>
-            <span>去除口语词，用规范术语</span>
+            <strong>{{ t('richEditor.style.formal') }}</strong>
+            <span>{{ t('richEditor.style.formalDesc') }}</span>
           </button>
           <button class="rich-editor__ai-style-btn" @click="executeRewrite('concise')">
-            <strong>精简</strong>
-            <span>去除冗余，保留核心</span>
+            <strong>{{ t('richEditor.style.concise') }}</strong>
+            <span>{{ t('richEditor.style.conciseDesc') }}</span>
           </button>
           <button class="rich-editor__ai-style-btn" @click="executeRewrite('fluent')">
-            <strong>流畅</strong>
-            <span>调整语序，补全句末</span>
+            <strong>{{ t('richEditor.style.fluent') }}</strong>
+            <span>{{ t('richEditor.style.fluentDesc') }}</span>
           </button>
           <button class="rich-editor__ai-style-btn" @click="executeRewrite('expand')">
-            <strong>扩写</strong>
-            <span>补充细节与过渡说明</span>
+            <strong>{{ t('richEditor.style.expand') }}</strong>
+            <span>{{ t('richEditor.style.expandDesc') }}</span>
           </button>
         </div>
-        <button class="rich-editor__ai-cancel" @click="rewriteStylePickerOpen = false; pendingRewriteText = null">取消</button>
+        <button class="rich-editor__ai-cancel" @click="rewriteStylePickerOpen = false; pendingRewriteText = null">{{ t('richEditor.modal.cancel') }}</button>
       </div>
     </div>
     <!-- AI 改写结果预览 -->
     <div v-if="showRewriteResult" class="rich-editor__ai-modal">
       <div class="rich-editor__ai-modal-backdrop" @click="showRewriteResult = false" />
       <div class="rich-editor__ai-modal-card rich-editor__ai-modal-card--wide">
-        <h4>改写结果预览</h4>
+        <h4>{{ t('richEditor.modal.rewritePreviewTitle') }}</h4>
         <div class="rich-editor__ai-diff">
           <div class="rich-editor__ai-diff-col">
-            <label>原文</label>
+            <label>{{ t('richEditor.modal.original') }}</label>
             <pre>{{ rewriteOriginalText }}</pre>
           </div>
           <div class="rich-editor__ai-diff-col">
-            <label>改写后</label>
+            <label>{{ t('richEditor.modal.rewritten') }}</label>
             <pre>{{ rewriteResultText }}</pre>
           </div>
         </div>
         <div class="rich-editor__ai-actions">
-          <button class="rich-editor__ai-btn" @click="showRewriteResult = false; rewriteOriginalText = null; rewriteResultText = null">取消</button>
-          <button class="rich-editor__ai-btn rich-editor__ai-btn--primary" @click="applyRewriteResult">替换原文</button>
+          <button class="rich-editor__ai-btn" @click="showRewriteResult = false; rewriteOriginalText = null; rewriteResultText = null">{{ t('richEditor.modal.cancel') }}</button>
+          <button class="rich-editor__ai-btn rich-editor__ai-btn--primary" @click="applyRewriteResult">{{ t('richEditor.modal.replaceOriginal') }}</button>
         </div>
       </div>
     </div>
@@ -1211,7 +1216,7 @@ defineExpose({ editor, crdt })
     <div v-if="showGrammarResult" class="rich-editor__ai-modal">
       <div class="rich-editor__ai-modal-backdrop" @click="showGrammarResult = false" />
       <div class="rich-editor__ai-modal-card rich-editor__ai-modal-card--wide">
-        <h4>发现 {{ grammarIssues.length }} 处问题</h4>
+        <h4>{{ t('richEditor.ai.foundIssues', { count: grammarIssues.length }) }}</h4>
         <ul class="rich-editor__ai-issue-list">
           <li v-for="(issue, i) in grammarIssues" :key="i" class="rich-editor__ai-issue" :class="`--${issue.severity}`">
             <span class="rich-editor__ai-issue-badge">{{ issue.severity }}</span>
@@ -1220,12 +1225,12 @@ defineExpose({ editor, crdt })
           </li>
         </ul>
         <details v-if="grammarFixedText" class="rich-editor__ai-fixed-preview">
-          <summary>查看修正后全文</summary>
+          <summary>{{ t('richEditor.modal.viewFixed') }}</summary>
           <pre>{{ grammarFixedText }}</pre>
         </details>
         <div class="rich-editor__ai-actions">
-          <button class="rich-editor__ai-btn" @click="showGrammarResult = false">关闭</button>
-          <button class="rich-editor__ai-btn rich-editor__ai-btn--primary" @click="applyGrammarFix">应用修正</button>
+          <button class="rich-editor__ai-btn" @click="showGrammarResult = false">{{ t('richEditor.modal.close') }}</button>
+          <button class="rich-editor__ai-btn rich-editor__ai-btn--primary" @click="applyGrammarFix">{{ t('richEditor.modal.applyFix') }}</button>
         </div>
       </div>
     </div>

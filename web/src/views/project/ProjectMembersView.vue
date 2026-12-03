@@ -12,8 +12,10 @@ import { workspaceApi, type Member } from "@/api/services/workspace";
 import { ApiError } from "@/api/client";
 import { AppButton, AppLoadingState, AppErrorState } from "@/components";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const workspaceId = Number(route.params.workspaceId);
 const projectId = Number(route.params.projectId);
@@ -63,7 +65,7 @@ async function loadMembers() {
     workspaceMembers.value = wm;
     myWorkspaceRole.value = roleResp?.role?.slug ?? "";
   } catch (e: any) {
-    error.value = e instanceof ApiError ? e.message : "加载成员失败";
+    error.value = e instanceof ApiError ? e.message : t("project.members.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -71,7 +73,7 @@ async function loadMembers() {
 
 async function addMember() {
   if (!newMemberUserId.value) {
-    addError.value = "请选择要添加的成员";
+    addError.value = t("project.members.selectMemberRequired");
     return;
   }
   addError.value = "";
@@ -87,7 +89,7 @@ async function addMember() {
     newMemberRole.value = "member";
     await loadMembers();
   } catch (e: any) {
-    addError.value = e instanceof ApiError ? e.message : "添加失败";
+    addError.value = e instanceof ApiError ? e.message : t("project.members.addFailed");
   } finally {
     adding.value = false;
   }
@@ -100,23 +102,23 @@ async function changeRole(userId: number, role: string) {
     await workspaceApi.changeProjectMemberRole(ws.id, projectId, userId, role);
     await loadMembers();
   } catch (e: any) {
-    alert(e instanceof ApiError ? e.message : "修改失败");
+    alert(e instanceof ApiError ? e.message : t("project.members.changeRoleFailed"));
   }
 }
 
 async function removeMember(userId: number, name: string) {
-  if (!await confirm({ title: "移除成员", message: `确认将「${name}」移出项目？`, confirmText: "移除", variant: "danger" })) return;
+  if (!await confirm({ title: t("project.members.removeTitle"), message: t("project.members.removeConfirm", { name }), confirmText: t("project.members.removeAction"), variant: "danger" })) return;
   try {
     const ws = await workspaceApi.get(workspaceId);
     await workspaceApi.removeProjectMember(ws.id, projectId, userId);
     await loadMembers();
   } catch (e: any) {
-    alert(e instanceof ApiError ? e.message : "移除失败");
+    alert(e instanceof ApiError ? e.message : t("project.members.removeFailed"));
   }
 }
 
 function displayName(m: Member) {
-  return m.display_name || m.email || `用户${m.id}`;
+  return m.display_name || m.email || t("project.members.userFallback", { id: m.id });
 }
 
 onMounted(loadMembers);
@@ -130,10 +132,10 @@ onMounted(loadMembers);
     <div v-else>
       <div class="pm__bar">
         <div>
-          <h2 class="pm__title">项目成员</h2>
+          <h2 class="pm__title">{{ t('project.members.title') }}</h2>
           <p class="pm__desc">
-            管理该项目的参与者。项目管理员可添加/移除成员与修改角色。
-            共 {{ members.length }} 名成员。
+            {{ t('project.members.desc') }}
+            {{ t('project.members.count', { count: members.length }) }}
           </p>
         </div>
         <AppButton
@@ -141,27 +143,27 @@ onMounted(loadMembers);
           size="sm"
           @click="showAddForm = !showAddForm"
         >
-          {{ showAddForm ? "取消" : "添加成员" }}
+          {{ showAddForm ? t('common.cancel') : t('project.members.addMember') }}
         </AppButton>
       </div>
 
       <!-- 添加成员面板 -->
       <section v-if="showAddForm" class="panel add-panel">
-        <h3 class="panel__sub-title">从工作空间添加成员</h3>
+        <h3 class="panel__sub-title">{{ t('project.members.addFromWorkspace') }}</h3>
         <p v-if="addError" class="msg error">{{ addError }}</p>
         <p v-if="availableMembers.length === 0" class="panel__desc">
-          工作空间的所有成员都已在本项目中。
+          {{ t('project.members.allAddedHint') }}
         </p>
         <div v-else class="add-form">
           <select v-model.number="newMemberUserId" class="select">
-            <option :value="null" disabled>请选择成员</option>
+            <option :value="null" disabled>{{ t('project.members.selectMemberPlaceholder') }}</option>
             <option v-for="m in availableMembers" :key="m.id" :value="m.id">
               {{ displayName(m) }} ({{ m.email }})
             </option>
           </select>
           <select v-model="newMemberRole" class="select select--sm">
-            <option value="member">成员</option>
-            <option value="admin">管理员</option>
+            <option value="member">{{ t('workspace.member.member') }}</option>
+            <option value="admin">{{ t('workspace.member.admin') }}</option>
           </select>
           <AppButton
             size="sm"
@@ -169,7 +171,7 @@ onMounted(loadMembers);
             :disabled="!newMemberUserId || adding"
             @click="addMember"
           >
-            {{ adding ? "添加中..." : "确认添加" }}
+            {{ adding ? t('project.members.adding') : t('project.members.confirmAdd') }}
           </AppButton>
         </div>
       </section>
@@ -194,15 +196,15 @@ onMounted(loadMembers);
             <span
               class="role-badge"
               :class="m.role === 'admin' ? 'role-badge--admin' : 'role-badge--member'"
-            >{{ m.role === "admin" ? "管理员" : "成员" }}</span>
+            >{{ m.role === "admin" ? t('workspace.member.admin') : t('workspace.member.member') }}</span>
             <select
               v-if="canManage && m.role !== 'admin'"
               :value="m.role"
               class="select select--xs"
               @change="changeRole(m.id, ($event.target as HTMLSelectElement).value)"
             >
-              <option value="member">成员</option>
-              <option value="admin">管理员</option>
+              <option value="member">{{ t('workspace.member.member') }}</option>
+              <option value="admin">{{ t('workspace.member.admin') }}</option>
             </select>
             <AppButton
               v-if="canManage"
@@ -211,12 +213,12 @@ onMounted(loadMembers);
               class="btn--ghost-danger"
               @click="removeMember(m.id, displayName(m))"
             >
-移除
-</AppButton>
+              {{ t('project.members.removeAction') }}
+            </AppButton>
           </div>
         </div>
         <p v-if="members.length === 0" class="panel__desc">
-          暂无成员。项目创建者会自动成为项目管理员。
+          {{ t('project.members.empty') }}
         </p>
       </section>
     </div>

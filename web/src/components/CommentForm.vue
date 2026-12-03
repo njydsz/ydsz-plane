@@ -14,6 +14,9 @@
 import { computed, ref, watch } from "vue";
 import RichTextEditor from "./RichTextEditor.vue";
 import AppButton from "./AppButton.vue";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   loading?: boolean;
@@ -36,9 +39,9 @@ const isEditing = computed(() => !!props.initialValue);
 const isReplying = computed(() => props.parentId != null);
 
 const placeholder = computed(() => {
-  if (isEditing.value) return "编辑评论...";
-  if (isReplying.value) return "输入回复...";
-  return "添加评论... 支持富文本格式";
+  if (isEditing.value) return t("comment.form.placeholderEdit");
+  if (isReplying.value) return t("comment.form.placeholderReply");
+  return t("comment.form.placeholderNew");
 });
 
 const canSubmit = computed(() => {
@@ -109,9 +112,9 @@ defineExpose({ focus });
 
     <div class="comment-form__footer">
       <span class="comment-form__hint">
-        <template v-if="isEditing">Esc 取消 · </template>
-        <template v-if="isReplying">Esc 取消 · </template>
-        Ctrl+Enter 提交
+        <template v-if="isEditing">{{ t("comment.form.hintEscCancel") }}</template>
+        <template v-if="isReplying">{{ t("comment.form.hintEscCancel") }}</template>
+        {{ t("comment.form.hintSubmit") }}
       </span>
 
       <div class="comment-form__actions">
@@ -122,7 +125,7 @@ defineExpose({ focus });
           :disabled="loading"
           @click="emit('cancel')"
         >
-          取消
+          {{ t("common.cancel") }}
         </AppButton>
         <AppButton
           size="sm"
@@ -130,7 +133,7 @@ defineExpose({ focus });
           :disabled="!canSubmit"
           @click="handleSubmit"
         >
-          {{ loading ? "提交中..." : isEditing ? "保存" : "评论" }}
+          {{ loading ? t("comment.form.submitting") : isEditing ? t("common.save") : t("comment.form.commentAction") }}
         </AppButton>
       </div>
     </div>

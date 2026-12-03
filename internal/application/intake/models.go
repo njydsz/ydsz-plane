@@ -9,9 +9,9 @@
 package intake
 
 import (
-	"crypto/rand"
-	"encoding/binary"
 	"time"
+
+	"github.com/njydsz/ydsz-plane/pkg/idgen"
 )
 
 // ChannelStatus 渠道状态（对应 entity_status 枚举子集）。
@@ -83,9 +83,5 @@ type IntakeIssue struct {
 // genID 生成应用层 BIGINT 主键（雪花式：时间戳高位 + 随机低位）。
 // intake 两表 id 无数据库默认值（init SQL 注释：应用层生成），
 // 使用毫秒时间戳 <<22 | 22bit 随机，避免并发冲突且全局趋势递增。
-func genID() int64 {
-	var b [8]byte
-	_, _ = rand.Read(b[:])
-	randBits := int64(binary.LittleEndian.Uint64(b[:]) & 0x3FFFFF)
-	return (time.Now().UnixMilli() << 22) | randBits
-}
+// genID 生成工作项/请求 ID（进程内唯一，见 pkg/idgen）。
+func genID() int64 { return idgen.Next() }

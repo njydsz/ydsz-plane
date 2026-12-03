@@ -9,7 +9,9 @@ import { useRoute, useRouter } from "vue-router";
 import { workspaceApi, type Workspace } from "@/api/services/workspace";
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
 import { toast } from "@/lib/toast";
+import { useTranslation } from "@/composables/useTranslation";
 
+const { t } = useTranslation();
 const router = useRouter();
 const route = useRoute();
 
@@ -26,7 +28,7 @@ async function load() {
   try {
     workspaces.value = await workspaceApi.list();
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("workspace.list.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -45,7 +47,7 @@ function maybeOpenCreateFromQuery() {
 
 async function create() {
   if (!form.value.name.trim()) {
-    toast.warning("请输入工作空间名称");
+    toast.warning(t("workspace.list.nameRequired"));
     return;
   }
   saving.value = true;
@@ -56,7 +58,7 @@ async function create() {
     await load();
     router.push(`/${ws.id}/workbench`);
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "创建失败");
+    toast.error(err instanceof Error ? err.message : t("workspace.list.createFailed"));
   } finally {
     saving.value = false;
   }
@@ -85,13 +87,13 @@ watch(
 <template>
   <div class="mx-auto max-w-4xl space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">工作空间</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("workspace.list.title") }}</h1>
       <button
         v-if="!showForm"
         class="rounded-md bg-[var(--brand-600)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand-700)]"
         @click="showForm = true"
       >
-        新建工作空间
+        {{ t("workspace.list.createNew") }}
       </button>
     </div>
 
@@ -99,12 +101,12 @@ watch(
     <div v-if="showForm" class="space-y-3 rounded-md border border-[var(--border-subtle)] p-4">
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="text-xs text-[var(--text-tertiary)]">名称</label>
-          <input v-model="form.name" type="text" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" placeholder="我的团队" />
+          <label class="text-xs text-[var(--text-tertiary)]">{{ t("workspace.list.nameLabel") }}</label>
+          <input v-model="form.name" type="text" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" :placeholder="t('workspace.list.namePlaceholder')" />
         </div>
         <div>
-          <label class="text-xs text-[var(--text-tertiary)]">Slug（可选）</label>
-          <input v-model="form.slug" type="text" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" placeholder="my-team" />
+          <label class="text-xs text-[var(--text-tertiary)]">{{ t("workspace.list.slugLabel") }}</label>
+          <input v-model="form.slug" type="text" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" :placeholder="t('workspace.list.slugPlaceholder')" />
         </div>
       </div>
       <div class="flex items-center gap-2">
@@ -113,14 +115,14 @@ watch(
           class="rounded-md bg-[var(--brand-600)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand-700)] disabled:opacity-50"
           @click="create"
         >
-          {{ saving ? "创建中…" : "创建" }}
+          {{ saving ? t("workspace.list.creating") : t("common.create") }}
         </button>
         <button
           :disabled="saving"
           class="rounded-md border border-[var(--border-subtle)] px-4 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] disabled:opacity-50"
           @click="showForm = false; form = { name: '', slug: '' }"
         >
-          取消
+          {{ t("common.cancel") }}
         </button>
       </div>
     </div>
@@ -133,8 +135,8 @@ watch(
 
     <AppEmptyState
       v-else-if="workspaces.length === 0"
-      title="暂无工作空间"
-      description="创建你的第一个工作空间，开始管理需求、任务与缺陷。"
+      :title="t('workspace.list.emptyTitle')"
+      :description="t('workspace.list.emptyDesc')"
     />
 
     <div v-else class="grid gap-4 sm:grid-cols-2">
@@ -152,7 +154,7 @@ watch(
         <div class="min-w-0">
           <div class="truncate text-sm font-medium text-[var(--text-primary)]">{{ ws.name }}</div>
           <div class="mt-0.5 text-xs text-[var(--text-tertiary)]">
-            {{ ws.slug }}<span v-if="ws.member_count != null"> · {{ ws.member_count }} 成员</span>
+            {{ ws.slug }}<span v-if="ws.member_count != null"> · {{ t("workspace.list.memberCountShort", { count: ws.member_count }) }}</span>
           </div>
         </div>
       </button>

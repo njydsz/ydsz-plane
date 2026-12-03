@@ -9,6 +9,7 @@
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { issueApi, type IssueComment, type CreateCommentInput, type UpdateCommentInput } from "@/api/services/issue";
+import { useTranslation } from "@/composables/useTranslation";
 import { useAuthStore } from "@/stores/auth";
 import { toast } from "@/lib/toast";
 import CommentItem from "./CommentItem.vue";
@@ -31,6 +32,7 @@ const props = withDefaults(defineProps<{
   limit: 0,
 });
 
+const { t } = useTranslation();
 const auth = useAuthStore();
 const currentUserId = computed(() => auth.user?.id ?? 0);
 
@@ -58,7 +60,7 @@ async function loadComments() {
     const res = await issueApi.listComments(props.workspaceId, props.projectId, props.issueId);
     comments.value = res.results;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载评论失败";
+    error.value = e instanceof Error ? e.message : t("pageComment.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -109,10 +111,10 @@ async function handleCreate(payload: { content_html: string; content_json: strin
 
     // 重置状态
     replyingTo.value = null;
-    toast.success("评论已发布");
+    toast.success(t("pageComment.createSuccess"));
     await loadComments();
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "发表评论失败";
+    error.value = e instanceof Error ? e.message : t("pageComment.createFailed");
     toast.error(error.value);
   } finally {
     submitting.value = false;
@@ -144,10 +146,10 @@ async function handleUpdate(payload: { content_html: string; content_json: strin
       editingComment.value.id, input,
     );
     editingComment.value = null;
-    toast.success("评论已更新");
+    toast.success(t("pageComment.updateSuccess"));
     await loadComments();
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "编辑评论失败";
+    error.value = e instanceof Error ? e.message : t("pageComment.updateFailed");
     toast.error(error.value);
   } finally {
     submitting.value = false;
@@ -157,10 +159,10 @@ async function handleUpdate(payload: { content_html: string; content_json: strin
 async function handleDelete(comment: IssueComment) {
   try {
     await issueApi.deleteComment(props.workspaceId, props.projectId, props.issueId, comment.id);
-    toast.success("评论已删除");
+    toast.success(t("pageComment.deleteSuccess"));
     await loadComments();
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "删除评论失败";
+    error.value = e instanceof Error ? e.message : t("pageComment.deleteFailed");
     toast.error(error.value);
   }
 }
@@ -189,7 +191,7 @@ watch(
   <div class="comment-list" :class="{ 'comment-list--compact': compact }">
     <div class="comment-list__header">
       <h3 class="comment-list__title">
-        评论
+        {{ t('pageComment.title') }}
         <span v-if="comments.length" class="comment-list__count">{{ comments.length }}</span>
       </h3>
     </div>
@@ -207,7 +209,7 @@ watch(
 
     <!-- 编辑表单 -->
     <div v-if="editingComment" class="comment-list__edit-banner">
-      <span class="comment-list__edit-label">正在编辑评论</span>
+      <span class="comment-list__edit-label">{{ t('commentList.editingLabel') }}</span>
     </div>
     <div v-if="editingComment" class="comment-list__edit-form">
       <CommentForm
@@ -229,13 +231,13 @@ watch(
     />
 
     <!-- 加载中 -->
-    <AppLoadingState v-if="loading && comments.length === 0" text="加载评论..." />
+    <AppLoadingState v-if="loading && comments.length === 0" :text="t('pageComment.loading')" />
 
     <!-- 空态 -->
     <AppEmptyState
       v-if="!loading && !error && comments.length === 0 && !editingComment"
-      title="暂无评论"
-      description="成为第一个评论的人"
+      :title="t('pageComment.emptyTitle')"
+      :description="t('commentList.emptyDesc')"
     />
 
     <!-- 评论列表（compact 模式下按 limit 截断，隐藏回复表单） -->
@@ -259,7 +261,7 @@ watch(
             :key="reply.id"
             :comment="reply"
             :current-user-id="currentUserId"
-            :reply-hint="topComment.creator_name || '匿名用户'"
+            :reply-hint="topComment.creator_name || t('pageComment.anonymous')"
             @edit="handleStartEdit"
             @delete="handleDelete"
             @reply="handleStartReply"
@@ -272,7 +274,7 @@ watch(
           class="comment-list__reply-form"
         >
           <div class="comment-list__reply-hint">
-            回复 @{{ topComment.creator_name || "匿名用户" }}
+            {{ t('pageComment.replyingTo', { name: topComment.creator_name || t('pageComment.anonymous') }) }}
           </div>
           <CommentForm
             ref="replyFormRef"
@@ -289,7 +291,7 @@ watch(
       <!-- 页面级错误横幅（已有数据时） -->
       <div v-if="error && comments.length > 0" class="comment-list__error-banner">
         {{ error }}
-        <AppButton variant="ghost" size="sm" class="btn--link" @click="loadComments">重试</AppButton>
+        <AppButton variant="ghost" size="sm" class="btn--link" @click="loadComments">{{ t('pageComment.retry') }}</AppButton>
       </div>
     </div>
   </div>

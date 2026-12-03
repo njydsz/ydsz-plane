@@ -62,7 +62,7 @@ async function load() {
     configs.value = cfgs ?? [];
     projects.value = ps ?? [];
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : t("projectCode.loadFailed", "加载失败");
+    error.value = e instanceof Error ? e.message : t("projectCode.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -146,7 +146,7 @@ const parsingBusy = ref(false);
 
 async function handleParse() {
   if (!yamlText.value.trim()) {
-    editorError.value = t("projectCode.editor.yamlRequired", "请输入 YAML 内容");
+    editorError.value = t("projectCode.editor.yamlRequired");
     return;
   }
   parsingBusy.value = true;
@@ -157,10 +157,10 @@ async function handleParse() {
       workspaceId.value,
       yamlText.value,
     );
-    toast.success(t("projectCode.parse.ok", "校验通过"));
+    toast.success(t("projectCode.parse.ok"));
   } catch (e: unknown) {
     editorError.value =
-      e instanceof Error ? e.message : t("projectCode.parse.failed", "YAML 校验失败");
+      e instanceof Error ? e.message : t("projectCode.parse.failed");
   } finally {
     parsingBusy.value = false;
   }
@@ -172,7 +172,7 @@ const saving = ref(false);
 
 async function handleSave() {
   if (!yamlText.value.trim()) {
-    editorError.value = t("projectCode.editor.yamlRequired", "请输入 YAML 内容");
+    editorError.value = t("projectCode.editor.yamlRequired");
     return;
   }
   saving.value = true;
@@ -183,12 +183,12 @@ async function handleSave() {
       name: configName.value.trim() || undefined,
       project_id: selectedProjectId.value ?? undefined,
     });
-    toast.success(t("projectCode.save.ok", "配置已保存"));
+    toast.success(t("projectCode.save.ok"));
     closeEditor();
     await load();
   } catch (e: unknown) {
     editorError.value =
-      e instanceof Error ? e.message : t("projectCode.save.failed", "保存失败");
+      e instanceof Error ? e.message : t("projectCode.save.failed");
   } finally {
     saving.value = false;
   }
@@ -213,12 +213,12 @@ interface DiffGroup {
 }
 
 const RESOURCE_LABELS: Record<string, string> = {
-  project: t("projectCode.diff.resource.project", "项目"),
-  state: t("projectCode.diff.resource.state", "状态"),
-  label: t("projectCode.diff.resource.label", "标签"),
-  module: t("projectCode.diff.resource.module", "模块"),
-  member: t("projectCode.diff.resource.member", "成员"),
-  setting: t("projectCode.diff.resource.setting", "设置"),
+  project: t("projectCode.diff.resource.project"),
+  state: t("projectCode.diff.resource.state"),
+  label: t("projectCode.diff.resource.label"),
+  module: t("projectCode.diff.resource.module"),
+  member: t("projectCode.diff.resource.member"),
+  setting: t("projectCode.diff.resource.setting"),
 };
 
 const KIND_META: Record<
@@ -226,19 +226,19 @@ const KIND_META: Record<
   { label: string; variant: "success" | "warning" | "danger" | "info" }
 > = {
   add: {
-    label: t("projectCode.diff.kind.add", "新增"),
+    label: t("projectCode.diff.kind.add"),
     variant: "success",
   },
   update: {
-    label: t("projectCode.diff.kind.update", "更新"),
+    label: t("projectCode.diff.kind.update"),
     variant: "warning",
   },
   remove: {
-    label: t("projectCode.diff.kind.remove", "移除"),
+    label: t("projectCode.diff.kind.remove"),
     variant: "danger",
   },
   noop: {
-    label: t("projectCode.diff.kind.noop", "无变化"),
+    label: t("projectCode.diff.kind.noop"),
     variant: "info",
   },
 };
@@ -296,11 +296,11 @@ function describeChange(item: ProjectCodeDiffItem): string {
 
 async function handleDiff() {
   if (!selectedProjectId.value) {
-    diffError.value = t("projectCode.diff.selectProject", "请先选择要对比的项目");
+    diffError.value = t("projectCode.diff.selectProject");
     return;
   }
   if (!yamlText.value.trim()) {
-    diffError.value = t("projectCode.editor.yamlRequired", "请输入 YAML 内容");
+    diffError.value = t("projectCode.editor.yamlRequired");
     return;
   }
   diffing.value = true;
@@ -315,7 +315,7 @@ async function handleDiff() {
     showDiffPanel.value = true;
   } catch (e: unknown) {
     diffError.value =
-      e instanceof Error ? e.message : t("projectCode.diff.failed", "对比失败");
+      e instanceof Error ? e.message : t("projectCode.diff.failed");
   } finally {
     diffing.value = false;
   }
@@ -328,7 +328,7 @@ const applying = ref(false);
 
 function openApplyConfirm() {
   if (!yamlText.value.trim()) {
-    editorError.value = t("projectCode.editor.yamlRequired", "请输入 YAML 内容");
+    editorError.value = t("projectCode.editor.yamlRequired");
     return;
   }
   editorError.value = "";
@@ -345,8 +345,8 @@ async function handleApply() {
     );
     toast.success(
       res.created
-        ? t("projectCode.apply.created", "项目已创建")
-        : t("projectCode.apply.updated", "项目已更新"),
+        ? t("projectCode.apply.created")
+        : t("projectCode.apply.updated"),
     );
     showApplyConfirm.value = false;
     closeEditor();
@@ -354,7 +354,7 @@ async function handleApply() {
     // 应用成功后跳转到对应项目
     if (res.project_id) toProject(res.project_id);
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : t("projectCode.apply.failed", "应用失败"));
+    toast.error(e instanceof Error ? e.message : t("projectCode.apply.failed"));
   } finally {
     applying.value = false;
   }
@@ -364,19 +364,19 @@ async function handleApply() {
 
 async function removeConfig(cfg: ProjectCodeConfig) {
   if (!await confirm({
-    title: "删除配置",
-    message: t("projectCode.delete.confirm", `确认删除配置「${cfg.name}」？此操作不可撤销。`),
-    confirmText: "删除",
+    title: t("projectCode.deleteTitle"),
+    message: t("projectCode.delete.confirm", { name: cfg.name }),
+    confirmText: t("common.delete"),
     variant: "danger",
   })) {
     return;
   }
   try {
     await projectCodeApi.deleteConfig(workspaceId.value, cfg.id);
-    toast.success(t("projectCode.delete.ok", "已删除"));
+    toast.success(t("projectCode.delete.ok"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : t("projectCode.delete.failed", "删除失败"));
+    toast.error(e instanceof Error ? e.message : t("projectCode.delete.failed"));
   }
 }
 
@@ -391,7 +391,7 @@ const exportProjectId = ref<number | null>(null);
 
 async function handleExport() {
   if (!exportProjectId.value) {
-    exportError.value = t("projectCode.export.selectProject", "请选择要导出的项目");
+    exportError.value = t("projectCode.export.selectProject");
     return;
   }
   exporting.value = true;
@@ -405,7 +405,7 @@ async function handleExport() {
     exportSpec.value = res.spec;
   } catch (e: unknown) {
     exportError.value =
-      e instanceof Error ? e.message : t("projectCode.export.failed", "导出失败");
+      e instanceof Error ? e.message : t("projectCode.export.failed");
   } finally {
     exporting.value = false;
   }
@@ -423,10 +423,10 @@ async function copyExport() {
   if (!exportYaml.value) return;
   try {
     await navigator.clipboard.writeText(exportYaml.value);
-    toast.success(t("common.copied", "已复制"));
+    toast.success(t("common.copied"));
   } catch {
     // Clipboard API 在非安全上下文（http）下不可用，降级为选中提示
-    toast.warning(t("projectCode.export.copyFallback", "复制失败，请手动全选文本复制"));
+    toast.warning(t("projectCode.export.copyFallback"));
   }
 }
 
@@ -450,24 +450,24 @@ function formatTime(input?: string): string {
     <!-- 头部 -->
     <header class="pac__header">
       <div>
-        <h1 class="pac__title">{{ t("projectCode.title", "项目即代码") }}</h1>
+        <h1 class="pac__title">{{ t("projectCode.title") }}</h1>
         <p class="pac__subtitle">
-          {{ t("projectCode.subtitle", "以 YAML 声明式定义项目的状态、标签、模块、成员与设置，可校验、对比并一键下发") }}
+          {{ t("projectCode.subtitle") }}
         </p>
       </div>
       <div class="pac__actions">
         <AppButton variant="secondary" size="sm" @click="showExport = true">
-          {{ t("projectCode.header.export", "导出项目") }}
+          {{ t("projectCode.header.export") }}
         </AppButton>
         <AppButton variant="primary" size="sm" @click="openCreateEditor">
-          {{ t("projectCode.header.import", "导入 YAML") }}
+          {{ t("projectCode.header.import") }}
         </AppButton>
       </div>
     </header>
 
     <!-- 加载中 -->
     <template v-if="loading">
-      <AppLoadingState :text="t('common.loading', '加载中...')" />
+      <AppLoadingState :text="t('common.loading')" />
     </template>
 
     <!-- 错误 -->
@@ -476,17 +476,17 @@ function formatTime(input?: string): string {
     <!-- 空状态 -->
     <AppEmptyState
       v-else-if="configs.length === 0"
-      :title="t('projectCode.empty.title', '还没有保存的项目配置')"
+      :title="t('projectCode.empty.title')"
       :description="
-        t('projectCode.empty.description', '点击「导入 YAML」编写第一份项目定义，或从既有项目反向导出。')
+        t('projectCode.empty.description')
       "
     >
       <div class="pac__empty-actions">
         <AppButton variant="primary" size="sm" @click="openCreateEditor">
-          {{ t("projectCode.header.import", "导入 YAML") }}
+          {{ t("projectCode.header.import") }}
         </AppButton>
         <AppButton variant="secondary" size="sm" @click="showExport = true">
-          {{ t("projectCode.header.export", "导出项目") }}
+          {{ t("projectCode.header.export") }}
         </AppButton>
       </div>
     </AppEmptyState>
@@ -494,7 +494,7 @@ function formatTime(input?: string): string {
     <!-- 已保存配置列表 -->
     <section v-else class="pac__list">
       <h2 class="pac__section-title">
-        {{ t("projectCode.configs.title", "已保存配置") }}
+        {{ t("projectCode.configs.title") }}
         <span class="pac__count">{{ configs.length }}</span>
       </h2>
 
@@ -502,12 +502,12 @@ function formatTime(input?: string): string {
         <table class="pac__table">
           <thead>
             <tr>
-              <th>{{ t("projectCode.configs.name", "名称") }}</th>
-              <th>{{ t("projectCode.configs.version", "版本") }}</th>
-              <th>{{ t("projectCode.configs.sha", "SHA") }}</th>
-              <th>{{ t("projectCode.configs.updatedAt", "更新时间") }}</th>
-              <th>{{ t("projectCode.configs.project", "关联项目") }}</th>
-              <th class="pac__th-actions">{{ t("common.actions", "操作") }}</th>
+              <th>{{ t("projectCode.configs.name") }}</th>
+              <th>{{ t("projectCode.configs.version") }}</th>
+              <th>{{ t("projectCode.configs.sha") }}</th>
+              <th>{{ t("projectCode.configs.updatedAt") }}</th>
+              <th>{{ t("projectCode.configs.project") }}</th>
+              <th class="pac__th-actions">{{ t("common.actions") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -523,9 +523,9 @@ function formatTime(input?: string): string {
                   v-if="cfg.spec"
                   class="pac__meta pac__meta--dim"
                 >
-                  {{ cfg.spec.states?.length ?? 0 }} {{ t("projectCode.summary.states", "状态") }}
-                  · {{ cfg.spec.labels?.length ?? 0 }} {{ t("projectCode.summary.labels", "标签") }}
-                  · {{ cfg.spec.modules?.length ?? 0 }} {{ t("projectCode.summary.modules", "模块") }}
+                  {{ cfg.spec.states?.length ?? 0 }} {{ t("projectCode.summary.states") }}
+                  · {{ cfg.spec.labels?.length ?? 0 }} {{ t("projectCode.summary.labels") }}
+                  · {{ cfg.spec.modules?.length ?? 0 }} {{ t("projectCode.summary.modules") }}
                 </div>
               </td>
               <td>
@@ -547,13 +547,13 @@ function formatTime(input?: string): string {
               </td>
               <td class="pac__td-actions">
                 <button class="pac__link" @click="openEditEditor(cfg)">
-                  {{ t("common.edit", "编辑") }}
+                  {{ t("common.edit") }}
                 </button>
                 <button
                   class="pac__link pac__link--danger"
                   @click="removeConfig(cfg)"
                 >
-                  {{ t("common.delete", "删除") }}
+                  {{ t("common.delete") }}
                 </button>
               </td>
             </tr>
@@ -567,8 +567,8 @@ function formatTime(input?: string): string {
       :visible="showEditor"
       :title="
         editingId
-          ? t('projectCode.editor.editTitle', '编辑项目 YAML')
-          : t('projectCode.editor.createTitle', '导入项目 YAML')
+          ? t('projectCode.editor.editTitle')
+          : t('projectCode.editor.createTitle')
       "
       width="760px"
       @close="closeEditor"
@@ -576,7 +576,7 @@ function formatTime(input?: string): string {
       <div class="editor">
         <div class="editor__hint">
           <span class="editor__hint-label">
-            {{ t("projectCode.editor.hint", "语法提示") }}
+            {{ t("projectCode.editor.hint") }}
           </span>
           <code class="editor__hint-code">
             version / name / key / color / icon / description / states / labels /
@@ -586,19 +586,19 @@ function formatTime(input?: string): string {
 
         <label class="editor__field">
           <span class="editor__label">
-            {{ t("projectCode.editor.nameLabel", "配置名（可选）") }}
+            {{ t("projectCode.editor.nameLabel") }}
           </span>
           <input
             v-model="configName"
             class="editor__input"
-            :placeholder="t('projectCode.editor.namePlaceholder', '留空则使用 spec.name')"
+            :placeholder="t('projectCode.editor.namePlaceholder')"
             maxlength="200"
           />
         </label>
 
         <label class="editor__field">
           <span class="editor__label">
-            {{ t("projectCode.editor.yamlLabel", "YAML 内容") }}
+            {{ t("projectCode.editor.yamlLabel") }}
             <span class="editor__required">*</span>
           </span>
           <textarea
@@ -612,7 +612,7 @@ function formatTime(input?: string): string {
 
         <label class="editor__field">
           <span class="editor__label">
-            {{ t("projectCode.editor.targetProject", "目标项目（对比 / 应用时选择）") }}
+            {{ t("projectCode.editor.targetProject") }}
           </span>
           <select
             v-model="selectedProjectId"
@@ -620,10 +620,7 @@ function formatTime(input?: string): string {
           >
             <option :value="null">
               {{
-                t(
-                  "projectCode.editor.targetProjectNew",
-                  "不选择 — 应用时将创建新项目",
-                )
+                t("projectCode.editor.targetProjectNew")
               }}
             </option>
             <option v-for="p in projects" :key="p.id" :value="p.id">
@@ -637,13 +634,13 @@ function formatTime(input?: string): string {
         <!-- 校验结果摘要 -->
         <div v-if="parseResult" class="editor__summary">
           <div class="editor__summary-title">
-            {{ t("projectCode.summary.title", "解析结果") }}
+            {{ t("projectCode.summary.title") }}
           </div>
           <div class="editor__summary-grid">
             <div class="editor__summary-item">
               <span class="editor__summary-value">{{ parseResult.key || "—" }}</span>
               <span class="editor__summary-label">
-                {{ t("projectCode.summary.projectKey", "项目标识") }}
+                {{ t("projectCode.summary.projectKey") }}
               </span>
             </div>
             <div class="editor__summary-item">
@@ -651,7 +648,7 @@ function formatTime(input?: string): string {
                 {{ parseResult.states?.length ?? 0 }}
               </span>
               <span class="editor__summary-label">
-                {{ t("projectCode.summary.states", "状态") }}
+                {{ t("projectCode.summary.states") }}
               </span>
             </div>
             <div class="editor__summary-item">
@@ -659,7 +656,7 @@ function formatTime(input?: string): string {
                 {{ parseResult.labels?.length ?? 0 }}
               </span>
               <span class="editor__summary-label">
-                {{ t("projectCode.summary.labels", "标签") }}
+                {{ t("projectCode.summary.labels") }}
               </span>
             </div>
             <div class="editor__summary-item">
@@ -667,7 +664,7 @@ function formatTime(input?: string): string {
                 {{ parseResult.modules?.length ?? 0 }}
               </span>
               <span class="editor__summary-label">
-                {{ t("projectCode.summary.modules", "模块") }}
+                {{ t("projectCode.summary.modules") }}
               </span>
             </div>
             <div class="editor__summary-item">
@@ -675,7 +672,7 @@ function formatTime(input?: string): string {
                 {{ parseResult.members?.length ?? 0 }}
               </span>
               <span class="editor__summary-label">
-                {{ t("projectCode.summary.members", "成员") }}
+                {{ t("projectCode.summary.members") }}
               </span>
             </div>
           </div>
@@ -685,7 +682,7 @@ function formatTime(input?: string): string {
         <div v-if="showDiffPanel && diffResult" class="editor__diff">
           <div class="editor__diff-head">
             <span class="editor__summary-title">
-              {{ t("projectCode.diff.title", "对比结果") }}
+              {{ t("projectCode.diff.title") }}
             </span>
             <div class="editor__diff-stats">
               <AppBadge variant="success">
@@ -704,7 +701,7 @@ function formatTime(input?: string): string {
             v-if="!diffResult.has_changes"
             class="editor__diff-empty"
           >
-            {{ t("projectCode.diff.noChanges", "规范与当前项目一致，无需变更") }}
+            {{ t("projectCode.diff.noChanges") }}
           </p>
 
           <div
@@ -734,7 +731,7 @@ function formatTime(input?: string): string {
               :loading="parsingBusy"
               @click="handleParse"
             >
-              {{ t("projectCode.action.validate", "校验") }}
+              {{ t("projectCode.action.validate") }}
             </AppButton>
             <AppButton
               variant="ghost"
@@ -742,12 +739,12 @@ function formatTime(input?: string): string {
               :loading="diffing"
               @click="handleDiff"
             >
-              {{ t("projectCode.action.diff", "对比") }}
+              {{ t("projectCode.action.diff") }}
             </AppButton>
           </div>
           <div class="editor__footer-right">
             <AppButton variant="secondary" size="sm" @click="closeEditor">
-              {{ t("common.cancel", "取消") }}
+              {{ t("common.cancel") }}
             </AppButton>
             <AppButton
               variant="secondary"
@@ -755,14 +752,14 @@ function formatTime(input?: string): string {
               :loading="saving"
               @click="handleSave"
             >
-              {{ t("projectCode.action.save", "保存配置") }}
+              {{ t("projectCode.action.save") }}
             </AppButton>
             <AppButton
               variant="primary"
               size="sm"
               @click="openApplyConfirm"
             >
-              {{ t("projectCode.action.apply", "应用") }}
+              {{ t("projectCode.action.apply") }}
             </AppButton>
           </div>
         </div>
@@ -772,26 +769,20 @@ function formatTime(input?: string): string {
     <!-- 应用确认 Modal -->
     <AppModal
       :visible="showApplyConfirm"
-      :title="t('projectCode.apply.confirmTitle', '确认应用规范')"
+      :title="t('projectCode.apply.confirmTitle')"
       width="480px"
       @close="showApplyConfirm = false"
     >
       <p class="pac__confirm-text">
         {{
           selectedProjectId
-            ? t(
-                "projectCode.apply.confirmUpdate",
-                "将把当前 YAML 规范应用到所选项目，可能新增 / 修改项目的状态、标签、模块与成员。是否继续？",
-              )
-            : t(
-                "projectCode.apply.confirmCreate",
-                "将依据当前 YAML 规范创建一个新项目，并写入其状态、标签、模块与成员。是否继续？",
-              )
+            ? t("projectCode.apply.confirmUpdate")
+            : t("projectCode.apply.confirmCreate")
         }}
       </p>
       <template #footer>
         <AppButton variant="secondary" size="sm" @click="showApplyConfirm = false">
-          {{ t("common.cancel", "取消") }}
+          {{ t("common.cancel") }}
         </AppButton>
         <AppButton
           variant="danger"
@@ -799,7 +790,7 @@ function formatTime(input?: string): string {
           :loading="applying"
           @click="handleApply"
         >
-          {{ t("common.confirm", "确认") }}
+          {{ t("common.confirm") }}
         </AppButton>
       
       </template>
@@ -808,19 +799,19 @@ function formatTime(input?: string): string {
     <!-- 导出 Modal -->
     <AppModal
       :visible="showExport"
-      :title="t('projectCode.export.title', '导出项目为 YAML')"
+      :title="t('projectCode.export.title')"
       width="720px"
       @close="closeExport"
     >
       <div class="export">
         <label class="editor__field">
           <span class="editor__label">
-            {{ t("projectCode.export.selectLabel", "选择项目") }}
+            {{ t("projectCode.export.selectLabel") }}
             <span class="editor__required">*</span>
           </span>
           <select v-model="exportProjectId" class="editor__input">
             <option :value="null">
-              {{ t("projectCode.export.selectPlaceholder", "请选择要导出的项目") }}
+              {{ t("projectCode.export.selectPlaceholder") }}
             </option>
             <option v-for="p in projects" :key="p.id" :value="p.id">
               {{ p.identifier }} · {{ p.name }}
@@ -835,7 +826,7 @@ function formatTime(input?: string): string {
             :loading="exporting"
             @click="handleExport"
           >
-            {{ t("projectCode.export.generate", "生成 YAML") }}
+            {{ t("projectCode.export.generate") }}
           </AppButton>
           <AppButton
             v-if="exportYaml"
@@ -843,7 +834,7 @@ function formatTime(input?: string): string {
             size="sm"
             @click="copyExport"
           >
-            {{ t("common.copy", "复制") }}
+            {{ t("common.copy") }}
           </AppButton>
         </div>
 
@@ -851,37 +842,37 @@ function formatTime(input?: string): string {
 
         <div v-if="exportSpec" class="editor__summary">
           <div class="editor__summary-title">
-            {{ t("projectCode.summary.title", "解析结果") }}
+            {{ t("projectCode.summary.title") }}
           </div>
           <div class="editor__summary-grid">
             <div class="editor__summary-item">
               <span class="editor__summary-value">{{ exportSpec.key || "—" }}</span>
               <span class="editor__summary-label">
-                {{ t("projectCode.summary.projectKey", "项目标识") }}
+                {{ t("projectCode.summary.projectKey") }}
               </span>
             </div>
             <div class="editor__summary-item">
               <span class="editor__summary-value">{{ exportSpec.states?.length ?? 0 }}</span>
               <span class="editor__summary-label">
-                {{ t("projectCode.summary.states", "状态") }}
+                {{ t("projectCode.summary.states") }}
               </span>
             </div>
             <div class="editor__summary-item">
               <span class="editor__summary-value">{{ exportSpec.labels?.length ?? 0 }}</span>
               <span class="editor__summary-label">
-                {{ t("projectCode.summary.labels", "标签") }}
+                {{ t("projectCode.summary.labels") }}
               </span>
             </div>
             <div class="editor__summary-item">
               <span class="editor__summary-value">{{ exportSpec.modules?.length ?? 0 }}</span>
               <span class="editor__summary-label">
-                {{ t("projectCode.summary.modules", "模块") }}
+                {{ t("projectCode.summary.modules") }}
               </span>
             </div>
             <div class="editor__summary-item">
               <span class="editor__summary-value">{{ exportSpec.members?.length ?? 0 }}</span>
               <span class="editor__summary-label">
-                {{ t("projectCode.summary.members", "成员") }}
+                {{ t("projectCode.summary.members") }}
               </span>
             </div>
           </div>

@@ -116,6 +116,15 @@ type Message struct {
 // ActionType 动作类型。
 type ActionType string
 
+// AI 动作状态机：pending → approved/rejected；approved → executed/failed。
+const (
+	ActionStatusPending = "pending"
+	ActionStatusApproved = "approved"
+	ActionStatusRejected = "rejected"
+	ActionStatusExecuted = "executed"
+	ActionStatusFailed   = "failed"
+)
+
 const (
 	ActionCreateWorkItem ActionType = "create_work_item"
 	ActionUpdateWorkItem ActionType = "update_work_item"

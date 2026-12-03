@@ -23,6 +23,9 @@ import { projectApi } from "@/api/services/project";
 import { workspaceApi, type Member } from "@/api/services/workspace";
 import { AppBadge, AppEmptyState, AppErrorState, AppLoadingState, AppPageContainer } from "@/components";
 import { toast } from "@/lib/toast";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 const router = useRouter();
@@ -71,7 +74,7 @@ async function load() {
     workspaceMembers.value = (wm as unknown as Member[]) ?? [];
     projects.value = ((pj as { items?: Array<{ id: number; name: string }> }).items ?? []) as Array<{ id: number; name: string }>;
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载团队空间详情失败";
+    error.value = e instanceof Error ? e.message : t("teamspace.detail.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -84,27 +87,27 @@ watch(() => teamspaceId.value, load);
 
 async function addMember() {
   if (!selectedUserId.value) {
-    toast.error("请选择成员");
+    toast.error(t("teamspace.detail.selectMemberRequired"));
     return;
   }
   try {
     await teamspaceApi.addMember(wsId.value, teamspaceId.value, selectedUserId.value);
-    toast.success("成员已添加");
+    toast.success(t("teamspace.detail.memberAdded"));
     showAddMember.value = false;
     selectedUserId.value = 0;
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "添加成员失败");
+    toast.error(e instanceof Error ? e.message : t("teamspace.detail.addMemberFailed"));
   }
 }
 
 async function removeMember(userId: number) {
   try {
     await teamspaceApi.removeMember(wsId.value, teamspaceId.value, userId);
-    toast.success("成员已移除");
+    toast.success(t("teamspace.detail.memberRemoved"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "移除成员失败");
+    toast.error(e instanceof Error ? e.message : t("teamspace.detail.removeMemberFailed"));
   }
 }
 
@@ -112,27 +115,27 @@ async function removeMember(userId: number) {
 
 async function addProject() {
   if (!selectedProjectId.value) {
-    toast.error("请选择项目");
+    toast.error(t("teamspace.detail.selectProjectRequired"));
     return;
   }
   try {
     await teamspaceApi.addProject(wsId.value, teamspaceId.value, selectedProjectId.value);
-    toast.success("项目已关联");
+    toast.success(t("teamspace.detail.projectLinked"));
     showAddProject.value = false;
     selectedProjectId.value = 0;
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "关联项目失败");
+    toast.error(e instanceof Error ? e.message : t("teamspace.detail.linkProjectFailed"));
   }
 }
 
 async function removeProject(projectId: number) {
   try {
     await teamspaceApi.removeProject(wsId.value, teamspaceId.value, projectId);
-    toast.success("项目已解除关联");
+    toast.success(t("teamspace.detail.projectUnlinked"));
     await load();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "解除关联失败");
+    toast.error(e instanceof Error ? e.message : t("teamspace.detail.unlinkProjectFailed"));
   }
 }
 
@@ -141,11 +144,11 @@ async function removeProject(projectId: number) {
 function memberName(userId: number): string {
   return workspaceMembers.value.find((m) => m.id === userId)?.display_name
     || workspaceMembers.value.find((m) => m.id === userId)?.email
-    || `用户 #${userId}`;
+    || t("teamspace.detail.unknownUser", { id: userId });
 }
 
 function projectName(projectId: number): string {
-  return projects.value.find((p) => p.id === projectId)?.name || `项目 #${projectId}`;
+  return projects.value.find((p) => p.id === projectId)?.name || t("teamspace.detail.unknownProject", { id: projectId });
 }
 
 function workloadOf(userId: number): TeamspaceMemberWorkload | undefined {
@@ -173,15 +176,15 @@ function back() {
     <div class="ts-detail">
     <!-- 头部 -->
     <div class="ts-detail__header">
-      <button class="ts-detail__back" @click="back">← 返回</button>
+      <button class="ts-detail__back" @click="back">{{ t("teamspace.detail.back") }}</button>
       <div class="ts-detail__head-main">
         <div class="ts-detail__title-row">
           <span
             class="ts-detail__dot"
             :style="{ background: teamspace?.color || 'var(--brand-500)' }"
           />
-          <h1 class="ts-detail__title">{{ teamspace?.name || "团队空间" }}</h1>
-          <AppBadge v-if="teamspace?.archived_at" variant="default">已归档</AppBadge>
+          <h1 class="ts-detail__title">{{ teamspace?.name || t("teamspace.title") }}</h1>
+          <AppBadge v-if="teamspace?.archived_at" variant="default">{{ t("teamspace.archivedBadge") }}</AppBadge>
         </div>
         <p v-if="teamspace?.description" class="ts-detail__desc">
           {{ teamspace.description }}
@@ -193,44 +196,44 @@ function back() {
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
     <AppEmptyState
       v-else-if="!teamspace"
-      title="团队空间不存在"
-      description="该团队空间可能已被删除"
+      :title="t('teamspace.detail.notFoundTitle')"
+      :description="t('teamspace.detail.notFoundDesc')"
     />
 
     <template v-else>
       <!-- 进度汇总 -->
       <section class="ts-detail__section">
-        <h2 class="ts-detail__section-title">进度汇总</h2>
+        <h2 class="ts-detail__section-title">{{ t("teamspace.detail.progressTitle") }}</h2>
         <div class="ts-detail__metrics">
           <div class="ts-detail__metric">
             <span class="ts-detail__metric-value">
               {{ progress?.member_count ?? 0 }}
             </span>
-            <span class="ts-detail__metric-label">成员</span>
+            <span class="ts-detail__metric-label">{{ t("teamspace.membersLabel") }}</span>
           </div>
           <div class="ts-detail__metric">
             <span class="ts-detail__metric-value">
               {{ progress?.project_count ?? 0 }}
             </span>
-            <span class="ts-detail__metric-label">项目</span>
+            <span class="ts-detail__metric-label">{{ t("teamspace.projectsLabel") }}</span>
           </div>
           <div class="ts-detail__metric">
             <span class="ts-detail__metric-value">
               {{ progress?.total_work_items ?? 0 }}
             </span>
-            <span class="ts-detail__metric-label">工作项</span>
+            <span class="ts-detail__metric-label">{{ t("teamspace.detail.workItems") }}</span>
           </div>
           <div class="ts-detail__metric">
             <span class="ts-detail__metric-value">
               {{ progress?.completed_work_items ?? 0 }}
             </span>
-            <span class="ts-detail__metric-label">已完成</span>
+            <span class="ts-detail__metric-label">{{ t("teamspace.detail.completed") }}</span>
           </div>
           <div class="ts-detail__metric">
             <span class="ts-detail__metric-value">
               {{ progress?.in_progress_work_items ?? 0 }}
             </span>
-            <span class="ts-detail__metric-label">进行中</span>
+            <span class="ts-detail__metric-label">{{ t("teamspace.detail.inProgress") }}</span>
           </div>
           <div class="ts-detail__metric">
             <span
@@ -239,19 +242,19 @@ function back() {
             >
               {{ progress?.overdue_work_items ?? 0 }}
             </span>
-            <span class="ts-detail__metric-label">逾期</span>
+            <span class="ts-detail__metric-label">{{ t("teamspace.overdue") }}</span>
           </div>
           <div class="ts-detail__metric">
             <span class="ts-detail__metric-value">
               {{ progress?.active_cycles ?? 0 }}
             </span>
-            <span class="ts-detail__metric-label">活跃迭代</span>
+            <span class="ts-detail__metric-label">{{ t("teamspace.detail.activeCycles") }}</span>
           </div>
           <div class="ts-detail__metric">
             <span class="ts-detail__metric-value">
               {{ Math.round(progress?.completion_rate ?? 0) }}%
             </span>
-            <span class="ts-detail__metric-label">完成率</span>
+            <span class="ts-detail__metric-label">{{ t("teamspace.completionRate") }}</span>
           </div>
         </div>
       </section>
@@ -260,15 +263,15 @@ function back() {
         <!-- 成员 -->
         <section class="ts-detail__section">
           <div class="ts-detail__section-head">
-            <h2 class="ts-detail__section-title">成员</h2>
+            <h2 class="ts-detail__section-title">{{ t("teamspace.membersLabel") }}</h2>
             <button class="ts-detail__action" @click="showAddMember = !showAddMember">
-              {{ showAddMember ? "取消" : "添加成员" }}
+              {{ showAddMember ? t("common.cancel") : t("teamspace.detail.addMemberAction") }}
             </button>
           </div>
 
           <div v-if="showAddMember" class="ts-detail__add">
             <select v-model="selectedUserId" class="ts-detail__select">
-              <option :value="0" disabled>选择成员</option>
+              <option :value="0" disabled>{{ t("teamspace.detail.selectMember") }}</option>
               <option v-for="m in availableMembers()" :key="m.id" :value="m.id">
                 {{ m.display_name || m.email }}
               </option>
@@ -278,7 +281,7 @@ function back() {
               :disabled="!selectedUserId"
               @click="addMember"
             >
-              添加
+              {{ t("teamspace.detail.addAction") }}
             </button>
           </div>
 
@@ -290,35 +293,35 @@ function back() {
             >
               <div class="ts-detail__list-item-main">
                 <span class="ts-detail__list-item-name">{{ memberName(m.user_id) }}</span>
-                <AppBadge v-if="m.role === 'lead'" variant="brand">负责人</AppBadge>
+                <AppBadge v-if="m.role === 'lead'" variant="brand">{{ t("teamspace.detail.leadBadge") }}</AppBadge>
               </div>
               <span class="ts-detail__list-item-meta">
-                {{ workloadOf(m.user_id)?.total_work_items ?? 0 }} 工作项 ·
+                {{ t("teamspace.detail.memberWorkItems", { count: workloadOf(m.user_id)?.total_work_items ?? 0 }) }} ·
                 {{ Math.round(workloadOf(m.user_id)?.completion_rate ?? 0) }}%
               </span>
               <button
                 class="ts-detail__link ts-detail__link--danger"
                 @click="removeMember(m.user_id)"
               >
-                移除
+                {{ t("teamspace.detail.removeAction") }}
               </button>
             </div>
-            <div v-if="!members.length" class="ts-detail__empty">暂无成员</div>
+            <div v-if="!members.length" class="ts-detail__empty">{{ t("teamspace.detail.emptyMembers") }}</div>
           </div>
         </section>
 
         <!-- 项目 -->
         <section class="ts-detail__section">
           <div class="ts-detail__section-head">
-            <h2 class="ts-detail__section-title">关联项目</h2>
+            <h2 class="ts-detail__section-title">{{ t("teamspace.detail.linkedProjectsTitle") }}</h2>
             <button class="ts-detail__action" @click="showAddProject = !showAddProject">
-              {{ showAddProject ? "取消" : "关联项目" }}
+              {{ showAddProject ? t("common.cancel") : t("teamspace.detail.addProjectAction") }}
             </button>
           </div>
 
           <div v-if="showAddProject" class="ts-detail__add">
             <select v-model="selectedProjectId" class="ts-detail__select">
-              <option :value="0" disabled>选择项目</option>
+              <option :value="0" disabled>{{ t("teamspace.detail.selectProject") }}</option>
               <option v-for="p in availableProjects()" :key="p.id" :value="p.id">
                 {{ p.name }}
               </option>
@@ -328,7 +331,7 @@ function back() {
               :disabled="!selectedProjectId"
               @click="addProject"
             >
-              关联
+              {{ t("teamspace.detail.linkAction") }}
             </button>
           </div>
 
@@ -345,11 +348,11 @@ function back() {
                 class="ts-detail__link ts-detail__link--danger"
                 @click="removeProject(pid)"
               >
-                解除关联
+                {{ t("teamspace.detail.unlinkAction") }}
               </button>
             </div>
             <div v-if="!linkedProjectIds.length" class="ts-detail__empty">
-              暂无关联项目
+              {{ t("teamspace.detail.emptyProjects") }}
             </div>
           </div>
         </section>

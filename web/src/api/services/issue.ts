@@ -98,6 +98,25 @@ export interface IssueActivity {
   created_at: string;
 }
 
+/** 工时汇总维度：按成员 / 按工作项 */
+export type TimeLogSummaryGroupBy = "member" | "work_item";
+
+/** 工时汇总单条结果（成员或工作项） */
+export interface TimeLogSummaryItem {
+  key: string;
+  name: string;
+  hours: number;
+  count: number;
+}
+
+/** 工时汇总响应 */
+export interface TimeLogSummary {
+  start: string;
+  end: string;
+  group_by: TimeLogSummaryGroupBy;
+  items: TimeLogSummaryItem[];
+}
+
 /** 需求/任务/缺陷工时记录（分钟粒度） */
 export interface TimeLog {
   id: number;
@@ -428,6 +447,16 @@ export const issueApi = {
     wrap<TimeLog>(http.patch(`/workspaces/${wsId}/projects/${projectId}/issues/${issueId}/time-logs/${logId}`, input)),
   deleteTimeLog: (wsId: number, projectId: number, issueId: number, logId: number) =>
     wrap<void>(http.delete(`/workspaces/${wsId}/projects/${projectId}/issues/${issueId}/time-logs/${logId}`)),
+
+  // --- 工时汇总报表 ---
+  getTimeLogSummary: (
+    wsId: number,
+    projectId: number,
+    query: { start?: string; end?: string; group_by?: TimeLogSummaryGroupBy; project_id?: number },
+  ) =>
+    wrap<TimeLogSummary>(
+      http.get(`/workspaces/${wsId}/projects/${projectId}/time-logs/summary`, { params: query }),
+    ),
 
   // --- 关联关系 ---
   listRelations: (wsId: number, projectId: number, issueId: number) =>

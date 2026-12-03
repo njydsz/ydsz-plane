@@ -10,8 +10,6 @@ import { useRoute } from "vue-router";
 
 import {
   DATA_JOB_STATUS_COLORS,
-  DATA_JOB_STATUS_LABELS,
-  DATA_JOB_TYPE_LABELS,
   dataJobApi,
   type CreateDataJobInput,
   type DataJob,
@@ -20,8 +18,10 @@ import {
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
 
@@ -50,6 +50,23 @@ const filteredJobs = computed(() => {
   return jobs.value.filter((j) => j.status === filterStatus.value);
 });
 
+/** 状态 / 类型展示标签（由原常量映射为 i18n 文案） */
+const jobStatusLabels = computed<Record<DataJobStatus, string>>(() => ({
+  pending: t("dataJob.status.pending"),
+  running: t("dataJob.status.running"),
+  success: t("dataJob.status.success"),
+  failed: t("dataJob.status.failed"),
+  cancelled: t("dataJob.status.cancelled"),
+}));
+
+const jobTypeLabels = computed<Record<string, string>>(() => ({
+  import: t("dataJob.type.import"),
+  export: t("dataJob.type.export"),
+  sync: t("dataJob.type.sync"),
+  report: t("dataJob.type.report"),
+  reindex: t("dataJob.type.reindex"),
+}));
+
 async function load() {
   if (!workspaceId.value) {
     loading.value = false;
@@ -63,7 +80,7 @@ async function load() {
     jobs.value = await dataJobApi.list(workspaceId.value, { limit: 200, ...params });
     startAutoRefresh();
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("dataJob.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -93,17 +110,17 @@ async function openCreateModal() {
 async function submitCreate() {
   const f = createForm.value;
   if (!f.name.trim()) {
-    toast.error("请填写任务名称");
+    toast.error(t("dataJob.nameRequired"));
     return;
   }
   saving.value = true;
   try {
     await dataJobApi.create(workspaceId.value, f);
     showCreateModal.value = false;
-    toast.success("任务已创建");
+    toast.success(t("dataJob.created"));
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "创建失败");
+    toast.error(err instanceof Error ? err.message : t("dataJob.createFailed"));
   } finally {
     saving.value = false;
   }
@@ -112,54 +129,64 @@ async function submitCreate() {
 async function markRunning(job: DataJob) {
   try {
     await dataJobApi.markRunning(workspaceId.value, job.id);
-    toast.success("任务已开始执行");
+    toast.success(t("dataJob.started"));
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "操作失败");
+    toast.error(err instanceof Error ? err.message : t("dataJob.actionFailed"));
   }
 }
 
 async function markSuccess(job: DataJob) {
   try {
     await dataJobApi.markSuccess(workspaceId.value, job.id);
-    toast.success("任务已标记成功");
+    toast.success(t("dataJob.markedSuccess"));
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "操作失败");
+    toast.error(err instanceof Error ? err.message : t("dataJob.actionFailed"));
   }
 }
 
 async function markFailed(job: DataJob) {
-  const message = prompt("请输入失败原因：");
+  const message = prompt(t("dataJob.failureReasonPrompt"));
   if (!message) return;
   try {
     await dataJobApi.markFailed(workspaceId.value, job.id, message);
-    toast.success("任务已标记失败");
+    toast.success(t("dataJob.markedFailed"));
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "操作失败");
+    toast.error(err instanceof Error ? err.message : t("dataJob.actionFailed"));
   }
 }
 
 async function cancelJob(job: DataJob) {
-  if (!await confirm({ title: "取消任务", message: `确定取消任务「${job.name}」？`, confirmText: "取消", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("dataJob.cancelTitle"),
+    message: t("dataJob.cancelMessage", { name: job.name }),
+    confirmText: t("common.cancel"),
+    variant: "danger",
+  })) return;
   try {
     await dataJobApi.cancel(workspaceId.value, job.id);
-    toast.success("任务已取消");
+    toast.success(t("dataJob.canceled"));
     await load();
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "操作失败");
+    toast.error(err instanceof Error ? err.message : t("dataJob.actionFailed"));
   }
 }
 
 async function removeJob(job: DataJob) {
-  if (!await confirm({ title: "删除任务", message: `确定删除任务「${job.name}」？`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("dataJob.deleteTitle"),
+    message: t("dataJob.deleteMessage", { name: job.name }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await dataJobApi.remove(workspaceId.value, job.id);
     jobs.value = jobs.value.filter((j) => j.id !== job.id);
-    toast.success("任务已删除");
+    toast.success(t("dataJob.deleted"));
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "操作失败");
+    toast.error(err instanceof Error ? err.message : t("dataJob.actionFailed"));
   }
 }
 
@@ -180,17 +207,17 @@ onUnmounted(stopAutoRefresh);
   <div class="space-y-6">
     <header class="flex items-center justify-between">
       <div>
-        <h1 class="text-2xl font-bold tracking-tight">数据任务</h1>
+        <h1 class="text-2xl font-bold tracking-tight">{{ t("dataJob.title") }}</h1>
         <p class="mt-1 text-sm text-[var(--text-secondary)]">
-          监控异步作业（导入 / 导出 / 同步 / 报表）的执行进度与状态
+          {{ t("dataJob.subtitle") }}
           <span v-if="hasActiveJobs" class="ml-2 inline-flex items-center gap-1 text-[var(--brand-600)]">
             <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--brand-500)]" />
-            实时刷新中
+            {{ t("dataJob.liveRefreshing") }}
           </span>
         </p>
       </div>
       <button class="rounded-md bg-[var(--brand-500)] px-3 py-1.5 text-sm text-white hover:opacity-90" @click="openCreateModal">
-        + 新建任务
+        {{ t("dataJob.newTask") }}
       </button>
     </header>
 
@@ -200,10 +227,10 @@ onUnmounted(stopAutoRefresh);
         :class="['rounded-md border px-3 py-1 text-xs', filterStatus === '' ? 'border-[var(--brand-500)] bg-[var(--surface-2)]' : 'border-[var(--border-subtle)]']"
         @click="filterStatus = ''; load()"
       >
-        全部
+        {{ t("common.all") }}
       </button>
       <button
-        v-for="(label, status) in DATA_JOB_STATUS_LABELS"
+        v-for="(label, status) in jobStatusLabels"
         :key="status"
         :class="['rounded-md border px-3 py-1 text-xs', filterStatus === status ? 'border-[var(--brand-500)] bg-[var(--surface-2)]' : 'border-[var(--border-subtle)]']"
         @click="filterStatus = status; load()"
@@ -214,18 +241,18 @@ onUnmounted(stopAutoRefresh);
 
     <AppSkeleton v-if="loading" variant="table" :rows="4" />
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
-    <AppEmptyState v-else-if="filteredJobs.length === 0" title="暂无数据任务" description="点击右上角「新建任务」创建一个异步作业" />
+    <AppEmptyState v-else-if="filteredJobs.length === 0" :title="t('dataJob.emptyTitle')" :description="t('dataJob.emptyDesc')" />
 
     <div v-else class="overflow-hidden rounded-lg border border-[var(--border-subtle)]">
       <table class="w-full text-sm">
         <thead class="bg-[var(--surface-2)] text-xs uppercase tracking-wider text-[var(--text-tertiary)]">
           <tr>
-            <th class="px-4 py-2.5 text-left font-medium">任务</th>
-            <th class="px-4 py-2.5 text-left font-medium">类型</th>
-            <th class="px-4 py-2.5 text-left font-medium">进度</th>
-            <th class="px-4 py-2.5 text-left font-medium">状态</th>
-            <th class="px-4 py-2.5 text-left font-medium">耗时</th>
-            <th class="px-4 py-2.5 text-right font-medium">操作</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("dataJob.colTask") }}</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("dataJob.colType") }}</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("dataJob.colProgress") }}</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("dataJob.colStatus") }}</th>
+            <th class="px-4 py-2.5 text-left font-medium">{{ t("dataJob.colDuration") }}</th>
+            <th class="px-4 py-2.5 text-right font-medium">{{ t("common.actions") }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-[var(--border-subtle)]">
@@ -237,7 +264,7 @@ onUnmounted(stopAutoRefresh);
               </div>
             </td>
             <td class="px-4 py-3 text-[var(--text-secondary)]">
-              {{ DATA_JOB_TYPE_LABELS[job.job_type] ?? job.job_type }}
+              {{ jobTypeLabels[job.job_type] ?? job.job_type }}
             </td>
             <td class="px-4 py-3">
               <div class="flex items-center gap-2">
@@ -260,7 +287,7 @@ onUnmounted(stopAutoRefresh);
                 class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium"
                 :style="{ color: DATA_JOB_STATUS_COLORS[job.status], backgroundColor: DATA_JOB_STATUS_COLORS[job.status] + '1a' }"
               >
-                {{ DATA_JOB_STATUS_LABELS[job.status] ?? job.status }}
+                {{ jobStatusLabels[job.status] ?? job.status }}
               </span>
             </td>
             <td class="px-4 py-3 text-xs tabular-nums text-[var(--text-secondary)]">
@@ -273,34 +300,34 @@ onUnmounted(stopAutoRefresh);
                   class="text-xs text-[var(--brand-600)] hover:underline"
                   @click="markRunning(job)"
                 >
-                  开始
+                  {{ t("dataJob.start") }}
                 </button>
                 <button
                   v-if="job.status === 'running'"
                   class="text-xs text-[var(--success-500)] hover:underline"
                   @click="markSuccess(job)"
                 >
-                  成功
+                  {{ t("dataJob.markSuccess") }}
                 </button>
                 <button
                   v-if="job.status === 'running'"
                   class="text-xs text-[var(--danger)] hover:underline"
                   @click="markFailed(job)"
                 >
-                  失败
+                  {{ t("dataJob.markFailed") }}
                 </button>
                 <button
                   v-if="job.status === 'pending' || job.status === 'running'"
                   class="text-xs text-[var(--text-tertiary)] hover:underline"
                   @click="cancelJob(job)"
                 >
-                  取消
+                  {{ t("common.cancel") }}
                 </button>
                 <button
                   class="text-xs text-[var(--text-tertiary)] hover:underline"
                   @click="removeJob(job)"
                 >
-                  删除
+                  {{ t("common.delete") }}
                 </button>
               </div>
             </td>
@@ -312,37 +339,37 @@ onUnmounted(stopAutoRefresh);
     <!-- 新建任务弹窗 -->
     <div v-if="showCreateModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6" @click.self="showCreateModal = false">
       <div class="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-xl">
-        <h2 class="m-0 border-b border-[var(--border-subtle)] px-5 py-4 text-base font-semibold">新建数据任务</h2>
+        <h2 class="m-0 border-b border-[var(--border-subtle)] px-5 py-4 text-base font-semibold">{{ t("dataJob.newTaskTitle") }}</h2>
         <div class="space-y-3 px-5 py-4">
           <label class="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
-            <span>任务名称 *</span>
+            <span>{{ t("dataJob.taskName") }}</span>
             <input
               v-model="createForm.name"
               type="text"
-              placeholder="如：导出 Q4 需求清单"
+              :placeholder="t('dataJob.taskNamePlaceholder')"
               class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]"
             />
           </label>
           <label class="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
-            <span>任务类型</span>
+            <span>{{ t("dataJob.taskType") }}</span>
             <select
               v-model="createForm.job_type"
               class="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-1)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]"
             >
-              <option v-for="(label, key) in DATA_JOB_TYPE_LABELS" :key="key" :value="key">{{ label }}</option>
+              <option v-for="(label, key) in jobTypeLabels" :key="key" :value="key">{{ label }}</option>
             </select>
           </label>
         </div>
         <div class="flex justify-end gap-2 border-t border-[var(--border-subtle)] px-5 py-3">
           <button class="rounded-md border border-[var(--border-subtle)] px-3 py-1.5 text-sm hover:bg-[var(--surface-2)]" @click="showCreateModal = false">
-            取消
+            {{ t("common.cancel") }}
           </button>
           <button
             class="rounded-md bg-[var(--brand-500)] px-3 py-1.5 text-sm text-white disabled:opacity-50"
             :disabled="saving"
             @click="submitCreate"
           >
-            {{ saving ? "创建中…" : "创建" }}
+            {{ saving ? t("dataJob.creating") : t("common.create") }}
           </button>
         </div>
       </div>

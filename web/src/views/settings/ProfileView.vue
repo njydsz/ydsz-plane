@@ -1,9 +1,9 @@
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight">个人资料</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("view.profile.title") }}</h1>
       <p class="text-sm text-muted-foreground mt-1">
-        您的个人资料信息。这些信息将显示在系统各处。
+        {{ t("view.profile.desc") }}
       </p>
     </div>
 
@@ -18,14 +18,14 @@
         </div>
       </div>
       <div v-if="workspace" class="text-sm">
-        <span class="text-muted-foreground">当前工作空间：</span>
+        <span class="text-muted-foreground">{{ t("view.profile.currentWorkspace") }}</span>
         <span class="font-medium">{{ workspace }}</span>
       </div>
     </div>
 
     <div class="rounded-lg border p-4">
       <p class="text-sm text-muted-foreground">
-        资料编辑功能即将上线。
+        {{ t("view.profile.editPending") }}
       </p>
     </div>
   </div>
@@ -33,6 +33,10 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const displayName = ref("");
 const email = ref("");

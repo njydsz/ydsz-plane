@@ -5,8 +5,11 @@
  * 数据由组件自行从 metricsApi.getDORA 拉取（与 MetricsView 共用同一后端接口），
  * 展示部署频率 / 变更前置时间 / 变更失败率 / 故障恢复时间 四个指标数字与效能等级。
  */
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { metricsApi, type DORAResult } from "@/api/services/metrics";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const props = defineProps<{
   wsId?: number;
@@ -24,12 +27,12 @@ const levelVariant: Record<string, string> = {
   medium: "dora-level--medium",
   low: "dora-level--low",
 };
-const levelLabels: Record<string, string> = {
-  elite: "精英",
-  high: "高",
-  medium: "中",
-  low: "低",
-};
+const levelLabels = computed<Record<string, string>>(() => ({
+  elite: t("dashboard.widget.dora.level.elite"),
+  high: t("dashboard.widget.dora.level.high"),
+  medium: t("dashboard.widget.dora.level.medium"),
+  low: t("dashboard.widget.dora.level.low"),
+}));
 
 async function load() {
   if (!props.wsId || !props.projectId) {
@@ -41,7 +44,7 @@ async function load() {
   try {
     dora.value = await metricsApi.getDORA(props.wsId, props.projectId);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("common.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -56,35 +59,35 @@ onMounted(load);
 
 <template>
   <div class="dora-widget">
-    <div v-if="loading" class="dora-widget__hint">加载中...</div>
+    <div v-if="loading" class="dora-widget__hint">{{ t("common.loading") }}</div>
     <div v-else-if="error" class="dora-widget__hint dora-widget__hint--error">{{ error }}</div>
     <template v-else-if="dora">
       <div class="dora-widget__level">
-        <span class="dora-widget__level-label">效能等级</span>
+        <span class="dora-widget__level-label">{{ t("dashboard.widget.dora.levelLabel") }}</span>
         <span class="dora-level" :class="levelVariant[dora.performance_level] ?? levelVariant.low">
           {{ levelLabels[dora.performance_level] ?? dora.performance_level }}
         </span>
       </div>
       <div class="dora-widget__grid">
         <div class="dora-stat">
-          <span class="dora-stat__label">部署频率</span>
-          <span class="dora-stat__value">{{ fmt(dora.deployment_freq_per_day) }}<small>次/天</small></span>
+          <span class="dora-stat__label">{{ t("dashboard.widget.dora.deploymentFreq") }}</span>
+          <span class="dora-stat__value">{{ fmt(dora.deployment_freq_per_day) }}<small>{{ t("dashboard.widget.dora.freqUnit") }}</small></span>
         </div>
         <div class="dora-stat">
-          <span class="dora-stat__label">变更前置时间</span>
-          <span class="dora-stat__value">{{ fmt(dora.lead_time_for_changes_hours) }}<small>h</small></span>
+          <span class="dora-stat__label">{{ t("dashboard.widget.dora.leadTime") }}</span>
+          <span class="dora-stat__value">{{ fmt(dora.lead_time_for_changes_hours) }}<small>{{ t("dashboard.widget.dora.hourUnit") }}</small></span>
         </div>
         <div class="dora-stat">
-          <span class="dora-stat__label">变更失败率</span>
-          <span class="dora-stat__value">{{ (dora.change_failure_rate * 100).toFixed(1) }}<small>%</small></span>
+          <span class="dora-stat__label">{{ t("dashboard.widget.dora.failureRate") }}</span>
+          <span class="dora-stat__value">{{ (dora.change_failure_rate * 100).toFixed(1) }}<small>{{ t("dashboard.widget.dora.percentUnit") }}</small></span>
         </div>
         <div class="dora-stat">
-          <span class="dora-stat__label">故障恢复时间</span>
-          <span class="dora-stat__value">{{ fmt(dora.mttr_hours) }}<small>h</small></span>
+          <span class="dora-stat__label">{{ t("dashboard.widget.dora.mttr") }}</span>
+          <span class="dora-stat__value">{{ fmt(dora.mttr_hours) }}<small>{{ t("dashboard.widget.dora.hourUnit") }}</small></span>
         </div>
       </div>
     </template>
-    <div v-else class="dora-widget__hint">暂无 DORA 数据</div>
+    <div v-else class="dora-widget__hint">{{ t("dashboard.widget.dora.empty") }}</div>
   </div>
 </template>
 

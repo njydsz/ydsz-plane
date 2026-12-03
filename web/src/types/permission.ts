@@ -157,6 +157,9 @@ export const PROJECT_MENU: MenuItem[] = [
   { name: 'project-dashboard', path: 'dashboard', titleKey: 'menu.dashboard', icon: 'LayoutDashboard', permissions: ['project:read'] },
   { name: 'project-work-item-types', path: 'work-item-types', titleKey: 'menu.workItemTypes', icon: 'Shapes', permissions: ['project:update'], minLevel: 40 },
   { name: 'project-recurring-rules', path: 'recurring-rules', titleKey: 'menu.recurringRules', icon: 'Repeat', permissions: ['project:update'], minLevel: 40 },
+  { name: 'project-test-cases', path: 'test-cases', titleKey: 'menu.testCases', icon: 'ListChecks', permissions: ['project:update'], minLevel: 40 },
+  { name: 'project-test-runs', path: 'test-runs', titleKey: 'menu.testRuns', icon: 'Play', permissions: ['project:update'], minLevel: 40 },
+  { name: 'project-timesheet', path: 'timesheet', titleKey: 'menu.timesheet', icon: 'Clock', permissions: ['issue:read'] },
   { name: 'project-milestones', path: 'milestones', titleKey: 'menu.milestones', icon: 'Milestone', permissions: ['project:update'], minLevel: 40 },
   { name: 'project-imports', path: 'imports', titleKey: 'menu.imports', icon: 'Upload', permissions: ['project:update'], minLevel: 40 },
 ]

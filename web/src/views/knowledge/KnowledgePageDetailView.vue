@@ -26,8 +26,10 @@ import { renderMarkdown } from "@/lib/markdown";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 
 /* ===== Props / Emit ===== */
 const props = defineProps<{
@@ -53,7 +55,7 @@ const saving = ref(false);
 const previewMode = ref(false);
 
 const editor = useEditor({
-  extensions: completeExtensions("使用 Markdown 撰写文档..."),
+  extensions: completeExtensions(t("knowledge.editorPlaceholder")),
   content: editorMd.value,
   editable: true,
   editorProps: {
@@ -84,11 +86,11 @@ onBeforeUnmount(() => {
 });
 
 /* ===== 状态 ===== */
-const statusLabels: Record<PageStatus, string> = {
-  draft: "草稿",
-  published: "已发布",
-  archived: "已归档",
-};
+const statusLabels = computed<Record<PageStatus, string>>(() => ({
+  draft: t("knowledge.status.draft"),
+  published: t("knowledge.status.published"),
+  archived: t("knowledge.status.archived"),
+}));
 
 /* ===== 保存 ===== */
 async function savePage() {
@@ -104,11 +106,11 @@ async function savePage() {
       },
     );
     dirty.value = false;
-    toast.success("保存成功，版本 v" + updated.version);
+    toast.success(t("knowledge.saveSuccessVersion", { version: updated.version }));
     emit("saved", updated);
     await loadVersions();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "保存失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.saveFailed"));
   } finally {
     saving.value = false;
   }
@@ -118,21 +120,32 @@ async function savePage() {
 async function changeStatus(status: PageStatus) {
   if (props.page.status === status) return;
   const confirms: Partial<Record<PageStatus, { title: string; message: string }>> = {
-    published: { title: "发布文档", message: `确定发布文档「${props.page.title}」？` },
-    archived: { title: "归档文档", message: `确定归档文档「${props.page.title}」？归档后仅可浏览。` },
-    draft: { title: "转为草稿", message: `确定将文档「${props.page.title}」转为草稿？` },
+    published: {
+      title: t("knowledge.confirmPublishTitle"),
+      message: t("knowledge.confirmPublishMessage", { title: props.page.title }),
+    },
+    archived: {
+      title: t("knowledge.confirmArchiveTitle"),
+      message: t("knowledge.confirmArchiveMessage", { title: props.page.title }),
+    },
+    draft: {
+      title: t("knowledge.confirmDraftTitle"),
+      message: t("knowledge.confirmDraftMessage", { title: props.page.title }),
+    },
   };
   const action = confirms[status];
-  if (action && !await confirm({ ...action, confirmText: "确定" })) return;
+  if (action && !await confirm({ ...action, confirmText: t("common.confirm") })) return;
   try {
     const updated = await knowledgeApi.updatePage(
       props.workspaceId, props.spaceId, props.page.id,
       { status, version: props.page.version },
     );
     emit("saved", updated);
-    toast.success("状态已更新为「" + statusLabels[status] + "」");
+    toast.success(
+      t("knowledge.statusUpdated", { label: statusLabels.value[status] }),
+    );
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "状态更新失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.statusUpdateFailed"));
   }
 }
 
@@ -234,7 +247,12 @@ function exitVersionPreview() {
 }
 
 async function revertToVersion(v: KnowledgePageVersion) {
-  if (!await confirm({ title: "回滚版本", message: `确定回滚到版本 v${v.version}？当前未保存的更改将丢失。`, confirmText: "回滚", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("knowledge.revertConfirmTitle"),
+    message: t("knowledge.revertConfirmMessage", { version: v.version }),
+    confirmText: t("knowledge.revertAction"),
+    variant: "danger",
+  })) return;
   try {
     const updated = await knowledgeApi.revertVersion(
       props.workspaceId, props.spaceId, props.page.id, v.version,
@@ -246,10 +264,10 @@ async function revertToVersion(v: KnowledgePageVersion) {
     dirty.value = false;
     exitVersionPreview();
     emit("saved", updated);
-    toast.success(`已回滚到版本 v${v.version}`);
+    toast.success(t("knowledge.revertedVersion", { version: v.version }));
     await loadVersions();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "回滚失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.revertFailed"));
   }
 }
 
@@ -309,23 +327,28 @@ async function addRelation(issueId: number) {
     relationSearch.value = "";
     relationResults.value = [];
     relationSearchOpen.value = false;
-    toast.success("关联已添加");
+    toast.success(t("knowledge.linkAdded"));
     await loadRelations();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "添加关联失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.addLinkFailed"));
   } finally {
     addingRelation.value = false;
   }
 }
 
 async function removeRelation(rel: KnowledgePageRelation) {
-  if (!await confirm({ title: "删除关联", message: "确定删除该关联？", confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("knowledge.removeLinkTitle"),
+    message: t("knowledge.removeLinkMessage"),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await knowledgeApi.removeRelation(props.workspaceId, props.spaceId, props.page.id, rel.id);
     relations.value = relations.value.filter((r) => r.id !== rel.id);
-    toast.success("关联已删除");
+    toast.success(t("knowledge.linkRemoved"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除关联失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.removeLinkFailed"));
   }
 }
 
@@ -376,7 +399,7 @@ defineExpose({
           :class="`status-badge--${page.status}`"
         >{{ statusLabels[page.status] }}</span>
         <span class="kpage__version">v{{ page.version }}</span>
-        <span v-if="dirty" class="kpage__dirty-dot" title="未保存">*</span>
+        <span v-if="dirty" class="kpage__dirty-dot" :title="t('knowledge.unsaved')">*</span>
       </div>
     </header>
 
@@ -389,7 +412,7 @@ defineExpose({
           variant="secondary"
           @click="changeStatus('published')"
         >
-发布
+{{ t("knowledge.publish") }}
 </AppButton>
         <AppButton
           v-if="page.status !== 'draft'"
@@ -397,7 +420,7 @@ defineExpose({
           variant="secondary"
           @click="changeStatus('draft')"
         >
-转为草稿
+{{ t("knowledge.toDraft") }}
 </AppButton>
         <AppButton
           v-if="page.status !== 'archived'"
@@ -405,7 +428,7 @@ defineExpose({
           variant="secondary"
           @click="changeStatus('archived')"
         >
-归档
+{{ t("knowledge.archive") }}
 </AppButton>
         <AppButton
           v-if="page.status === 'archived'"
@@ -413,18 +436,18 @@ defineExpose({
           variant="secondary"
           @click="changeStatus('published')"
         >
-重新发布
+{{ t("knowledge.republish") }}
 </AppButton>
       </div>
       <div class="kpage__actions">
-        <span v-if="saving" class="kpage__saving">保存中...</span>
+        <span v-if="saving" class="kpage__saving">{{ t("knowledge.saving") }}</span>
         <AppButton
           size="sm"
           :loading="saving"
           :disabled="saving || !dirty"
           @click="savePage"
         >
-{{ saving ? "保存中..." : "保存" }}
+{{ saving ? t("knowledge.saving") : t("knowledge.save") }}
 </AppButton>
       </div>
     </div>
@@ -435,63 +458,63 @@ defineExpose({
       <div v-if="!previewMode && editor" class="km-toolbar">
         <button
           class="km-toolbar__btn"
-          title="粗体"
+          title="{{ t('richEditor.toolbar.bold') }}"
           @click="editor.chain().focus().toggleBold().run()"
         >
 <strong>B</strong>
 </button>
         <button
           class="km-toolbar__btn"
-          title="斜体"
+          title="{{ t('richEditor.toolbar.italic') }}"
           @click="editor.chain().focus().toggleItalic().run()"
         >
 <em>I</em>
 </button>
         <button
           class="km-toolbar__btn"
-          title="标题 2"
+          title="{{ t('richEditor.toolbar.heading2') }}"
           @click="editor.chain().focus().toggleHeading({ level: 2 }).run()"
         >
 H2
 </button>
         <button
           class="km-toolbar__btn"
-          title="标题 3"
+          title="{{ t('richEditor.toolbar.heading3') }}"
           @click="editor.chain().focus().toggleHeading({ level: 3 }).run()"
         >
 H3
 </button>
         <button
           class="km-toolbar__btn"
-          title="无序列表"
+          title="{{ t('richEditor.toolbar.bulletList') }}"
           @click="editor.chain().focus().toggleBulletList().run()"
         >
 •≡
 </button>
         <button
           class="km-toolbar__btn"
-          title="有序列表"
+          title="{{ t('richEditor.toolbar.orderedList') }}"
           @click="editor.chain().focus().toggleOrderedList().run()"
         >
 1≡
 </button>
         <button
           class="km-toolbar__btn"
-          title="任务列表"
+          title="{{ t('richEditor.toolbar.taskList') }}"
           @click="editor.chain().focus().toggleTaskList().run()"
         >
 ☑
 </button>
         <button
           class="km-toolbar__btn"
-          title="代码块"
+          title="{{ t('richEditor.toolbar.codeBlock') }}"
           @click="editor.chain().focus().toggleCodeBlock().run()"
         >
 &lt;/&gt;
 </button>
         <button
           class="km-toolbar__btn"
-          title="引用"
+          title="{{ t('richEditor.toolbar.blockquote') }}"
           @click="editor.chain().focus().toggleBlockquote().run()"
         >
 ❝
@@ -501,12 +524,12 @@ H3
       <!-- 预览模式标题栏 -->
       <div v-if="previewMode" class="km-preview-bar">
         <span v-if="viewingVersion">
-          查看版本 v{{ viewingVersion.version }}
+          {{ t("knowledge.viewingVersion", { version: viewingVersion.version }) }}
           <template v-if="viewingVersion.change_summary"> · {{ viewingVersion.change_summary }}</template></span></div></div></div></template>
           · {{ fmtTime(viewingVersion.created_at) }}
         </span>
-        <span v-else>预览模式</span>
-        <AppButton size="sm" variant="secondary" @click="exitVersionPreview">返回编辑</AppButton>
+        <span v-else>{{ t("knowledge.previewMode") }}</span>
+        <AppButton size="sm" variant="secondary" @click="exitVersionPreview">{{ t("knowledge.backToEdit") }}</AppButton>
       </div>
 
       <!-- 编辑区 / 预览区 -->
@@ -544,14 +567,14 @@ H3
           :class="{ 'kpage__tab--active': activeTab === 'history' }"
           @click="activeTab = 'history'"
         >
-历史版本
+          {{ t("knowledge.versionHistory") }}
 </button>
         <button
           class="kpage__tab"
           :class="{ 'kpage__tab--active': activeTab === 'relations' }"
           @click="activeTab = 'relations'"
         >
-关联需求/任务/缺陷
+          {{ t("knowledge.linkIssue") }}
 </button>
       </div>
 
@@ -559,12 +582,12 @@ H3
       <div v-if="activeTab === 'history'" class="kpage__tab-content">
         <!-- 版本对比选择提示 -->
         <div v-if="diffSourceVer || diffTargetVer" class="diff-hint">
-          <span>已选择: {{ diffSourceVer ? `v${diffSourceVer.version}` : "?" }} → {{ diffTargetVer ? `v${diffTargetVer.version}` : "?" }}</span>
-          <AppButton size="sm" :disabled="!diffSourceVer || !diffTargetVer" @click="startDiff">对比</AppButton>
-          <AppButton size="sm" variant="ghost" @click="exitDiff">取消</AppButton>
+          <span>{{ t("knowledge.diffSelected", { source: diffSourceVer ? `v${diffSourceVer.version}` : "?", target: diffTargetVer ? `v${diffTargetVer.version}` : "?" }) }}</span>
+          <AppButton size="sm" :disabled="!diffSourceVer || !diffTargetVer" @click="startDiff">{{ t("knowledge.compare") }}</AppButton>
+          <AppButton size="sm" variant="ghost" @click="exitDiff">{{ t("common.cancel") }}</AppButton>
         </div>
-        <div v-if="versionsLoading" class="text-muted">加载中...</div>
-        <div v-else-if="versions.length === 0" class="text-muted">暂无历史版本</div>
+        <div v-if="versionsLoading" class="text-muted">{{ t("common.loading") }}</div>
+        <div v-else-if="versions.length === 0" class="text-muted">{{ t("knowledge.versionEmpty") }}</div>
         <div v-else class="versions-list">
           <div
             v-for="v in versions"
@@ -579,14 +602,14 @@ H3
             <span class="version-item__number">v{{ v.version }}</span>
             <span class="version-item__time">{{ fmtTime(v.created_at) }}</span>
             <span class="version-item__summary">{{ v.change_summary || "—" }}</span>
-            <AppButton size="sm" variant="ghost" @click="viewVersion(v)">查看</AppButton>
-            <AppButton size="sm" variant="ghost" @click="selectForDiff(v)">对比</AppButton>
+            <AppButton size="sm" variant="ghost" @click="viewVersion(v)">{{ t("knowledge.view") }}</AppButton>
+            <AppButton size="sm" variant="ghost" @click="selectForDiff(v)">{{ t("knowledge.compare") }}</AppButton>
             <AppButton
               size="sm"
               variant="ghost"
               @click="revertToVersion(v)"
             >
-回滚
+{{ t("knowledge.revertAction") }}
 </AppButton>
           </div>
         </div>
@@ -597,7 +620,7 @@ H3
         <div v-if="showDiffView" class="diff-modal" @click.self="exitDiff">
           <div class="diff-modal__panel">
             <div class="diff-modal__header">
-              <h3>版本对比</h3>
+              <h3>{{ t("knowledge.diffTitle") }}</h3>
               <span class="diff-modal__versions">
                 <span class="diff-modal__old">v{{ diffSourceVer?.version }}</span>
                 →
@@ -630,7 +653,7 @@ H3
             v-model="relationSearch"
             type="text"
             class="form-input"
-            placeholder="搜索需求/任务/缺陷关键字"
+            placeholder="{{ t('knowledge.searchIssuePlaceholder') }}"
             @input="searchIssues"
             @focus="relationSearchOpen = true"
           />
@@ -659,11 +682,11 @@ H3
         </div>
 
         <!-- 已关联列表 -->
-        <div v-if="relationsLoading" class="text-muted" style="margin-top: 8px">加载中...</div>
-        <div v-else-if="relations.length === 0" class="text-muted" style="margin-top: 8px">暂无关联</div>
+        <div v-if="relationsLoading" class="text-muted" style="margin-top: 8px">{{ t("common.loading") }}</div>
+        <div v-else-if="relations.length === 0" class="text-muted" style="margin-top: 8px">{{ t("knowledge.relationsEmpty") }}</div>
         <div v-else class="rel-list">
           <div v-for="rel in relations" :key="rel.id" class="rel-item">
-            <span class="rel-item__type">需求/任务/缺陷 #{{ rel.issue_id }}</span>
+            <span class="rel-item__type">{{ t("knowledge.issueRef", { id: rel.issue_id }) }}</span>
             <AppButton size="sm" variant="ghost" class="rel-item__remove" @click="removeRelation(rel)"><DynamicIcon name="X" :size="14" /></AppButton>
           </div>
         </div>

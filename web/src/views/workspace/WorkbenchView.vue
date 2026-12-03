@@ -13,6 +13,9 @@ import {
   type EfficiencyReport,
 } from "@/api/services/workbench";
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 const router = useRouter();
@@ -39,7 +42,7 @@ async function load() {
     summary.value = s;
     efficiency.value = e;
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("workbench.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -70,20 +73,23 @@ function openRecentItem(r: { item_type: string; item_id: number }) {
 
 function typeLabel(code?: string): string {
   const map: Record<string, string> = {
-    epic: "史诗", requirement: "需求", task: "任务", defect: "缺陷",
+    epic: t("workbench.typeEpic"),
+    requirement: t("issue.typeRequirement"),
+    task: t("issue.typeTask"),
+    defect: t("issue.typeDefect"),
   };
   return map[code ?? ""] ?? code ?? "";
 }
 
 /** 分桶渲染配置：key → 标题（排除 total 计数） */
 type BucketKey = Exclude<keyof WorkbenchSummary["my_issues"], "total">;
-const BUCKETS: { key: BucketKey; label: string }[] = [
-  { key: "overdue", label: "已逾期" },
-  { key: "today", label: "今天到期" },
-  { key: "upcoming", label: "即将到期" },
-  { key: "in_progress", label: "进行中" },
-  { key: "backlog", label: "待办" },
-];
+const BUCKETS = computed<Array<{ key: BucketKey; label: string }>>(() => [
+  { key: "overdue", label: t("workbench.overdue") },
+  { key: "today", label: t("workbench.todayDue") },
+  { key: "upcoming", label: t("workbench.upcoming") },
+  { key: "in_progress", label: t("workbench.inProgress") },
+  { key: "backlog", label: t("workbench.todo") },
+]);
 
 onMounted(load);
 </script>
@@ -91,13 +97,13 @@ onMounted(load);
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">工作台</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("workbench.title") }}</h1>
       <button
         v-if="summary"
         class="text-sm text-[var(--brand-600)] hover:underline"
         @click="load"
       >
-        刷新
+        {{ t("workbench.refresh") }}
       </button>
     </div>
 
@@ -112,33 +118,33 @@ onMounted(load);
     <!-- 空态 -->
     <AppEmptyState
       v-else-if="!workspaceId || !summary"
-      title="暂无数据"
-      description="请选择工作空间后查看工作台。"
+      :title="t('workbench.emptyTitle')"
+      :description="t('workbench.emptyDesc')"
     />
 
     <template v-else>
       <!-- 顶部统计卡片 -->
       <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div class="rounded-lg border border-[var(--border-subtle)] p-4">
-          <div class="text-xs text-[var(--text-tertiary)]">我的需求/任务/缺陷</div>
+          <div class="text-xs text-[var(--text-tertiary)]">{{ t("workbench.myIssuesTotal") }}</div>
           <div class="mt-1 text-2xl font-bold text-[var(--text-primary)]">
             {{ summary.my_issues.total }}
           </div>
         </div>
         <div class="rounded-lg border border-[var(--border-subtle)] p-4">
-          <div class="text-xs text-[var(--text-tertiary)]">已逾期</div>
+          <div class="text-xs text-[var(--text-tertiary)]">{{ t("workbench.overdue") }}</div>
           <div class="mt-1 text-2xl font-bold text-[var(--danger)]">
             {{ summary.overdue_count }}
           </div>
         </div>
         <div class="rounded-lg border border-[var(--border-subtle)] p-4">
-          <div class="text-xs text-[var(--text-tertiary)]">被阻塞</div>
+          <div class="text-xs text-[var(--text-tertiary)]">{{ t("workbench.blocked") }}</div>
           <div class="mt-1 text-2xl font-bold text-[var(--warning)]">
             {{ summary.blocked_count }}
           </div>
         </div>
         <div class="rounded-lg border border-[var(--border-subtle)] p-4">
-          <div class="text-xs text-[var(--text-tertiary)]">本周完成点数</div>
+          <div class="text-xs text-[var(--text-tertiary)]">{{ t("workbench.weekPoints") }}</div>
           <div class="mt-1 text-2xl font-bold text-[var(--brand-600)]">
             {{ efficiency?.week_points ?? "-" }}
           </div>
@@ -147,7 +153,7 @@ onMounted(load);
 
       <!-- 我的需求/任务/缺陷分桶 -->
       <section>
-        <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">我的需求/任务/缺陷</h2>
+        <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">{{ t("workbench.myIssuesTitle") }}</h2>
         <div class="space-y-4">
           <div
             v-for="bucket in BUCKETS"
@@ -157,7 +163,7 @@ onMounted(load);
             <div class="flex items-center justify-between bg-[var(--surface-2)] px-4 py-2">
               <span class="text-sm font-medium text-[var(--text-primary)]">{{ bucket.label }}</span>
               <span class="text-xs text-[var(--text-tertiary)]">
-                {{ summary.my_issues[bucket.key]?.length ?? 0 }} 项
+                {{ t("workbench.itemsUnit", { count: summary.my_issues[bucket.key]?.length ?? 0 }) }}
               </span>
             </div>
             <div v-if="summary.my_issues[bucket.key]?.length" class="divide-y divide-[var(--border-subtle)]">
@@ -176,14 +182,14 @@ onMounted(load);
                 >{{ d.target_date.slice(0, 10) }}</span>
               </div>
             </div>
-            <div v-else class="px-4 py-2 text-xs text-[var(--text-tertiary)]">暂无</div>
+            <div v-else class="px-4 py-2 text-xs text-[var(--text-tertiary)]">{{ t("workbench.emptyBucket") }}</div>
           </div>
         </div>
       </section>
 
       <!-- 迭代概览 -->
       <section v-if="summary.sprint_overviews.length">
-        <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">我的迭代</h2>
+        <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">{{ t("workbench.mySprints") }}</h2>
         <div class="space-y-3">
           <div
             v-for="sp in summary.sprint_overviews"
@@ -193,7 +199,7 @@ onMounted(load);
             <div class="flex items-center justify-between">
               <span class="text-sm font-medium text-[var(--text-primary)]">{{ sp.sprint_name }}</span>
               <span class="text-xs text-[var(--text-tertiary)]">
-                {{ sp.project_name }} · 剩 {{ sp.days_remaining }} 天
+                {{ sp.project_name }} · {{ t("workbench.daysRemaining", { days: sp.days_remaining }) }}
               </span>
             </div>
             <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
@@ -203,7 +209,7 @@ onMounted(load);
               />
             </div>
             <div class="mt-1 text-xs text-[var(--text-tertiary)]">
-              {{ sp.progress }}% · 我的 {{ sp.my_issue_count }} 项
+              {{ sp.progress }}% · {{ t("workbench.myItemsInSprint", { count: sp.my_issue_count }) }}
             </div>
           </div>
         </div>
@@ -211,7 +217,7 @@ onMounted(load);
 
       <!-- 最近访问 -->
       <section v-if="summary.recent_items.length">
-        <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">最近访问</h2>
+        <h2 class="mb-3 text-sm font-semibold text-[var(--text-secondary)]">{{ t("workbench.recentAccess") }}</h2>
         <div class="flex flex-wrap gap-2">
           <button
             v-for="r in summary.recent_items"

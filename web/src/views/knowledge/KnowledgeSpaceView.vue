@@ -26,8 +26,10 @@ import KnowledgePageTreeNode from "./KnowledgePageTreeNode.vue";
 import { AppButton, AppEmptyState, AppErrorState, DynamicIcon } from "@/components";
 import InlineEdit from "@/components/InlineEdit.vue";
 import { useConfirm } from "@/composables/useConfirm";
+import { useTranslation } from "@/composables/useTranslation";
 
 const confirm = useConfirm();
+const { t } = useTranslation();
 const route = useRoute();
 const router = useRouter();
 
@@ -60,11 +62,11 @@ const relationsLoading = ref(false);
 const relationInput = ref("");
 const addingRelation = ref(false);
 
-const statusLabels: Record<PageStatus, string> = {
-  draft: "草稿",
-  published: "已发布",
-  archived: "已归档",
-};
+const statusLabels = computed<Record<PageStatus, string>>(() => ({
+  draft: t("knowledge.status.draft"),
+  published: t("knowledge.status.published"),
+  archived: t("knowledge.status.archived"),
+}));
 
 const statusClass: Record<PageStatus, string> = {
   draft: "status-badge--draft",
@@ -131,7 +133,7 @@ async function load() {
       selectedId.value = pageTree[0].id;
     }
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("knowledge.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -193,7 +195,7 @@ watch(selectedId, (id) => {
 async function createPage(parentId?: number | null) {
   try {
     const page = await knowledgeApi.createPage(workspaceId.value, spaceId.value, {
-      title: "未命名文档",
+      title: t("knowledge.untitledDoc"),
       content_md: "",
       parent_id: parentId ?? null,
       status: "draft",
@@ -202,9 +204,9 @@ async function createPage(parentId?: number | null) {
     tree.value = await knowledgeApi.getPageTree(workspaceId.value, spaceId.value);
     if (parentId) collapsed.value.delete(parentId);
     selectedId.value = page.id;
-    toast.success("已创建文档");
+    toast.success(t("knowledge.created"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "创建文档失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.createFailed"));
   }
 }
 
@@ -220,21 +222,26 @@ async function renamePage(node: KnowledgePage | null, title: string) {
     const prev = findNode(tree.value, node.id);
     tree.value = replaceNode(tree.value, toNode(updated, prev));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "重命名失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.renameFailed"));
   }
 }
 
 async function deletePage(node: KnowledgePageNode) {
-  if (!await confirm({ title: "删除文档", message: `确定删除文档「${node.title}」？其子文档也会一并删除。`, confirmText: "删除", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("knowledge.deleteDocTitle"),
+    message: t("knowledge.deleteDocMessage", { title: node.title }),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await knowledgeApi.deletePage(workspaceId.value, spaceId.value, node.id);
     tree.value = removeNodeById(tree.value, node.id);
     if (selectedId.value === node.id) {
       selectedId.value = tree.value.length > 0 ? tree.value[0].id : null;
     }
-    toast.success("已删除文档");
+    toast.success(t("knowledge.deleted"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除文档失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.deleteFailed"));
   }
 }
 
@@ -257,10 +264,10 @@ async function savePage() {
     tree.value = replaceNode(tree.value, toNode(updated, prev));
     dirty.value = false;
     changeSummary.value = "";
-    toast.success("保存成功，版本 v" + updated.version);
+    toast.success(t("knowledge.saveSuccessVersion", { version: updated.version }));
     await loadVersions();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "保存失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.saveFailed"));
   } finally {
     saving.value = false;
   }
@@ -270,12 +277,21 @@ async function changeStatus(status: PageStatus) {
   const page = currentPage.value;
   if (!page || page.status === status) return;
   const confirms: Partial<Record<PageStatus, { title: string; message: string }>> = {
-    published: { title: "发布文档", message: `确定发布文档「${page.title}」？` },
-    archived: { title: "归档文档", message: `确定归档文档「${page.title}」？归档后仅可浏览。` },
-    draft: { title: "转为草稿", message: `确定将文档「${page.title}」转为草稿？` },
+    published: {
+      title: t("knowledge.confirmPublishTitle"),
+      message: t("knowledge.confirmPublishMessage", { title: page.title }),
+    },
+    archived: {
+      title: t("knowledge.confirmArchiveTitle"),
+      message: t("knowledge.confirmArchiveMessage", { title: page.title }),
+    },
+    draft: {
+      title: t("knowledge.confirmDraftTitle"),
+      message: t("knowledge.confirmDraftMessage", { title: page.title }),
+    },
   };
   const action = confirms[status];
-  if (action && !await confirm({ ...action, confirmText: "确定" })) return;
+  if (action && !await confirm({ ...action, confirmText: t("common.confirm") })) return;
   try {
     const updated = await knowledgeApi.updatePage(
       workspaceId.value, spaceId.value, page.id,
@@ -283,9 +299,11 @@ async function changeStatus(status: PageStatus) {
     );
     const prev = findNode(tree.value, page.id);
     tree.value = replaceNode(tree.value, toNode(updated, prev));
-    toast.success("状态已更新为「" + statusLabels[status] + "」");
+    toast.success(
+      t("knowledge.statusUpdated", { label: statusLabels.value[status] }),
+    );
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "状态更新失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.statusUpdateFailed"));
   }
 }
 
@@ -303,7 +321,12 @@ function closeVersionPreview() {
 async function revertToVersion(v: KnowledgePageVersion) {
   const page = currentPage.value;
   if (!page) return;
-  if (!await confirm({ title: "回滚版本", message: `确定回滚到版本 v${v.version}？当前未保存的更改将丢失。`, confirmText: "回滚", variant: "danger" })) return;
+  if (!await confirm({
+    title: t("knowledge.revertConfirmTitle"),
+    message: t("knowledge.revertConfirmMessage", { version: v.version }),
+    confirmText: t("knowledge.revertAction"),
+    variant: "danger",
+  })) return;
   try {
     const updated = await knowledgeApi.revertVersion(
       workspaceId.value, spaceId.value, page.id, v.version,
@@ -313,10 +336,10 @@ async function revertToVersion(v: KnowledgePageVersion) {
     editorMarkdown.value = updated.content_md ?? "";
     dirty.value = false;
     closeVersionPreview();
-    toast.success(`已回滚到版本 v${v.version}`);
+    toast.success(t("knowledge.revertedVersion", { version: v.version }));
     await loadVersions();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "回滚失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.revertFailed"));
   }
 }
 
@@ -326,17 +349,17 @@ async function addRelation() {
   if (!page || !relationInput.value.trim()) return;
   const issueId = Number(relationInput.value.trim());
   if (Number.isNaN(issueId) || issueId <= 0) {
-    toast.error("请输入有效的需求/任务/缺陷 ID");
+    toast.error(t("knowledge.invalidIssueId"));
     return;
   }
   addingRelation.value = true;
   try {
     await knowledgeApi.addRelation(workspaceId.value, spaceId.value, page.id, issueId);
     relationInput.value = "";
-    toast.success("关联已添加");
+    toast.success(t("knowledge.linkAdded"));
     await loadRelations();
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "添加关联失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.addLinkFailed"));
   } finally {
     addingRelation.value = false;
   }
@@ -344,13 +367,18 @@ async function addRelation() {
 
 async function removeRelation(rel: KnowledgePageRelation) {
   const page = currentPage.value;
-  if (!page || !await confirm({ title: "删除关联", message: "确定删除该关联？", confirmText: "删除", variant: "danger" })) return;
+  if (!page || !await confirm({
+    title: t("knowledge.removeLinkTitle"),
+    message: t("knowledge.removeLinkMessage"),
+    confirmText: t("common.delete"),
+    variant: "danger",
+  })) return;
   try {
     await knowledgeApi.removeRelation(workspaceId.value, spaceId.value, page.id, rel.id);
     relations.value = relations.value.filter((r) => r.id !== rel.id);
-    toast.success("关联已删除");
+    toast.success(t("knowledge.linkRemoved"));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "删除关联失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.removeLinkFailed"));
   }
 }
 
@@ -367,9 +395,9 @@ async function openIssue(issueId: number) {
       router.push(`/${workspaceId.value}/projects/${hit.project_id}/issues/${issueId}`);
       return;
     }
-    toast.info(`未能定位需求/任务/缺陷 #${issueId} 所属项目`);
+    toast.info(t("knowledge.locateIssueFailed", { id: issueId }));
   } catch (e: unknown) {
-    toast.error(e instanceof Error ? e.message : "解析需求/任务/缺陷失败");
+    toast.error(e instanceof Error ? e.message : t("knowledge.resolveIssueFailed"));
   }
 }
 
@@ -386,16 +414,16 @@ function fmtTime(iso: string): string {
 const statusActions = computed((): { status: PageStatus; label: string; icon: string }[] => {
   const st = currentPage.value?.status;
   if (!st) return [];
-  if (st === "draft") return [{ status: "published", label: "发布", icon: "🚀" }];
+  if (st === "draft") return [{ status: "published", label: t("knowledge.publish"), icon: "🚀" }];
   if (st === "published") {
     return [
-      { status: "draft", label: "转为草稿", icon: "✎" },
-      { status: "archived", label: "归档", icon: "🗄" },
+      { status: "draft", label: t("knowledge.toDraft"), icon: "✎" },
+      { status: "archived", label: t("knowledge.archive"), icon: "🗄" },
     ];
   }
   return [
-    { status: "published", label: "重新发布", icon: "🚀" },
-    { status: "draft", label: "转为草稿", icon: "✎" },
+    { status: "published", label: t("knowledge.republish"), icon: "🚀" },
+    { status: "draft", label: t("knowledge.toDraft"), icon: "✎" },
   ];
 });
 
@@ -428,7 +456,7 @@ onMounted(load);
         <aside class="knowledge-space__tree">
           <div class="tree-header">
             <span class="tree-header__title">{{ $t("knowledge.docTree") }}</span>
-            <button class="tree-header__add" title="新建根文档" @click="createPage(null)"><DynamicIcon name="Plus" :size="14" /></button>
+            <button class="tree-header__add" :title="t('knowledge.newRootDoc')" @click="createPage(null)"><DynamicIcon name="Plus" :size="14" /></button>
           </div>
           <div v-if="tree.length === 0 && !loading" class="tree-empty">
             <AppEmptyState
@@ -470,7 +498,7 @@ onMounted(load);
               <InlineEdit
                 class="doc__title"
                 :model-value="currentPage.title"
-                placeholder="未命名文档"
+                placeholder="{{ t('knowledge.untitledDoc') }}"
                 :max-length="512"
                 @submit="(v) => renamePage(currentPage, v)"
               />
@@ -486,11 +514,11 @@ onMounted(load);
             <!-- 查看历史版本横幅 -->
             <div v-if="viewingVersion" class="version-banner">
               <span>
-                正在查看版本 v{{ viewingVersion.version }}
+                {{ t("knowledge.viewingVersion", { version: viewingVersion.version }) }}
                 · {{ fmtTime(viewingVersion.created_at) }}
                 <template v-if="viewingVersion.change_summary"> · {{ viewingVersion.change_summary }}</template>
               </span>
-              <AppButton size="sm" variant="secondary" @click="closeVersionPreview">返回编辑</AppButton>
+              <AppButton size="sm" variant="secondary" @click="closeVersionPreview">{{ t("knowledge.backToEdit") }}</AppButton>
             </div>
 
             <!-- 编辑 / 预览切换 -->
@@ -515,7 +543,7 @@ onMounted(load);
                 <input
                   v-model="changeSummary"
                   class="form-input doc__summary"
-                  placeholder="变更摘要（可选，将记录到版本历史）"
+                  placeholder="{{ t('knowledge.changeSummaryPlaceholder') }}"
                   :disabled="!!viewingVersion"
                 />
                 <AppButton
@@ -545,7 +573,7 @@ onMounted(load);
                 v-if="editorMode === 'edit' && !viewingVersion"
                 v-model="editorMarkdown"
                 class="doc__textarea"
-                placeholder="使用 Markdown 撰写文档...（## 标题、**粗体**、`代码`、```代码块```）"
+                placeholder="{{ t('knowledge.markdownPlaceholder') }}"
                 spellcheck="false"
                 @input="dirty = true"
               />
@@ -556,7 +584,7 @@ onMounted(load);
             <!-- 版本历史 -->
             <div class="doc__section">
               <h4>{{ $t("knowledge.versionHistory") }}</h4>
-              <div v-if="versionsLoading" class="text-muted">加载中...</div>
+              <div v-if="versionsLoading" class="text-muted">{{ t("common.loading") }}</div>
               <div v-else-if="versions.length === 0" class="text-muted">{{ $t("knowledge.versionEmpty") }}</div>
               <div v-else class="versions-list">
                 <div
@@ -568,7 +596,7 @@ onMounted(load);
                   <span class="version-item__number">v{{ v.version }}</span>
                   <span class="version-item__time">{{ fmtTime(v.created_at) }}</span>
                   <span class="version-item__summary">{{ v.change_summary || "—" }}</span>
-                  <span v-if="v.version === currentPage.version" class="version-item__current-tag">当前</span>
+                  <span v-if="v.version === currentPage.version" class="version-item__current-tag">{{ t("knowledge.current") }}</span>
                   <AppButton size="sm" variant="ghost" @click="viewVersion(v)">{{ $t("knowledge.view") }}</AppButton>
                   <AppButton
                     size="sm"
@@ -598,16 +626,16 @@ onMounted(load);
                   {{ $t("knowledge.addLink") }}
                 </AppButton>
               </div>
-              <div v-if="relationsLoading" class="text-muted links-state">加载中...</div>
+              <div v-if="relationsLoading" class="text-muted links-state">{{ t("common.loading") }}</div>
               <div v-else-if="relations.length === 0" class="text-muted links-state">
                 {{ $t("knowledge.linkEmpty") }}
               </div>
               <div v-else class="links-list">
                 <div v-for="rel in relations" :key="rel.id" class="link-item">
-                  <span class="link-item__type">需求/任务/缺陷</span>
+                  <span class="link-item__type">{{ t("knowledge.issueTypeLabel") }}</span>
                   <a
                     class="link-item__id"
-                    :title="`跳转到需求/任务/缺陷 #${rel.issue_id}`"
+                    :title="t('knowledge.gotoIssue', { id: rel.issue_id })"
                     @click="openIssue(rel.issue_id)"
                   >#{{ rel.issue_id }}</a>
                   <span class="link-item__time">{{ fmtTime(rel.created_at) }}</span>

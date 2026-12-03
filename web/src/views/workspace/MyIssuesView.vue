@@ -14,7 +14,9 @@ import { type Issue, type ListIssuesParams, issueApi } from "@/api/services/issu
 import { workspaceApi, type Project } from "@/api/services/workspace";
 import { useAuthStore } from "@/stores/auth";
 import { AppEmptyState, AppErrorState, AppSkeleton } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
 
+const { t } = useTranslation();
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
@@ -68,7 +70,7 @@ async function load() {
     all.sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""));
     issues.value = all.slice(0, 200);
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : "加载失败";
+    error.value = e instanceof Error ? e.message : t("view.myIssues.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -82,10 +84,10 @@ function openIssue(issue: Issue) {
 /** 需求/任务/缺陷类型中文映射 */
 function typeLabel(code?: string): string {
   const map: Record<string, string> = {
-    epic: "史诗",
-    requirement: "需求",
-    task: "任务",
-    defect: "缺陷",
+    epic: t("view.myIssues.typeEpic"),
+    requirement: t("view.myIssues.typeRequirement"),
+    task: t("view.myIssues.typeTask"),
+    defect: t("view.myIssues.typeDefect"),
   };
   return map[code ?? ""] ?? code ?? "";
 }
@@ -93,10 +95,10 @@ function typeLabel(code?: string): string {
 /** 优先级中文映射 */
 function priorityLabel(p?: string): string {
   const map: Record<string, string> = {
-    urgent: "紧急",
-    high: "高",
-    medium: "中",
-    low: "低",
+    urgent: t("issue.priorityCritical"),
+    high: t("issue.priorityHigh"),
+    medium: t("issue.priorityMedium"),
+    low: t("issue.priorityLow"),
     none: "-",
   };
   return map[p ?? ""] ?? p ?? "";
@@ -108,9 +110,9 @@ onMounted(load);
 <template>
   <div class="space-y-4">
     <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold tracking-tight">{{ $t("menu.myIssues") }}</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{{ t("view.myIssues.title") }}</h1>
       <span v-if="issues.length > 0" class="text-xs text-muted-foreground">
-        {{ issues.length }} 项
+        {{ t("workbench.itemsUnit", { count: issues.length }) }}
       </span>
     </div>
 
@@ -129,15 +131,15 @@ onMounted(load);
     <!-- 无效工作空间 ID -->
     <AppEmptyState
       v-else-if="!effectiveWsId"
-      title="请先选择工作空间"
-      description="选择一个工作空间后即可查看分配给您需求/任务/缺陷。"
+      :title="t('view.myIssues.selectSpaceTitle')"
+      :description="t('view.myIssues.selectSpaceDesc')"
     />
 
     <!-- 空数据 -->
     <AppEmptyState
       v-else-if="issues.length === 0"
-      title="暂无分配给您需求/任务/缺陷"
-      description="当有需求/任务/缺陷被指派给您时，将在此处显示。"
+      :title="t('view.myIssues.emptyTitle')"
+      :description="t('view.myIssues.emptyDesc')"
     />
 
     <!-- 需求/任务/缺陷列表 -->
@@ -145,11 +147,11 @@ onMounted(load);
       <table class="w-full text-sm">
         <thead class="bg-[var(--surface-2)] text-[var(--text-tertiary)] text-xs uppercase tracking-wider">
           <tr>
-            <th class="px-4 py-2 text-left font-medium">编号</th>
-            <th class="px-4 py-2 text-left font-medium">标题</th>
-            <th class="hidden sm:table-cell px-4 py-2 text-left font-medium">类型</th>
-            <th class="hidden sm:table-cell px-4 py-2 text-left font-medium">优先级</th>
-            <th class="hidden md:table-cell px-4 py-2 text-left font-medium">更新时间</th>
+            <th class="px-4 py-2 text-left font-medium">{{ t("view.myIssues.colIdentifier") }}</th>
+            <th class="px-4 py-2 text-left font-medium">{{ t("view.myIssues.colTitle") }}</th>
+            <th class="hidden sm:table-cell px-4 py-2 text-left font-medium">{{ t("view.myIssues.colType") }}</th>
+            <th class="hidden sm:table-cell px-4 py-2 text-left font-medium">{{ t("view.myIssues.colPriority") }}</th>
+            <th class="hidden md:table-cell px-4 py-2 text-left font-medium">{{ t("view.myIssues.colUpdatedAt") }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-[var(--border-subtle)]">

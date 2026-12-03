@@ -14,6 +14,9 @@ import {
 import { AppErrorState, AppSkeleton } from "@/components";
 import { toast } from "@/lib/toast";
 import { useBrandColor } from "@/composables/useBrandColor";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 const workspaceId = computed(() => Number(route.params.workspaceId ?? 0));
@@ -46,14 +49,14 @@ async function load() {
     workspaceBrandColor.value = w.brand_color || undefined;
     invitations.value = inv;
   } catch (err: unknown) {
-    error.value = err instanceof Error ? err.message : "加载失败";
+    error.value = err instanceof Error ? err.message : t("view.workspaceSettings.loadFailed");
   } finally {
     loading.value = false;
   }
 }
 
 async function save() {
-  if (!form.value.name.trim()) { toast.warning("请输入名称"); return; }
+  if (!form.value.name.trim()) { toast.warning(t("view.workspaceSettings.nameRequired")); return; }
   saving.value = true;
   try {
     // brand_color 仅在非空时下发；空字符串发出去会触发 hexcolor 校验失败（"参数校验失败"）
@@ -64,9 +67,9 @@ async function save() {
     };
     if (form.value.brand_color) payload.brand_color = form.value.brand_color;
     await workspaceApi.update(workspaceId.value, payload);
-    toast.success("已保存");
+    toast.success(t("view.workspaceSettings.saved"));
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "保存失败");
+    toast.error(err instanceof Error ? err.message : t("view.workspaceSettings.saveFailed"));
   } finally {
     saving.value = false;
   }
@@ -77,23 +80,23 @@ async function saveBrandColor(color: string) {
   try {
     await workspaceApi.update(workspaceId.value, { brand_color: color || undefined });
     workspaceBrandColor.value = color || undefined;
-    toast.success("品牌色已更新");
+    toast.success(t("view.workspaceSettings.brandColorUpdated"));
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "保存失败");
+    toast.error(err instanceof Error ? err.message : t("view.workspaceSettings.saveFailed"));
   } finally {
     brandSaving.value = false;
   }
 }
 
 async function sendInvite() {
-  if (!invite.value.email.trim()) { toast.warning("请输入邮箱"); return; }
+  if (!invite.value.email.trim()) { toast.warning(t("view.workspaceSettings.emailRequired")); return; }
   try {
     await workspaceApi.sendInvitation(workspaceId.value, invite.value);
     invite.value.email = "";
-    toast.success("邀请已发送");
+    toast.success(t("view.workspaceSettings.inviteSent"));
     invitations.value = await workspaceApi.listInvitations(workspaceId.value);
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "发送失败");
+    toast.error(err instanceof Error ? err.message : t("view.workspaceSettings.sendFailed"));
   }
 }
 
@@ -102,7 +105,7 @@ async function revoke(inv: Invitation) {
     await workspaceApi.revokeInvitation(workspaceId.value, inv.id);
     invitations.value = invitations.value.filter((i) => i.id !== inv.id);
   } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : "撤销失败");
+    toast.error(err instanceof Error ? err.message : t("view.workspaceSettings.revokeFailed"));
   }
 }
 
@@ -111,7 +114,7 @@ onMounted(load);
 
 <template>
   <div class="mx-auto max-w-3xl space-y-6">
-    <h1 class="text-2xl font-bold tracking-tight">工作空间设置</h1>
+    <h1 class="text-2xl font-bold tracking-tight">{{ t("view.workspaceSettings.title") }}</h1>
 
     <div v-if="loading" class="space-y-3">
       <AppSkeleton v-for="i in 3" :key="i" class="h-16 w-full" />
@@ -122,21 +125,21 @@ onMounted(load);
     <template v-else>
       <!-- 基本信息 -->
       <section class="space-y-3 rounded-md border border-[var(--border-subtle)] p-4">
-        <h2 class="text-sm font-semibold text-[var(--text-secondary)]">基本信息</h2>
+        <h2 class="text-sm font-semibold text-[var(--text-secondary)]">{{ t("view.workspaceSettings.generalTitle") }}</h2>
         <div>
-          <label class="text-xs text-[var(--text-tertiary)]">名称</label>
+          <label class="text-xs text-[var(--text-tertiary)]">{{ t("view.workspaceSettings.nameLabel") }}</label>
           <input v-model="form.name" type="text" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="text-xs text-[var(--text-tertiary)]">时区</label>
+            <label class="text-xs text-[var(--text-tertiary)]">{{ t("view.workspaceSettings.timezoneLabel") }}</label>
             <input v-model="form.timezone" type="text" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm" />
           </div>
           <div>
-            <label class="text-xs text-[var(--text-tertiary)]">语言</label>
+            <label class="text-xs text-[var(--text-tertiary)]">{{ t("view.workspaceSettings.languageLabel") }}</label>
             <select v-model="form.language" class="mt-1 w-full rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm">
-              <option value="zh-CN">简体中文</option>
-              <option value="en">English</option>
+              <option value="zh-CN">{{ t("view.workspaceSettings.langZh") }}</option>
+              <option value="en">{{ t("view.workspaceSettings.langEn") }}</option>
             </select>
           </div>
         </div>
@@ -145,16 +148,16 @@ onMounted(load);
           class="rounded-md bg-[var(--brand-600)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand-700)] disabled:opacity-50"
           @click="save"
         >
-          {{ saving ? "保存中…" : "保存" }}
+          {{ saving ? t("view.workspaceSettings.saving") : t("common.save") }}
         </button>
       </section>
 
       <!-- 品牌定制 -->
       <section class="space-y-3 rounded-md border border-[var(--border-subtle)] p-4">
-        <h2 class="text-sm font-semibold text-[var(--text-secondary)]">品牌定制</h2>
-        <p class="text-xs text-[var(--text-tertiary)]">自定义工作空间主题色，全局应用</p>
+        <h2 class="text-sm font-semibold text-[var(--text-secondary)]">{{ t("view.workspaceSettings.brandTitle") }}</h2>
+        <p class="text-xs text-[var(--text-tertiary)]">{{ t("view.workspaceSettings.brandDesc") }}</p>
         <div>
-          <label class="text-xs text-[var(--text-tertiary)]">品牌色</label>
+          <label class="text-xs text-[var(--text-tertiary)]">{{ t("view.workspaceSettings.brandColorLabel") }}</label>
           <div class="mt-2 flex items-center gap-3">
             <input
               v-model="brand.currentColor"
@@ -172,18 +175,18 @@ onMounted(load);
               class="rounded-md bg-[var(--brand-600)] px-3 py-1.5 text-xs font-medium text-white hover:bg-[var(--brand-700)] disabled:opacity-50"
               @click="saveBrandColor(brand.currentColor)"
             >
-              {{ brandSaving ? "保存中…" : "应用" }}
+              {{ brandSaving ? t("view.workspaceSettings.applying") : t("view.workspaceSettings.apply") }}
             </button>
             <button
               class="rounded-md border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]"
               @click="brand.resetBrandColor(); saveBrandColor('')"
             >
-              重置
+              {{ t("view.workspaceSettings.resetAction") }}
             </button>
           </div>
         </div>
         <div class="mt-2">
-          <label class="text-xs text-[var(--text-tertiary)]">预设色板</label>
+          <label class="text-xs text-[var(--text-tertiary)]">{{ t("view.workspaceSettings.presetLabel") }}</label>
           <div class="mt-2 flex flex-wrap gap-2">
             <button
               v-for="preset in brand.presets"
@@ -204,7 +207,7 @@ onMounted(load);
 
       <!-- 成员邀请 -->
       <section class="space-y-3 rounded-md border border-[var(--border-subtle)] p-4">
-        <h2 class="text-sm font-semibold text-[var(--text-secondary)]">邀请成员</h2>
+        <h2 class="text-sm font-semibold text-[var(--text-secondary)]">{{ t("view.workspaceSettings.inviteTitle") }}</h2>
         <div class="flex gap-2">
           <input
             v-model="invite.email"
@@ -213,15 +216,15 @@ onMounted(load);
             class="flex-1 rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm"
           />
           <select v-model="invite.role" class="rounded-md border border-[var(--border-subtle)] px-2 py-2 text-sm">
-            <option value="member">成员</option>
-            <option value="admin">管理员</option>
-            <option value="guest">访客</option>
+            <option value="member">{{ t("view.workspaceSettings.roleMember") }}</option>
+            <option value="admin">{{ t("view.workspaceSettings.roleAdmin") }}</option>
+            <option value="guest">{{ t("view.workspaceSettings.roleGuest") }}</option>
           </select>
           <button
             class="rounded-md bg-[var(--brand-600)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand-700)]"
             @click="sendInvite"
           >
-            邀请
+            {{ t("view.workspaceSettings.inviteAction") }}
           </button>
         </div>
 
@@ -242,7 +245,7 @@ onMounted(load);
               class="text-xs text-[var(--danger)]"
               @click="revoke(inv)"
             >
-              撤销
+              {{ t("view.workspaceSettings.revokeAction") }}
             </button>
           </div>
         </div>

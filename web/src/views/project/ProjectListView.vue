@@ -9,6 +9,9 @@ import { useRoute, useRouter } from "vue-router";
 import { workspaceApi, type Project, type Workspace } from "@/api/services/workspace";
 import { templateApi, type ProjectTemplate } from "@/api/services/template";
 import { AppButton, AppLoadingState, AppErrorState, AppEmptyState, AppPageContainer } from "@/components";
+import { useTranslation } from "@/composables/useTranslation";
+
+const { t } = useTranslation();
 
 const route = useRoute();
 const router = useRouter();
@@ -51,7 +54,7 @@ async function load() {
     projects.value = await workspaceApi.listProjects(ws.value.id);
     await loadTemplates();
   } catch (e: any) {
-    error.value = e.message ?? "加载失败";
+    error.value = e.message ?? t("project.list.view.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -78,7 +81,7 @@ async function createProject() {
     createName.value = "";
     createTemplate.value = "generic";
   } catch (e: any) {
-    createError.value = e.message ?? "创建失败";
+    createError.value = e.message ?? t("project.list.view.createFailed");
   } finally {
     createSending.value = false;
   }
@@ -108,12 +111,12 @@ onMounted(load);
     <div class="projects">
     <header class="projects__header">
       <div>
-        <h1 v-if="ws">{{ ws.name }} · 项目</h1>
-        <h1 v-else>项目</h1>
-        <p class="hint">管理工作空间下的项目</p>
+        <h1 v-if="ws">{{ t('project.list.view.titleWithWs', { name: ws.name }) }}</h1>
+        <h1 v-else>{{ t('project.list.view.title') }}</h1>
+        <p class="hint">{{ t('project.list.view.hint') }}</p>
       </div>
       <div class="actions">
-        <AppButton @click="openCreateModal">创建项目</AppButton>
+        <AppButton @click="openCreateModal">{{ t('project.list.createBtn') }}</AppButton>
       </div>
     </header>
 
@@ -121,10 +124,10 @@ onMounted(load);
     <AppErrorState v-else-if="error" :message="error" @retry="load" />
     <AppEmptyState
       v-else-if="projects.length === 0"
-      title="暂无项目"
-      description="该项目空间下暂无项目"
+      :title="t('project.list.view.emptyTitle')"
+      :description="t('project.list.view.emptyDesc')"
     >
-      <AppButton @click="openCreateModal">创建项目</AppButton>
+      <AppButton @click="openCreateModal">{{ t('project.list.createBtn') }}</AppButton>
     </AppEmptyState>
     <div v-else class="project-grid">
       <div
@@ -134,7 +137,7 @@ onMounted(load);
         :style="{ borderTopColor: p.color || 'var(--brand-500)' }"
         role="link"
         tabindex="0"
-        :aria-label="`打开项目 ${p.name}`"
+        :aria-label="t('project.list.view.openProjectTitle', { name: p.name })"
         @click="openProject(p.id)"
         @keydown="handleCardKey($event, p.id)"
       >
@@ -161,38 +164,38 @@ onMounted(load);
     <div v-if="showCreate" class="modal-overlay" @click.self="showCreate = false">
       <div class="modal">
         <header class="modal__header">
-          <h2>创建项目</h2>
+          <h2>{{ t('project.create.title') }}</h2>
           <button class="modal__close" @click="showCreate = false">×</button>
         </header>
         <div class="modal__body">
           <label class="field">
-            <span class="field__label">项目名称</span>
-            <input v-model="createName" class="field__input" placeholder="例如：用户中心" maxlength="80" autofocus />
+            <span class="field__label">{{ t('project.create.name') }}</span>
+            <input v-model="createName" class="field__input" :placeholder="t('project.list.view.namePlaceholder')" maxlength="80" autofocus />
           </label>
 
           <div class="field" style="margin-top: 18px;">
-            <span class="field__label">项目模板</span>
+            <span class="field__label">{{ t('project.create.template') }}</span>
             <div class="template-options">
               <div
-                v-for="t in templates"
-                :key="t.code"
+                v-for="tpl in templates"
+                :key="tpl.code"
                 class="template-card"
-                :class="{ 'template-card--active': createTemplate === t.code }"
-                @click="createTemplate = t.code"
+                :class="{ 'template-card--active': createTemplate === tpl.code }"
+                @click="createTemplate = tpl.code"
               >
-                <div class="template-card__name">{{ t.name }}</div>
-                <div class="template-card__desc">{{ t.description }}</div>
+                <div class="template-card__name">{{ tpl.name }}</div>
+                <div class="template-card__desc">{{ tpl.description }}</div>
               </div>
             </div>
-            <p v-if="templateLoading" class="hint" style="margin-top: 6px;">加载中...</p>
+            <p v-if="templateLoading" class="hint" style="margin-top: 6px;">{{ t('common.loading') }}</p>
           </div>
 
           <div v-if="createError" class="form-error">{{ createError }}</div>
         </div>
         <footer class="modal__footer">
-          <AppButton variant="secondary" @click="showCreate = false">取消</AppButton>
+          <AppButton variant="secondary" @click="showCreate = false">{{ t('common.cancel') }}</AppButton>
           <AppButton :loading="createSending" :disabled="createSending || !createName.trim()" @click="createProject">
-            {{ createSending ? "创建中..." : "创建" }}
+            {{ createSending ? t('project.list.view.creating') : t('common.create') }}
           </AppButton>
         </footer>
       </div>
